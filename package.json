@@ -50,7 +50,7 @@
     "pdfjs-dist": "^6.5.438",
     "pinia": "4.1.0",
     "pngjs": "^7.0.0",
-    "vue": "^3.5.45",
+    "vue": "^3.5.46",
     "zod": "^4.6.7"
   },
   "overrides": {
@@ -59,6 +59,8 @@
   "devDependencies": {
     "@playwright/test": "^1.65.0",
     "@tsconfig/node24": "^24.0.6",
+    "@playwright/test": "^1.65.1",
+    "@tsconfig/node24": "^24.0.5",
     "@types/node": "^26.6.5",
     "@types/pngjs": "^6.0.5",
     "@vitejs/plugin-vue": "^6.0.11",
@@ -73,9 +75,9 @@
     "eslint-plugin-vue": "~10.12.1",
     "jiti": "^2.7.0",
     "npm-run-all2": "^9.0.4",
-    "oxlint": "~1.94.0",
+    "oxlint": "~1.95.0",
     "postject": "^1.0.0-alpha.6",
-    "prettier": "3.9.10",
+    "prettier": "3.10.1",
     "typescript": "~6.0.3",
     "vite": "^8.3.8",
     "vite-plugin-vue-devtools": "^8.2.1",
