@@ -57,6 +57,8 @@
     "uuid": "^11.1.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.0",
+    "@tsconfig/node24": "^24.0.6",
     "@playwright/test": "^1.65.1",
     "@tsconfig/node24": "^24.0.5",
     "@types/node": "^26.6.5",
