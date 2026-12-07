@@ -72,7 +72,7 @@
     "eslint": "^10.14.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-oxlint": "~1.93.0",
-    "eslint-plugin-vue": "~10.12.1",
+    "eslint-plugin-vue": "~10.13.0",
     "jiti": "^2.7.0",
     "npm-run-all2": "^9.0.4",
     "oxlint": "~1.95.0",
