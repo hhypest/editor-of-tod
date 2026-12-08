@@ -1,20 +1,8 @@
 import { storeToRefs } from 'pinia'
-import { useProjectDocumentStore, type ProjectDocumentRefs } from '../stores/project-document'
+import { noPendingInput, type ProjectDocumentState } from '../application/project-document'
+import { useProjectDocumentStore } from '../stores/project-document'
 
-type DraftState = Pick<
-  ProjectDocumentRefs,
-  | 'detailsDirty'
-  | 'placementDirty'
-  | 'roadNodeDirty'
-  | 'pendingDetails'
-  | 'pendingPlacement'
-  | 'pendingRoadNode'
-  | 'recoverySeed'
-  | 'editorDirty'
->
-
-/** Unapplied form input is distinct from a modified, applied document. */
-export function useEditorDraftState(state: DraftState = storeToRefs(useProjectDocumentStore())) {
+export function useEditorDraftState(store = useProjectDocumentStore()) {
   const {
     detailsDirty,
     placementDirty,
@@ -24,21 +12,7 @@ export function useEditorDraftState(state: DraftState = storeToRefs(useProjectDo
     pendingRoadNode,
     recoverySeed,
     editorDirty,
-  } = state
-
-  function clearDirty(): void {
-    detailsDirty.value = false
-    placementDirty.value = false
-    roadNodeDirty.value = false
-  }
-
-  function clearPending(): void {
-    recoverySeed.value = null
-    pendingDetails.value = null
-    pendingPlacement.value = null
-    pendingRoadNode.value = null
-  }
-
+  } = storeToRefs(store)
   return {
     detailsDirty,
     placementDirty,
@@ -48,9 +22,22 @@ export function useEditorDraftState(state: DraftState = storeToRefs(useProjectDo
     pendingRoadNode,
     recoverySeed,
     editorDirty,
-    clearDirty,
-    clearPending,
+    clearDirty: () =>
+      store.dispatch({
+        type: 'forms',
+        patch: { detailsDirty: false, placementDirty: false, roadNodeDirty: false },
+      }),
+    restoreInput: (seed: NonNullable<ProjectDocumentState['drafts']['recoverySeed']>) =>
+      store.dispatch({
+        type: 'forms',
+        patch: {
+          pendingDetails: seed.details,
+          pendingPlacement: seed.placement,
+          pendingRoadNode: seed.roadNode ?? null,
+          recoverySeed: seed,
+        },
+      }),
+    clearPending: () => store.dispatch({ type: 'forms', patch: noPendingInput }),
   }
 }
-
 export type EditorDraftState = ReturnType<typeof useEditorDraftState>

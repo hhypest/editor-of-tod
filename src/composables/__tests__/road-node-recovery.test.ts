@@ -5,7 +5,7 @@ import raw from '../../../tests/fixtures/frozen/projects/project-v12-native-b34.
 import { importSchemeJson } from '../../domain/import'
 import { createRoadNodeDraft } from '../../domain/edit-road-nodes'
 import { useEditorDraftState } from '../useEditorDraftState'
-import { useProjectHistory } from '../useProjectHistory'
+import { useProjectSessionUiStore } from '../../stores/project-session-ui'
 import { useProjectDocument } from '../useProjectDocument'
 import { useRecoveryActions } from '../useRecoveryActions'
 
@@ -31,14 +31,15 @@ it('restores the road form in its own ID namespace without selecting a same-numb
     version: 2,
     updatedAt: '2026-11-01T08:00:00.000Z',
   }
-  const drafts = useEditorDraftState(),
-    edits = useProjectHistory()
-  const document = useProjectDocument(drafts, edits)
+  const drafts = useEditorDraftState()
+  const document = useProjectDocument()
   const showError = vi.fn()
   const actions = useRecoveryActions(
     {
       projectDocument: document,
       drafts,
+      cursor: () => ({ session: 1, edit: 1 }),
+      runLocal: useProjectSessionUiStore().runLocal,
       loading: ref(false),
       localBusy: ref(false),
       localError: ref(''),
@@ -63,6 +64,7 @@ it('restores the road form in its own ID namespace without selecting a same-numb
       activeRecoveryId: ref('current'),
       claim: vi.fn(async () => record),
       flush: vi.fn(async () => true),
+      release: vi.fn(),
       remove: vi.fn(),
       refresh: vi.fn(),
     },

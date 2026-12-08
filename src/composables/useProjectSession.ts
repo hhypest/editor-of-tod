@@ -19,7 +19,6 @@ import { useProjectRecovery } from './useProjectRecovery'
 import { useBrowserLifecycle } from './useBrowserLifecycle'
 import { useSessionCursor } from './useSessionCursor'
 import { useProjectPersistence } from './useProjectPersistence'
-import { useProjectHistory } from './useProjectHistory'
 import { useEditorDraftState } from './useEditorDraftState'
 import { useProjectFiles, PU66_LINKED_WARNING } from './useProjectFiles'
 import { useRecoveryActions } from './useRecoveryActions'
@@ -31,11 +30,11 @@ import { useProjectDocument } from './useProjectDocument'
 
 export function useProjectSession(onProjectOpened: () => void) {
   const { rules: normativeRules } = useNormativeRules()
-  const documentState = storeToRefs(useProjectDocumentStore())
-  const sessionState = storeToRefs(useProjectSessionUiStore())
-  const drafts = useEditorDraftState(documentState)
-  const edits = useProjectHistory(documentState)
-  const projectDocument = useProjectDocument(drafts, edits, documentState, sessionState)
+  const documentStore = useProjectDocumentStore()
+  const ui = useProjectSessionUiStore()
+  const sessionState = storeToRefs(ui)
+  const drafts = useEditorDraftState(documentStore)
+  const projectDocument = useProjectDocument(documentStore, ui)
   const {
     imported,
     selectedFileName,
@@ -55,7 +54,7 @@ export function useProjectSession(onProjectOpened: () => void) {
     recoverySeed,
     editorDirty,
   } = drafts
-  const { history } = edits
+  const { history } = projectDocument
   const { localBusy, localError, localNotice, projectsRefreshKey } = sessionState
   const {
     templateMessage,
@@ -133,6 +132,8 @@ export function useProjectSession(onProjectOpened: () => void) {
 
   function beginSession(sessionId: string = crypto.randomUUID()): void {
     cursor.begin()
+    errorMessage.value = ''
+    if (!localBusy.value) ui.operation = { kind: 'idle' }
     recovery.begin(sessionId)
     drafts.clearPending()
     templateMessage.value = ''
@@ -165,14 +166,23 @@ export function useProjectSession(onProjectOpened: () => void) {
   const { saveLocally, saveAsNew, restoreLocal, openLocal } = useProjectPersistence(
     {
       imported,
-      history,
+      runLocal: ui.runLocal,
+      acknowledgeRevision: (revision, modified) =>
+        documentStore.dispatch({ type: 'revision', revision, modified }),
+      openSavedCopy: (result, revision) =>
+        projectDocument.openDocument({
+          result,
+          revision,
+          modified: false,
+          fileName: `Сохранённый проект · версия ${revision}`,
+          selectedPlacementId: selectedPlacementId.value,
+          selectedRoadNodeId: projectDocument.selectedRoadNodeId.value,
+        }),
       localRevision,
       localBusy,
       loading,
       editorDirty,
       hasUnsavedWork,
-      modifiedSinceLocalSave,
-      selectedFileName,
       localError,
       localNotice,
       projectsRefreshKey,
@@ -211,17 +221,16 @@ export function useProjectSession(onProjectOpened: () => void) {
   const onProjectApplied = projectDocument.commitScheme
 
   function onPu66Linked(scheme: Scheme): void {
-    onProjectApplied(scheme)
-    if (!imported.value) return
-    imported.value = {
-      ...imported.value,
+    if (!onProjectApplied(scheme) || !imported.value) return
+    documentStore.dispatch({
+      type: 'warnings',
       warnings: [
         ...imported.value.warnings.filter(
           (warning) => !warning.startsWith('Локальная карточка ПУ-66 закреплена'),
         ),
         PU66_LINKED_WARNING,
       ],
-    }
+    })
   }
 
   function stepBack(): void {
@@ -240,6 +249,7 @@ export function useProjectSession(onProjectOpened: () => void) {
     useProjectFiles(
       {
         projectDocument,
+        cursor: revisionCursor,
         editorDirty,
         hasUnsavedWork,
         localError,
@@ -253,6 +263,8 @@ export function useProjectSession(onProjectOpened: () => void) {
   const { openRecovery, discardRecovery } = useRecoveryActions(
     {
       projectDocument,
+      cursor: revisionCursor,
+      runLocal: ui.runLocal,
       drafts,
       loading,
       localBusy,

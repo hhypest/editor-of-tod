@@ -35,12 +35,17 @@ export function useProjectRecovery(
   let changes = 0
   let generation = 0
   let heartbeatFlight: Promise<void> | null = null
+  const cleanups = new Map<string, Promise<void>>()
 
+  let listRequest = 0
   async function refresh(): Promise<void> {
+    const request = ++listRequest
+    const started = generation
     try {
-      recoveryCopies.value = await options.list()
+      const copies = await options.list()
+      if (request === listRequest && started === generation) recoveryCopies.value = copies
     } catch (cause) {
-      options.showError(cause)
+      if (request === listRequest && started === generation) options.showError(cause)
     }
   }
 
@@ -49,20 +54,36 @@ export function useProjectRecovery(
     recoveryTimer = null
   }
 
+  function errorForGeneration(started: number) {
+    return (cause: unknown) => {
+      if (started === generation) options.showError(cause)
+    }
+  }
+
   function begin(id: string): void {
     generation++
     cancelTimer()
     if (id !== activeRecoveryId.value)
-      void recovery.release(activeRecoveryId.value).catch(options.showError)
+      void recovery.release(activeRecoveryId.value).catch(errorForGeneration(generation))
     activeRecoveryId.value = id
     recoveryStatus.value = 'idle'
   }
 
-  async function clear(id: string): Promise<void> {
-    await recovery.remove(id)
-    if (id === activeRecoveryId.value && !options.hasUnsavedWork.value)
-      recoveryStatus.value = 'idle'
-    await refresh()
+  function clear(id: string): Promise<void> {
+    const pending = cleanups.get(id)
+    if (pending) return pending
+    const cleanup = recovery
+      .remove(id)
+      .then(async () => {
+        if (id === activeRecoveryId.value && !options.hasUnsavedWork.value)
+          recoveryStatus.value = 'idle'
+        await refresh()
+      })
+      .finally(() => {
+        if (cleanups.get(id) === cleanup) cleanups.delete(id)
+      })
+    cleanups.set(id, cleanup)
+    return cleanup
   }
 
   async function flush(): Promise<boolean> {
@@ -73,6 +94,7 @@ export function useProjectRecovery(
     const started = generation
     const change = changes
     recoveryStatus.value = 'saving'
+    cleanups.delete(id)
     const write = recovery.save(snapshot)
     try {
       await write
@@ -95,8 +117,9 @@ export function useProjectRecovery(
     changes++
     cancelTimer()
     if (!options.snapshot(activeRecoveryId.value)) {
+      if (cleanups.has(activeRecoveryId.value)) return
       if (recovery.version(activeRecoveryId.value) > 0)
-        void clear(activeRecoveryId.value).catch(options.showError)
+        void clear(activeRecoveryId.value).catch(errorForGeneration(generation))
       else recoveryStatus.value = 'idle'
       return
     }
@@ -178,7 +201,11 @@ export function useProjectRecovery(
     heartbeat,
     start,
     stop,
-    claim: (id: string, version: number) => recovery.claim(id, version),
+    release: (id: string) => recovery.release(id),
+    claim: (id: string, version: number) => {
+      cleanups.delete(id)
+      return recovery.claim(id, version)
+    },
     remove: (id: string, version: number) => recovery.remove(id, version),
     refresh,
   }

@@ -2,7 +2,8 @@ import { ref, shallowRef } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import raw from '../../../tests/fixtures/manual-v1.json?raw'
 import { importSchemeJson } from '../../domain/import'
-import { startHistory } from '../../domain/edit-history'
+import { createPinia, storeToRefs } from 'pinia'
+import { useProjectSessionUiStore } from '../../stores/project-session-ui'
 import type { RevisionEditor } from '../useProjectRevisionActions'
 import { useProjectPersistence, type ProjectPersistenceRepository } from '../useProjectPersistence'
 
@@ -10,16 +11,17 @@ afterEach(() => vi.unstubAllGlobals())
 
 function harness() {
   const imported = shallowRef(importSchemeJson(raw))
+  const ui = useProjectSessionUiStore(createPinia())
   const editor: RevisionEditor = {
     imported,
-    history: shallowRef(startHistory(imported.value.scheme)),
+    runLocal: ui.runLocal,
+    acknowledgeRevision: vi.fn(),
+    openSavedCopy: vi.fn(),
     localRevision: ref(3),
-    localBusy: ref(false),
+    localBusy: storeToRefs(ui).localBusy,
     loading: ref(false),
     editorDirty: ref(false),
     hasUnsavedWork: ref(false),
-    modifiedSinceLocalSave: ref(false),
-    selectedFileName: ref('учебный.json'),
     localError: ref(''),
     localNotice: ref(''),
     projectsRefreshKey: ref(0),
@@ -43,7 +45,7 @@ function harness() {
     restore: vi.fn(),
   }
   vi.stubGlobal('window', { confirm: vi.fn(() => true) })
-  return { editor, repository, record, persistence: useProjectPersistence(editor, repository) }
+  return { editor, ui, repository, record, persistence: useProjectPersistence(editor, repository) }
 }
 
 describe('local project read boundary', () => {
@@ -58,8 +60,8 @@ describe('local project read boundary', () => {
   it.each(['busy', 'loading', 'cancel', 'recovery-failed'])(
     'does not read or replace a document when %s',
     async (condition) => {
-      const { editor, repository, persistence } = harness()
-      if (condition === 'busy') editor.localBusy.value = true
+      const { editor, ui, repository, persistence } = harness()
+      if (condition === 'busy') ui.operation = { kind: 'running', command: 'save' }
       if (condition === 'loading') editor.loading.value = true
       if (condition === 'cancel' || condition === 'recovery-failed') {
         // The public context deliberately exposes this as readonly to the adapter.
@@ -69,12 +71,10 @@ describe('local project read boundary', () => {
         else vi.mocked(editor.flushRecovery).mockResolvedValue(false)
       }
       const before = editor.imported.value
-      const history = editor.history.value
       await persistence.openLocal('next')
       expect(repository.get).not.toHaveBeenCalled()
       expect(editor.openProjectRecord).not.toHaveBeenCalled()
       expect(editor.imported.value).toBe(before)
-      expect(editor.history.value).toBe(history)
     },
   )
 
@@ -83,11 +83,11 @@ describe('local project read boundary', () => {
     const failure = new Error('Учебная ошибка чтения')
     vi.mocked(repository.get).mockRejectedValue(failure)
     const before = editor.imported.value
-    const history = editor.history.value
     await persistence.openLocal('next')
     expect(editor.imported.value).toBe(before)
-    expect(editor.history.value).toBe(history)
     expect(editor.localRevision.value).toBe(3)
+    expect(editor.openProjectRecord).not.toHaveBeenCalled()
+    expect(editor.acknowledgeRevision).not.toHaveBeenCalled()
     expect(editor.showLocalError).toHaveBeenCalledWith(failure)
     expect(editor.localBusy.value).toBe(false)
   })
