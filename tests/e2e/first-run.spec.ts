@@ -264,6 +264,39 @@ test('setup can be deferred without blocking existing projects and opened again'
   await expect(setup.getByRole('button', { name: 'Назад', exact: true })).toBeDisabled()
 })
 
+test('appearance can be changed during setup when browser preferences are unavailable', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const read = Storage.prototype.getItem
+    const write = Storage.prototype.setItem
+    Storage.prototype.getItem = function (key) {
+      if (key.startsWith('tod.')) throw new DOMException('Storage unavailable', 'SecurityError')
+      return read.call(this, key)
+    }
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith('tod.')) throw new DOMException('Storage unavailable', 'SecurityError')
+      write.call(this, key, value)
+    }
+  })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await initialRoutes(
+    page,
+    () => [],
+    () => false,
+  )
+  await page.route('**/api/signs', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/pu66', (route) => route.fulfill({ json: [] }))
+  await page.goto('/')
+  await expect(page.getByTestId('setup-workspace')).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'forest-dark')
+  await page.getByRole('button', { name: 'Оформление' }).click()
+  await page.getByRole('combobox', { name: 'Палитра', exact: true }).selectOption('violet')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'violet-dark')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Продолжить позже' })).toBeEnabled()
+})
+
 test('setup closes for this window when session storage is unavailable', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'sessionStorage', {

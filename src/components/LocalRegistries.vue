@@ -274,8 +274,8 @@ onMounted(load)
 .registry {
   margin: 1rem 0;
   padding: 2rem;
-  background: #fff;
-  border: 1px solid #d8e1eb;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 0.8rem;
 }
 h2 {
@@ -283,18 +283,18 @@ h2 {
 }
 section section {
   margin-top: 2rem;
-  border-top: 1px solid #d8e1eb;
+  border-top: 1px solid var(--color-border);
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 .notice {
-  color: #165d37;
+  color: var(--color-success-text);
   font-weight: 600;
 }
 .record-list {
@@ -322,7 +322,7 @@ input,
 select,
 textarea {
   padding: 0.55rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
   font: inherit;
   width: 100%;
@@ -331,10 +331,10 @@ textarea {
 button {
   margin: 0.3rem 0.5rem 0.3rem 0;
   padding: 0.55rem 0.8rem;
-  background: #fff;
-  border: 1px solid #185ca5;
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary);
   border-radius: 0.35rem;
-  color: #185ca5;
+  color: var(--color-primary);
   cursor: pointer;
   font: inherit;
 }
@@ -343,7 +343,7 @@ button:disabled {
   cursor: wait;
 }
 button:focus-visible {
-  outline: 2px solid #185ca5;
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 </style>

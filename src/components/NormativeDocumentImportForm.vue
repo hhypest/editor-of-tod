@@ -255,7 +255,7 @@ watch(file, (value) => {
 .candidate {
   margin: 0.7rem 0;
   padding: 0.8rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.4rem;
 }
 </style>

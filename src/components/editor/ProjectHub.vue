@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiChoiceGroup from '../UiChoiceGroup.vue'
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectDocumentStore } from '../../stores/project-document'
@@ -79,7 +80,7 @@ const { openRecovery, discardRecovery, createProject, openLocal, restoreLocal, o
       @open="emit('open-setup')"
     />
     <p v-if="setupError" class="feedback error" role="alert">{{ setupError }}</p>
-    <div class="tabs" role="group" aria-label="Способ открытия проекта">
+    <UiChoiceGroup label="Способ открытия проекта">
       <button
         type="button"
         :aria-pressed="projectTab === 'local'"
@@ -97,7 +98,7 @@ const { openRecovery, discardRecovery, createProject, openLocal, restoreLocal, o
       >
         Открыть файл
       </button>
-    </div>
+    </UiChoiceGroup>
     <NewScheme
       v-show="projectTab === 'new'"
       class="module"

@@ -39,7 +39,7 @@ const emit = defineEmits<{ restore: [id: number] }>()
 
 <style scoped>
 .excluded-posts {
-  border-top: 1px solid #c8d1df;
+  border-top: 1px solid var(--color-border);
   margin-top: 1rem;
   padding-top: 1rem;
 }
@@ -47,7 +47,7 @@ h3 {
   font-size: 1.05rem;
 }
 p {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 ul {
@@ -69,7 +69,7 @@ button:disabled {
   cursor: default;
 }
 :focus-visible {
-  outline: 3px solid #185ca5;
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 </style>

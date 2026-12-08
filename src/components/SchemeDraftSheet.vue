@@ -596,13 +596,13 @@ h2 {
   scroll-margin-top: 1rem;
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 .road-problems {
   padding: 1rem;
-  background: #fff6e8;
-  border-left: 4px solid #b87a20;
+  background: var(--color-warning-surface);
+  border-left: 4px solid var(--color-warning-text);
 }
 @media print {
   .road-problems {
@@ -610,7 +610,7 @@ h2 {
   }
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 .controls {
@@ -637,14 +637,14 @@ h2 {
   cursor: not-allowed;
 }
 .print-button {
-  color: white;
-  border: 1px solid #175c9e;
+  color: var(--color-on-primary);
+  border: 1px solid var(--color-primary);
   border-radius: 0.35rem;
-  background: #175c9e;
+  background: var(--color-primary);
 }
 .preview-scroll {
   overflow-x: auto;
-  background: #e4ebf2;
+  background: var(--color-surface-muted);
   padding: 0.8rem;
 }
 .thumbnail .preview-scroll {
@@ -659,6 +659,8 @@ h2 {
   position: relative;
 }
 .sheet-paper {
+  color-scheme: light;
+  color: black;
   display: block;
   background: white;
   box-shadow: 0 3px 12px #8e9eae;
@@ -669,7 +671,7 @@ h2 {
 .release {
   margin: 0 0 1rem;
   padding: 0.6rem 0.9rem;
-  border: 1px solid #c6d3e0;
+  border: 1px solid var(--color-border);
   border-radius: 0.45rem;
 }
 .release legend {

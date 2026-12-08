@@ -95,19 +95,19 @@ function metres(value: number | null): string {
 <style scoped>
 .inspector {
   padding: 1rem;
-  border: 1px solid #d8e1df;
+  border: 1px solid var(--color-border);
   border-radius: 0.7rem;
-  background: white;
+  background: var(--color-surface);
 }
 summary {
-  color: #215d50;
+  color: var(--color-primary);
   cursor: pointer;
   font-weight: 700;
 }
 p,
 dt,
 caption {
-  color: #526273;
+  color: var(--color-text-muted);
 }
 dl {
   display: grid;
@@ -133,7 +133,7 @@ caption {
 th,
 td {
   padding: 0.65rem;
-  border-bottom: 1px solid #d8e1df;
+  border-bottom: 1px solid var(--color-border);
   vertical-align: top;
 }
 </style>

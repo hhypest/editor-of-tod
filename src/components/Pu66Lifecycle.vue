@@ -310,7 +310,7 @@ textarea {
   max-width: 100%;
   box-sizing: border-box;
   padding: 0.55rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
   font: inherit;
 }
@@ -322,7 +322,7 @@ textarea {
 }
 .cards li,
 .preview {
-  border: 1px solid #cbd6df;
+  border: 1px solid var(--color-border);
   padding: 0.8rem;
   margin: 0.5rem 0;
   border-radius: 0.4rem;
@@ -335,23 +335,23 @@ textarea {
   margin-right: 0.5rem;
 }
 .error {
-  color: #9c2020;
+  color: var(--color-danger-text);
 }
 fieldset {
   min-inline-size: 0;
   margin-top: 1rem;
   padding: 0.8rem;
-  border: 1px solid #cbd6df;
+  border: 1px solid var(--color-border);
   border-radius: 0.4rem;
 }
 button {
   max-width: 100%;
   margin-top: 0.5rem;
   padding: 0.55rem 0.8rem;
-  background: #fff;
-  border: 1px solid #185ca5;
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary);
   border-radius: 0.35rem;
-  color: #185ca5;
+  color: var(--color-primary);
   font: inherit;
   cursor: pointer;
 }
@@ -360,7 +360,7 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible {
-  outline: 2px solid #185ca5;
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 </style>

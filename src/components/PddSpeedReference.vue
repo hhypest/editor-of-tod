@@ -89,7 +89,7 @@ const reference = computed(() =>
 .speed-reference {
   padding: 0.6rem;
   margin: 0.6rem 0;
-  border: 1px solid #b8c8da;
+  border: 1px solid var(--color-border);
   border-radius: 0.3rem;
 }
 summary {
@@ -110,7 +110,7 @@ select {
   max-width: 100%;
 }
 .hint {
-  color: #46576c;
+  color: var(--color-text-muted);
   font-size: 0.9rem;
 }
 </style>

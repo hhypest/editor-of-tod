@@ -517,36 +517,36 @@ function highlighted(text: string): Array<{ text: string; number: boolean }> {
 .parameters {
   margin: 1rem 0;
   padding: 2rem;
-  background: #fff;
-  border: 1px solid #d8e1eb;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 0.8rem;
 }
 h2 {
   margin-top: 0;
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 .ok-text {
-  color: #1d6b3a;
+  color: var(--color-success-text);
 }
 button {
   padding: 0.45rem 0.7rem;
-  border: 1px solid #185ca5;
+  border: 1px solid var(--color-primary);
   border-radius: 0.35rem;
-  background: #fff;
-  color: #185ca5;
+  background: var(--color-surface);
+  color: var(--color-primary);
   cursor: pointer;
   font: inherit;
 }
 button.primary {
-  background: #185ca5;
-  color: #fff;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 button:disabled {
   opacity: 0.55;
@@ -573,7 +573,7 @@ textarea {
 }
 .list > li {
   padding: 1rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
 }
 .head {
@@ -589,7 +589,7 @@ textarea {
 .head small {
   display: block;
   margin-top: 0.2rem;
-  color: #526273;
+  color: var(--color-text-muted);
 }
 .value {
   flex: 0 1 auto;
@@ -603,16 +603,16 @@ textarea {
   border-left: 3px solid;
 }
 .status.ok {
-  border-color: #1d6b3a;
-  background: #eef8f1;
+  border-color: var(--color-success-text);
+  background: var(--color-success-surface);
 }
 .status.notice {
-  border-color: #185ca5;
-  background: #eef4fb;
+  border-color: var(--color-primary);
+  background: var(--color-primary-surface);
 }
 .status.warn {
-  border-color: #b7791f;
-  background: #fff8e8;
+  border-color: var(--color-warning-text);
+  background: var(--color-warning-surface);
 }
 .confirm {
   margin-top: 0.8rem;
@@ -621,22 +621,22 @@ textarea {
   white-space: pre-line;
   margin: 0.5rem 0;
   padding: 0.7rem 0.9rem;
-  border-left: 3px solid #185ca5;
-  background: #f6f8fb;
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-surface-muted);
   line-height: 1.5;
 }
 .quote.old {
-  border-color: #93a5b8;
-  color: #526273;
+  border-color: var(--color-border-strong);
+  color: var(--color-text-muted);
 }
 .quote .number {
   padding: 0 0.1rem;
-  background: #ffe58a;
+  background: var(--color-warning-surface);
   font-weight: 600;
 }
 .quote footer {
   margin-top: 0.4rem;
-  color: #526273;
+  color: var(--color-text-muted);
   font-size: 0.9rem;
 }
 .rows {

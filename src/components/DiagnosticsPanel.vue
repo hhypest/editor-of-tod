@@ -187,7 +187,7 @@ onMounted(refresh)
 
 <style scoped>
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 .actions {
@@ -198,17 +198,17 @@ onMounted(refresh)
 }
 button {
   padding: 0.6rem 0.9rem;
-  border: 1px solid #185ca5;
+  border: 1px solid var(--color-primary);
   border-radius: 0.45rem;
-  background: #fff;
-  color: #185ca5;
+  background: var(--color-surface);
+  color: var(--color-primary);
   cursor: pointer;
   font: inherit;
   font-weight: 600;
 }
 button.primary {
-  background: #185ca5;
-  color: #fff;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 button:disabled {
   opacity: 0.55;
@@ -235,15 +235,15 @@ pre {
   overflow-x: auto;
   margin: 0.3rem 0 0;
   padding: 0.5rem;
-  background: #f5f7fa;
+  background: var(--color-surface-muted);
   font-size: 0.8rem;
   white-space: pre-wrap;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 .notice {
-  color: #2f6b47;
+  color: var(--color-success-text);
 }
 </style>

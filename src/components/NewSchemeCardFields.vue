@@ -55,7 +55,7 @@ const emit = defineEmits<{ choose: [key: string] }>()
 .card {
   margin-bottom: 1rem;
   padding: 0.8rem 1rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.45rem;
 }
 .card h3 {

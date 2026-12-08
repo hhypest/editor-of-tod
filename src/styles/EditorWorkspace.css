@@ -5,9 +5,9 @@
   gap: 1rem;
   margin-bottom: 1.2rem;
   padding: 1rem 1.15rem;
-  border: 1px solid #dce5e1;
+  border: 1px solid var(--color-border);
   border-radius: 0.7rem;
-  background: #fff;
+  background: var(--color-surface);
 }
 .project-bar strong,
 .project-meta {
@@ -18,7 +18,7 @@
   margin: 0.2rem 0;
 }
 .project-meta {
-  color: #61736b;
+  color: var(--color-text-muted);
   font-size: 0.78rem;
 }
 .more-actions {
@@ -28,9 +28,9 @@
 .more-actions summary {
   list-style: none;
   padding: 0.55rem 0.75rem;
-  border: 1px solid #a7c1b6;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.45rem;
-  color: #205e50;
+  color: var(--color-primary);
   font-weight: 650;
   font-size: 0.82rem;
   cursor: pointer;
@@ -47,8 +47,8 @@
   z-index: 5;
   width: min(18rem, 75vw);
   padding: 0.7rem;
-  background: #fff;
-  border: 1px solid #d0ddd5;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.6rem;
   box-shadow: 0 12px 26px rgb(26 55 39 / 16%);
 }
@@ -60,20 +60,20 @@
 .reference {
   padding: 0.8rem 1rem;
   margin-bottom: 1rem;
-  border: 1px solid #dce5e1;
+  border: 1px solid var(--color-border);
   border-radius: 0.6rem;
-  background: #fff;
+  background: var(--color-surface);
 }
 .opening-notes summary,
 .reference summary {
   cursor: pointer;
   font-weight: 700;
-  color: #245f50;
+  color: var(--color-primary);
 }
 .opening-notes ul {
   margin: 0.8rem 0 0;
   padding-left: 1.3rem;
-  color: #4d645b;
+  color: var(--color-text-muted);
 }
 .variant-summary {
   display: flex;
@@ -82,9 +82,9 @@
   flex-wrap: wrap;
   padding: 1rem 1.2rem;
   margin-bottom: 1rem;
-  background: #e3f1e8;
+  background: var(--color-primary-surface);
   border-radius: 0.6rem;
-  color: #2a5945;
+  color: var(--color-primary);
 }
 .variant-summary strong {
   font-size: 1.4rem;
@@ -104,7 +104,7 @@
   flex-wrap: wrap;
   margin-top: 1.25rem;
   padding-top: 1rem;
-  border-top: 1px solid #dce5e1;
+  border-top: 1px solid var(--color-border);
 }
 @media (max-width: 700px) {
   .project-bar {

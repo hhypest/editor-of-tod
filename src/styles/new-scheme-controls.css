@@ -2,16 +2,16 @@ h3 {
   font-size: 1rem;
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 
 button {
   padding: 0.7rem 1rem;
-  border: 1px solid #185ca5;
+  border: 1px solid var(--color-primary);
   border-radius: 0.45rem;
-  background: #185ca5;
-  color: #fff;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   cursor: pointer;
   font: inherit;
   font-weight: 600;
@@ -20,12 +20,12 @@ button:disabled {
   opacity: 0.55;
 }
 button.secondary {
-  background: #fff;
-  color: #185ca5;
+  background: var(--color-surface);
+  color: var(--color-primary);
   font-weight: 400;
 }
 
 button:focus-visible {
-  outline: 2px solid #185ca5;
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }

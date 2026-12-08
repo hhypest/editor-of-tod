@@ -1,6 +1,6 @@
 .setup-guide {
-  border-color: #a7c9b5;
-  background: #f8fcf8;
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
 }
 .setup-guide h2,
 .setup-guide h3 {
@@ -21,18 +21,18 @@
   display: grid;
   gap: 0.25rem;
   padding: 0.8rem 1rem;
-  border: 1px solid #d3e3d8;
+  border: 1px solid var(--color-border);
   border-radius: 0.6rem;
-  background: #fff;
-  color: #586d65;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
 }
 .setup-progress li[aria-current='step'] {
-  border-color: #4d8f6c;
-  box-shadow: inset 3px 0 #4d8f6c;
-  color: #154e3d;
+  border-color: var(--color-border-strong);
+  box-shadow: inset 3px 0 var(--color-border-strong);
+  color: var(--color-primary);
 }
 .setup-progress li[data-ready='true'] small {
-  color: #1d6b45;
+  color: var(--color-success-text);
   font-weight: 700;
 }
 .setup-progress span,
@@ -41,13 +41,13 @@
 }
 .setup-step {
   padding: 1rem;
-  border: 1px solid #d3e3d8;
+  border: 1px solid var(--color-border);
   border-radius: 0.6rem;
-  background: #fff;
+  background: var(--color-surface);
 }
 .setup-readiness {
   font-weight: 700;
-  color: #154e3d;
+  color: var(--color-primary);
 }
 .setup-actions,
 .setup-navigation,
@@ -65,13 +65,13 @@
 }
 .setup-summary span {
   flex: 1 1 280px;
-  color: #586d65;
+  color: var(--color-text-muted);
 }
 .link-button {
   padding: 0;
   border: 0;
   background: none;
-  color: #185ca5;
+  color: var(--color-primary);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;

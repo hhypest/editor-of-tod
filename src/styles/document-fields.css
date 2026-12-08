@@ -1,20 +1,20 @@
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 .warning {
   margin: 0.8rem 0;
   padding: 0.6rem 0.9rem;
-  border-left: 4px solid #b8860b;
-  background: #fbf5e3;
+  border-left: 4px solid var(--color-warning-text);
+  background: var(--color-warning-surface);
 }
 .meta {
   margin: 0.3rem 0;
-  color: #526273;
+  color: var(--color-text-muted);
   font-size: 0.9rem;
 }
 .fields {
@@ -36,22 +36,22 @@ input,
 select,
 textarea {
   padding: 0.5rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
   font: inherit;
 }
 button {
   padding: 0.5rem 0.8rem;
-  border: 1px solid #185ca5;
+  border: 1px solid var(--color-primary);
   border-radius: 0.4rem;
-  background: #fff;
-  color: #185ca5;
+  background: var(--color-surface);
+  color: var(--color-primary);
   font: inherit;
   cursor: pointer;
 }
 button.primary {
-  background: #185ca5;
-  color: #fff;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 button:disabled {
   opacity: 0.55;

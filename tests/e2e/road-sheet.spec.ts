@@ -67,6 +67,125 @@ function pixel(png: PNG, x: number, y: number) {
   return [...png.data.subarray(offset, offset + 3)]
 }
 
+function contrast(foreground: string, background: string) {
+  function luminance(rgb: string) {
+    const channels = rgb.match(/\d+/g)!.map((channel) => {
+      const value = Number(channel) / 255
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!
+  }
+  const a = luminance(foreground),
+    b = luminance(background)
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
+
+test('all four interface themes preserve the A4 preview, printed sheet and exported PNG', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await open(page, project())
+  await page.getByRole('button', { name: /Проверка и лист.*A4 для сверки/ }).click()
+  const paper = page.locator('.print-host:not(.thumbnail) .sheet-paper')
+  const trigger = page.getByRole('button', { name: 'Оформление' })
+  await page.locator('#sheet-zoom').selectOption('0.6')
+  const baseline = await png(page)
+  // Fractional preview zoom includes surrounding interface pixels at the sheet edge.
+  // Compare SVG content and its rendered styles; compare the exported image byte for byte.
+  const sheetAppearance = () =>
+    paper.evaluate((svg) =>
+      [
+        svg.outerHTML,
+        ...[svg, ...svg.querySelectorAll('*')].map((node) => {
+          const style = getComputedStyle(node)
+          return [
+            style.color,
+            style.fill,
+            style.stroke,
+            style.opacity,
+            style.font,
+            style.display,
+            style.visibility,
+            style.filter,
+            style.backgroundColor,
+          ].join('|')
+        }),
+      ].join('\n'),
+    )
+  const screen = await sheetAppearance()
+  await page.emulateMedia({ media: 'print' })
+  const printed = await sheetAppearance()
+  await page.emulateMedia({ media: 'screen' })
+  for (const [palette, mode, background] of [
+    ['forest', 'dark', 'rgb(16, 23, 18)'],
+    ['violet', 'dark', 'rgb(20, 17, 29)'],
+    ['violet', 'light', 'rgb(246, 243, 255)'],
+    ['forest', 'light', 'rgb(241, 245, 238)'],
+  ] as const) {
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('combobox', { name: 'Палитра', exact: true }).selectOption(palette)
+    await page.getByRole('combobox', { name: 'Тема', exact: true }).selectOption(mode)
+    for (const element of [
+      page.getByRole('button', { name: 'Сохранить проект', exact: true }),
+      page.getByRole('combobox', { name: 'Тема', exact: true }),
+    ]) {
+      const [ink, surface] = await element.evaluate((node) => {
+        const style = getComputedStyle(node)
+        return [style.color, style.backgroundColor] as const
+      })
+      expect(contrast(ink, surface)).toBeGreaterThanOrEqual(4.5)
+    }
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
+    await expect(trigger).toHaveCSS('outline-style', 'solid')
+    const ring = await trigger.evaluate((node) => getComputedStyle(node).outlineColor)
+    const header = await page
+      .locator('.topbar')
+      .evaluate((node) => getComputedStyle(node).backgroundColor)
+    expect(contrast(ring, header)).toBeGreaterThanOrEqual(3)
+    await expect(page.locator('.app-shell')).toHaveCSS('background-color', background)
+    await page.screenshot({ path: testInfo.outputPath(palette + '-' + mode + '.png') })
+    expect(await sheetAppearance()).toBe(screen)
+    expect((await png(page)).equals(baseline)).toBe(true)
+    await page.emulateMedia({ media: 'print' })
+    expect(await sheetAppearance()).toBe(printed)
+    await page.emulateMedia({ media: 'screen' })
+  }
+})
+
+test('system brightness follows the OS, manual brightness and the last project stage survive reopening', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1092, height: 614 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  const scheme = project()
+  await open(page, scheme)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'forest-light')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'forest-dark')
+  await page.getByRole('button', { name: 'Оформление' }).click()
+  await page.getByRole('combobox', { name: 'Палитра', exact: true }).selectOption('violet')
+  await page.getByRole('combobox', { name: 'Тема', exact: true }).selectOption('light')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
+  await page.getByRole('button', { name: 'Справка', exact: true }).first().click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'violet-light')
+  await expect(page.locator('.step').first()).toBeDisabled()
+  await page.getByRole('button', { name: 'Открыть файл', exact: true }).click()
+  await page.locator('#scheme-file').setInputFiles({
+    name: 'training.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(exportSchemeJson(scheme)),
+  })
+  await expect(
+    page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }),
+  ).toHaveAttribute('aria-current', 'step')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
 test('both approaches and sides share branch geometry in workspace, A4, print and real PNG', async ({
   page,
   browserName,

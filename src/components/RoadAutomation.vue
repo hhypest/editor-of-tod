@@ -173,10 +173,10 @@ select {
   display: block;
 }
 [role='alert'] {
-  color: #a22030;
+  color: var(--color-danger-text);
 }
 :focus-visible {
-  outline: 3px solid #185ca5;
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 </style>

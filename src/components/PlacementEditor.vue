@@ -594,12 +594,12 @@ h4 {
   margin: 0 0 0.5rem;
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   font-size: 0.9rem;
   line-height: 1.5;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 .actions {
@@ -626,13 +626,13 @@ h4 {
   overflow-wrap: anywhere;
 }
 .object-list button[aria-pressed='true'] {
-  background: #e9f2fd;
-  border-color: #185ca5;
+  background: var(--color-primary-surface);
+  border-color: var(--color-primary);
 }
 .properties {
   min-width: 0;
   padding: 1rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.45rem;
 }
 .fields {
@@ -667,7 +667,7 @@ textarea {
   box-sizing: border-box;
   margin-top: 0.3rem;
   padding: 0.55rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
   font: inherit;
 }
@@ -679,27 +679,27 @@ textarea {
 }
 button {
   padding: 0.55rem 0.7rem;
-  border: 1px solid #185ca5;
+  border: 1px solid var(--color-primary);
   border-radius: 0.4rem;
-  background: #fff;
-  color: #185ca5;
+  background: var(--color-surface);
+  color: var(--color-primary);
   cursor: pointer;
   font: inherit;
 }
 button.primary {
-  background: #185ca5;
-  color: #fff;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 button.danger {
-  border-color: #a22030;
-  color: #a22030;
+  border-color: var(--color-danger-text);
+  color: var(--color-danger-text);
 }
 button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
 button:not(:disabled):focus-visible {
-  outline: 2px solid #185ca5;
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .previews,
@@ -714,7 +714,7 @@ figure {
   width: 5rem;
   margin: 0;
   padding: 0.4rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.35rem;
   text-align: center;
 }
@@ -731,13 +731,13 @@ figcaption {
 }
 .missing {
   min-height: 3.5rem;
-  color: #a22030;
+  color: var(--color-danger-text);
   font-size: 0.75rem;
 }
 .palette {
   margin: 1rem 0;
   padding: 0.8rem;
-  background: #f3f6fa;
+  background: var(--color-surface-muted);
   border-radius: 0.4rem;
 }
 .palette-results button {
@@ -749,6 +749,7 @@ figcaption {
   font-size: 0.8rem;
 }
 .palette-results img {
+  background: white;
   width: 4rem;
   height: 3.5rem;
   object-fit: contain;

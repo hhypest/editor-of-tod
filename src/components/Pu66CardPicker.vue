@@ -87,13 +87,13 @@ select {
   box-sizing: border-box;
   padding: 0.6rem;
   margin-top: 0.3rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
   font: inherit;
 }
 .hint {
   margin: 0;
-  color: #526273;
+  color: var(--color-text-muted);
   font-size: 0.9rem;
 }
 </style>

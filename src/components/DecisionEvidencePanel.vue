@@ -114,7 +114,7 @@ function valueText(value: number | Record<string, string> | null) {
 .saved-evidence {
   margin: 1rem 0;
   padding: 0.8rem;
-  border: 1px solid #b8c8da;
+  border: 1px solid var(--color-border);
   border-radius: 0.3rem;
 }
 summary {
@@ -122,13 +122,13 @@ summary {
   font-weight: 600;
 }
 section + section {
-  border-top: 1px solid #b8c8da;
+  border-top: 1px solid var(--color-border);
   margin-top: 1rem;
 }
 li + li {
   margin-top: 0.4rem;
 }
 .warning {
-  color: #854400;
+  color: var(--color-warning-text);
 }
 </style>

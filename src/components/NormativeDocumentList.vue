@@ -169,7 +169,7 @@ function statusText(document: DocumentRecord): string {
 .group {
   margin: 1.2rem 0;
   padding-top: 0.6rem;
-  border-top: 1px solid #d8e1eb;
+  border-top: 1px solid var(--color-border);
 }
 .group ul {
   padding: 0;
@@ -178,7 +178,7 @@ function statusText(document: DocumentRecord): string {
 .group li {
   margin: 0.6rem 0;
   padding: 0.6rem 0.8rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.45rem;
 }
 .group li.status-superseded {
@@ -193,18 +193,18 @@ function statusText(document: DocumentRecord): string {
 .badge {
   padding: 0.05rem 0.5rem;
   border-radius: 1rem;
-  background: #e4ebf2;
+  background: var(--color-surface-muted);
   font-size: 0.85rem;
 }
 .status-current .badge {
-  background: #d9efe2;
-  color: #165d37;
+  background: var(--color-success-surface);
+  color: var(--color-success-text);
 }
 .status-future .badge {
-  background: #fbf0d0;
+  background: var(--color-warning-surface);
 }
 .due {
-  color: #8a3b12;
+  color: var(--color-warning-text);
   font-weight: 600;
 }
 .actions {

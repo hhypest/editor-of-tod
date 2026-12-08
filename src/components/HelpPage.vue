@@ -179,9 +179,9 @@ watch(
   max-height: calc(100vh - 2rem);
   overflow: auto;
   padding: 1rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.6rem;
-  background: #fff;
+  background: var(--color-surface);
 }
 .search {
   display: grid;
@@ -191,14 +191,14 @@ watch(
 }
 .search input {
   padding: 0.45rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
   font: inherit;
   font-weight: 400;
 }
 .toc-group p {
   margin: 0.8rem 0 0.3rem;
-  color: #526273;
+  color: var(--color-text-muted);
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -214,14 +214,14 @@ watch(
   border: 0;
   border-radius: 0.3rem;
   background: none;
-  color: #185ca5;
+  color: var(--color-primary);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 .toc button:hover,
 .toc button[aria-current='true'] {
-  background: #eaf2fb;
+  background: var(--color-primary-surface);
 }
 .help-body {
   display: grid;
@@ -231,13 +231,13 @@ watch(
 .help-section {
   scroll-margin-top: 1rem;
   padding: 1.2rem 1.5rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.6rem;
-  background: #fff;
+  background: var(--color-surface);
   line-height: 1.55;
 }
 .help-section.current {
-  border-color: #185ca5;
+  border-color: var(--color-primary);
 }
 .help-section h2 {
   margin-top: 0;
@@ -248,21 +248,21 @@ watch(
 }
 .ui {
   padding: 0 0.3rem;
-  border: 1px solid #c9d6e4;
+  border: 1px solid var(--color-border);
   border-radius: 0.25rem;
-  background: #f3f7fb;
+  background: var(--color-surface-muted);
   font-weight: 600;
   white-space: nowrap;
 }
 .note,
 .warn {
   padding: 0.6rem 0.8rem;
-  border-left: 3px solid #185ca5;
-  background: #eef4fb;
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-primary-surface);
 }
 .warn {
-  border-color: #b7791f;
-  background: #fff8e8;
+  border-color: var(--color-warning-text);
+  background: var(--color-warning-surface);
 }
 .table-wrap {
   overflow-x: auto;
@@ -274,12 +274,12 @@ table {
 th,
 td {
   padding: 0.4rem 0.5rem;
-  border-bottom: 1px solid #e3e9f0;
+  border-bottom: 1px solid var(--color-border);
   text-align: left;
   vertical-align: top;
 }
 th {
-  background: #f6f8fb;
+  background: var(--color-surface-muted);
 }
 dl {
   display: grid;
@@ -294,7 +294,7 @@ dd {
 }
 .search-result {
   margin: 0;
-  color: #526273;
+  color: var(--color-text-muted);
 }
 @media (max-width: 900px) {
   .help-layout {

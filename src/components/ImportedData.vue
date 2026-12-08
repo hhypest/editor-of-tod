@@ -106,23 +106,23 @@ watch(pu66.importBusy, (value) => emit('busy', value), { immediate: true })
 .imported {
   margin: 1rem 0;
   padding: 2rem;
-  background: #fff;
-  border: 1px solid #d8e1eb;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 0.8rem;
 }
 h2 {
   margin-top: 0;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 button {
   padding: 0.55rem 0.8rem;
-  border: 1px solid #185ca5;
+  border: 1px solid var(--color-primary);
   border-radius: 0.35rem;
-  background: #fff;
-  color: #185ca5;
+  background: var(--color-surface);
+  color: var(--color-primary);
   cursor: pointer;
   font: inherit;
 }

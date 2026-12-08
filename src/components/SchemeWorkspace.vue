@@ -430,7 +430,7 @@ h2 {
   font-size: 1.4rem;
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   font-size: 0.9rem;
   line-height: 1.5;
 }
@@ -439,7 +439,7 @@ h2 {
   margin: 0;
 }
 label {
-  color: #192534;
+  color: var(--color-text);
   font-size: 0.9rem;
   font-weight: 600;
 }
@@ -447,16 +447,16 @@ select {
   display: block;
   margin-top: 0.3rem;
   padding: 0.4rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
-  background: #fff;
+  background: var(--color-surface);
   font: inherit;
 }
 .notice {
   margin: 1rem 0;
   padding: 0.8rem 1rem;
-  border-left: 4px solid #b87a20;
-  background: #fff6e8;
+  border-left: 4px solid var(--color-warning-text);
+  background: var(--color-warning-surface);
   line-height: 1.5;
 }
 .dimension-summary {
@@ -468,25 +468,27 @@ select {
   font-size: 0.9rem;
 }
 .dimension-summary .differs {
-  color: #9b2934;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 .scroll {
   width: 100%;
   max-height: 43rem;
   overflow: auto;
-  border: 1px solid #b5c6d6;
+  border: 1px solid var(--color-border);
   border-radius: 0.4rem;
-  background: #e6edf3;
+  background: var(--color-surface-muted);
 }
 .viewport {
   position: relative;
 }
 .sheet {
+  color-scheme: light;
+  color: #192534;
   position: absolute;
   inset: 0 auto auto 0;
   transform-origin: top left;

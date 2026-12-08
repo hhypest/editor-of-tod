@@ -1,9 +1,9 @@
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 li {
@@ -11,10 +11,10 @@ li {
 }
 button {
   padding: 0.55rem 0.8rem;
-  border: 1px solid #185ca5;
+  border: 1px solid var(--color-primary);
   border-radius: 0.35rem;
-  background: #fff;
-  color: #185ca5;
+  background: var(--color-surface);
+  color: var(--color-primary);
   cursor: pointer;
   font: inherit;
 }
@@ -25,7 +25,7 @@ button {
   gap: 0.8rem;
   margin: 1rem 0;
   padding: 1rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.4rem;
 }
 .verification-form h4,

@@ -1,0 +1,132 @@
+:root,
+[data-theme='forest-light'] {
+  color-scheme: light;
+  --color-background: #f1f5ee;
+  --color-surface: #fbfdf8;
+  --color-surface-muted: #e5eee0;
+  --color-text: #1d2b22;
+  --color-text-muted: #5c6b5e;
+  --color-primary: #2f6f4e;
+  --color-primary-hover: #255b3f;
+  --color-on-primary: #ffffff;
+  --color-accent: #d58b35;
+  --color-border: #d5e2d1;
+  --color-danger: #c94c4c;
+  --color-danger-text: #b83e3e;
+  --color-accent-text: #925710;
+  --color-border-strong: #6e806e;
+}
+
+[data-theme='forest-dark'] {
+  color-scheme: dark;
+  --color-background: #101712;
+  --color-surface: #18211b;
+  --color-surface-muted: #243128;
+  --color-text: #edf5ef;
+  --color-text-muted: #a5b5a8;
+  --color-primary: #65b985;
+  --color-primary-hover: #7dca99;
+  --color-on-primary: #0d2517;
+  --color-accent: #e3a556;
+  --color-border: #34463a;
+  --color-danger: #f27d7d;
+  --color-danger-text: #f27d7d;
+  --color-accent-text: #e3a556;
+  --color-border-strong: #83998a;
+}
+
+[data-theme='violet-light'] {
+  color-scheme: light;
+  --color-background: #f6f3ff;
+  --color-surface: #ffffff;
+  --color-surface-muted: #ece7fb;
+  --color-text: #241b38;
+  --color-text-muted: #675e7a;
+  --color-primary: #7147d8;
+  --color-primary-hover: #5f38c2;
+  --color-on-primary: #ffffff;
+  --color-accent: #e14f9b;
+  --color-border: #ded6f0;
+  --color-danger: #e0475f;
+  --color-danger-text: #ba2b46;
+  --color-accent-text: #b72d77;
+  --color-border-strong: #80748e;
+}
+
+[data-theme='violet-dark'] {
+  color-scheme: dark;
+  --color-background: #14111d;
+  --color-surface: #1e192b;
+  --color-surface-muted: #2b2440;
+  --color-text: #f5f1ff;
+  --color-text-muted: #b7adcb;
+  --color-primary: #a98af8;
+  --color-primary-hover: #bba1ff;
+  --color-on-primary: #201538;
+  --color-accent: #f074b8;
+  --color-border: #403653;
+  --color-danger: #ff7e91;
+  --color-danger-text: #ff7e91;
+  --color-accent-text: #f074b8;
+  --color-border-strong: #9589a8;
+}
+:root {
+  --color-focus: var(--color-primary);
+  --color-primary-surface: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+  --color-danger-surface: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface));
+  --color-warning-text: #73490c;
+  --color-success-text: #24633d;
+  --color-warning-surface: color-mix(in srgb, var(--color-warning-text) 9%, var(--color-surface));
+  --color-success-surface: color-mix(in srgb, var(--color-success-text) 9%, var(--color-surface));
+}
+[data-theme$='-dark'] {
+  --color-warning-text: #f0c283;
+  --color-success-text: #9bd6ac;
+}
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+}
+:where(input, textarea, select, button) {
+  font-family: inherit;
+}
+:where(input, textarea, select) {
+  accent-color: var(--color-primary);
+}
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='range']),
+  textarea,
+  select
+) {
+  color: var(--color-text);
+  background-color: var(--color-surface);
+}
+:where(a) {
+  color: var(--color-primary);
+}
+.app-shell :where(p[role='alert'], p.error)::before {
+  content: '!' / '';
+  display: inline-grid;
+  place-items: center;
+  width: 1.15em;
+  height: 1.15em;
+  margin-inline-end: 0.4em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-weight: 700;
+  line-height: 1;
+}
+:root[data-theme] :focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media print {
+  :root[data-theme] {
+    color-scheme: light;
+  }
+  body {
+    color: black;
+    background: white;
+  }
+}

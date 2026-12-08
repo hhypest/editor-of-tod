@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { templateLabel } from './domain/registry'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
+import AppearanceMenu from './components/AppearanceMenu.vue'
+import UiButton from './components/UiButton.vue'
+import { useAppearanceStore } from './stores/appearance'
+import { editorStages } from './presentation/editor-navigation'
 import { storeToRefs } from 'pinia'
 import { useEditorNavigationStore } from './stores/editor-navigation'
 import { useCatalogRefreshStore } from './stores/catalog-refresh'
@@ -23,8 +27,9 @@ const navigationState = storeToRefs(useEditorNavigationStore())
 const { signCatalogVersion, pu66CatalogVersion } = storeToRefs(catalogs)
 const { rules: normativeRules } = useNormativeRules()
 const { setupOpen, setupStatus, setupError, openSetup, closeSetup } = useEditorBootstrap()
-const { saveLocally, projectHubCommands, editorWorkspaceCommands } = useProjectSession(() =>
-  showView('source'),
+const appearance = useAppearanceStore()
+const { saveLocally, projectHubCommands, editorWorkspaceCommands } = useProjectSession((reason) =>
+  showView(reason === 'new' ? 'source' : appearance.lastStage),
 )
 const { imported, modifiedSinceLocalSave, localRevision, editorDirty, placementDirty } =
   storeToRefs(useProjectDocumentStore())
@@ -44,6 +49,14 @@ const {
   openSetupImport,
   navigateToFinding,
 } = useEditorNavigation({ imported, placementDirty }, navigationState)
+watch(
+  activeView,
+  (view) => {
+    const stage = editorStages.find((stage) => stage === view)
+    if (stage) appearance.lastStage = stage
+  },
+  { flush: 'sync' },
+)
 
 const { findings: pu66Findings, reload: reloadPu66Status } = usePu66Status(
   computed(() => imported.value?.scheme.crossing.referenceId ?? ''),
@@ -65,44 +78,46 @@ const report = computed(() =>
           setupOpen ? 'Настройка рабочего места' : 'Локальное рабочее место'
         }}</span>
       </div>
-      <div v-if="!setupOpen" class="top-actions">
-        <span v-if="imported" class="save-state" role="status">
-          {{ saveState }}
-        </span>
-        <button
-          type="button"
-          class="header-button"
-          :aria-current="activeView === 'projects' ? 'page' : undefined"
-          @click="showView('projects')"
-        >
-          Проекты
-        </button>
-        <button
-          type="button"
-          class="header-button"
-          :aria-current="activeView === 'registries' ? 'page' : undefined"
-          @click="showView('registries')"
-        >
-          Реестры
-        </button>
-        <button
-          type="button"
-          class="header-button"
-          :aria-current="activeView === 'help' ? 'page' : undefined"
-          title="Справка по текущему экрану"
-          @click="openHelp()"
-        >
-          Справка
-        </button>
-        <button
-          v-if="imported"
-          type="button"
-          class="top-save"
-          :disabled="editorDirty || localBusy"
-          @click="saveLocally"
-        >
-          Сохранить проект
-        </button>
+      <div class="top-actions">
+        <template v-if="!setupOpen">
+          <span v-if="imported" class="save-state" role="status">
+            {{ saveState }}
+          </span>
+          <button
+            type="button"
+            class="header-button"
+            :aria-current="activeView === 'projects' ? 'page' : undefined"
+            @click="showView('projects')"
+          >
+            Проекты
+          </button>
+          <button
+            type="button"
+            class="header-button"
+            :aria-current="activeView === 'registries' ? 'page' : undefined"
+            @click="showView('registries')"
+          >
+            Реестры
+          </button>
+          <button
+            type="button"
+            class="header-button"
+            :aria-current="activeView === 'help' ? 'page' : undefined"
+            title="Справка по текущему экрану"
+            @click="openHelp()"
+          >
+            Справка
+          </button>
+          <UiButton
+            v-if="imported"
+            primary
+            :disabled="editorDirty || localBusy"
+            @click="saveLocally"
+          >
+            Сохранить проект
+          </UiButton>
+        </template>
+        <AppearanceMenu />
       </div>
     </header>
 
@@ -275,7 +290,7 @@ const report = computed(() =>
 <style scoped src="./styles/App.css" />
 <style scoped>
 .app-shell.setup-active {
-  background: #f1f5ee;
+  background: var(--color-background);
 }
 .setup-active .topbar {
   min-height: 3rem;

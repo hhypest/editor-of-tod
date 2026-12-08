@@ -722,14 +722,14 @@ function applyDraft(): void {
   margin-bottom: 0.3rem;
 }
 .warning {
-  color: #8a3b12;
+  color: var(--color-warning-text);
 }
 .advice,
 .decision-evidence {
   margin: 0.8rem 0 1rem;
   padding: 0.7rem 0.9rem;
-  border-left: 4px solid #2f7d5b;
-  background: #eef6f1;
+  border-left: 4px solid var(--color-success-text);
+  background: var(--color-success-surface);
 }
 .advice h3,
 .decision-evidence h3 {
@@ -741,18 +741,18 @@ function applyDraft(): void {
   line-height: 1.45;
 }
 .advice.unverified {
-  border-left-color: #8a7a2f;
-  background: #f7f4e8;
+  border-left-color: var(--color-warning-text);
+  background: var(--color-warning-surface);
 }
 .advice .warning {
-  color: #8a3b12;
+  color: var(--color-warning-text);
 }
 h2 {
   margin: 0 0 1rem;
   font-size: 1.4rem;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 .fields.compact {

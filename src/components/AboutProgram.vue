@@ -121,9 +121,9 @@ const russian = licenseRussian.replace(/^# .*\n+/, '')
   max-height: 24rem;
   overflow: auto;
   padding: 0.8rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.35rem;
-  background: #f7f9fb;
+  background: var(--color-surface-muted);
   font-family: inherit;
   font-size: 0.85rem;
   line-height: 1.45;
@@ -145,11 +145,11 @@ table {
 th,
 td {
   padding: 0.25rem 0.5rem;
-  border-bottom: 1px solid #e3e9ef;
+  border-bottom: 1px solid var(--color-border);
   text-align: left;
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   font-size: 0.9rem;
   line-height: 1.5;
 }

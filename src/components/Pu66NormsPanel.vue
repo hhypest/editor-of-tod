@@ -202,9 +202,9 @@ function show(value: string | number | null): string {
 .pu66-norms {
   margin: 1rem 0;
   padding: 0.8rem 1rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
-  background: #fbfcfe;
+  background: var(--color-surface);
 }
 h3 {
   margin-top: 0;
@@ -236,21 +236,21 @@ dd {
 button {
   margin-left: 0.4rem;
   padding: 0.3rem 0.6rem;
-  border: 1px solid #185ca5;
+  border: 1px solid var(--color-primary);
   border-radius: 0.35rem;
-  background: #fff;
-  color: #185ca5;
+  background: var(--color-surface);
+  color: var(--color-primary);
   cursor: pointer;
   font: inherit;
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
 }
 .warning {
-  color: #8a5a00;
+  color: var(--color-warning-text);
 }
 table {
   width: 100%;
@@ -260,21 +260,21 @@ table {
 th,
 td {
   padding: 0.3rem;
-  border-bottom: 1px solid #e3e9f0;
+  border-bottom: 1px solid var(--color-border);
   text-align: left;
   vertical-align: top;
 }
 tr.below td,
 tr.above td {
-  background: #fdecee;
+  background: var(--color-danger-surface);
 }
 tr.differs td:last-child {
-  color: #8a5a00;
+  color: var(--color-warning-text);
 }
 .conflict {
   display: block;
   margin-top: 0.3rem;
-  color: #8a3b12;
+  color: var(--color-warning-text);
   font-weight: 600;
 }
 </style>
