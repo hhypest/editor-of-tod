@@ -58,13 +58,13 @@ test('a broken replacement file leaves the applied edit and its undo step availa
   const fileTab = page.getByRole('button', { name: 'Открыть файл', exact: true })
   const input = page.locator('#scheme-file')
   await fileTab.click()
-  await input.setInputFiles('tests/fixtures/manual-v1.json')
+  await input.setInputFiles('tests/fixtures/frozen/projects/project-v12-native-b34.json')
   const geometry = page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ })
   await geometry.click()
-  const distance = page.locator('[data-field="parameters.signDistancesMetres.d50"]')
-  const original = await distance.inputValue()
+  const traffic = page.getByLabel('Интенсивность, авт./ч (по данным составителя)')
+  const original = await traffic.inputValue()
   const changed = original === '45' ? '46' : '45'
-  await distance.fill(changed)
+  await traffic.fill(changed)
   await page.getByRole('button', { name: 'Применить правки' }).click()
   await page.getByRole('button', { name: 'Проекты', exact: true }).click()
   await fileTab.click()
@@ -74,13 +74,15 @@ test('a broken replacement file leaves the applied edit and its undo step availa
     mimeType: 'application/json',
     buffer: Buffer.from('{'),
   })
-  await expect(page.getByRole('alert')).toContainText('Не удалось прочитать файл проекта')
+  await expect(page.locator('[aria-labelledby="import-title"] [role="alert"]')).toContainText(
+    'Не удалось прочитать файл проекта',
+  )
   await geometry.click()
-  await expect(page.locator('.project-bar')).toContainText('manual-v1.json')
-  await expect(distance).toHaveValue(changed)
+  await expect(page.locator('.project-bar')).toContainText('project-v12-native-b34.json')
+  await expect(traffic).toHaveValue(changed)
   await page.getByText('Действия с проектом', { exact: true }).click()
   await page.getByRole('button', { name: 'Отменить действие' }).click()
-  await expect(distance).toHaveValue(original)
+  await expect(traffic).toHaveValue(original)
 })
 
 test('an unreadable local response offers recovery instead of technical details', async ({
