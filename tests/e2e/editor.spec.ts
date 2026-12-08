@@ -479,6 +479,10 @@ test('two windows protect a live copy, transfer it after closing and send the le
   expect((writes[1]!.scheme as typeof scheme).source).not.toHaveProperty('originalJson')
   const list = await (await request.get(`${api}/api/recovery`)).json()
   const copy = list.find((item: { fileName: string }) => item.fileName === fileName)
+  const firstOwner = writes[0]!.ownerId
+  expect(firstOwner).toEqual(expect.any(String))
+  expect(firstOwner).not.toBe(copy.sessionId)
+  expect(writes[1]).toMatchObject({ sessionId: copy.sessionId, ownerId: firstOwner })
   const second = await context.newPage()
   await second.goto('/')
   const row = second.locator('li', { hasText: fileName })
@@ -504,7 +508,22 @@ test('two windows protect a live copy, transfer it after closing and send the le
     })
     .toBe(false)
   await second.reload()
+  const claim = second.waitForRequest(
+    (call) =>
+      call.method() === 'POST' && call.url().endsWith('/api/recovery/' + copy.sessionId + '/claim'),
+  )
+  const nextWrite = second.waitForRequest(
+    (call) => call.method() === 'PUT' && call.url().endsWith('/api/recovery/' + copy.sessionId),
+  )
   await row.getByRole('button', { name: 'Восстановить', exact: true }).click()
+  const secondOwner = (await claim).postDataJSON().ownerId
+  expect(secondOwner).toEqual(expect.any(String))
+  expect(secondOwner).not.toBe(firstOwner)
+  expect(secondOwner).not.toBe(copy.sessionId)
+  expect((await nextWrite).postDataJSON()).toMatchObject({
+    sessionId: copy.sessionId,
+    ownerId: secondOwner,
+  })
   await second.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   await expect(second.locator('[data-field="parameters.approachSpeedKmh"]')).toHaveValue('46')
   await expect(second.locator('.save-state')).toContainText('копия восстановления записана')

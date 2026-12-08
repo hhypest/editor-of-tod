@@ -33,13 +33,15 @@ export const useProjectDocumentStore = defineStore('projectDocument', () => {
       },
     })
   }
+  const editorDirty = computed(() => hasDraft(document.value.drafts))
+  const modifiedSinceLocalSave = computed(() => open.value?.modified ?? false)
   return {
     document,
     dispatch,
     imported: computed(() => open.value?.result ?? null),
     history: computed(() => open.value?.history ?? null),
     localRevision: computed(() => open.value?.revision ?? null),
-    modifiedSinceLocalSave: computed(() => open.value?.modified ?? false),
+    modifiedSinceLocalSave,
     selectedFileName: computed(() => document.value.fileName),
     selectedPlacementId: selection('selectedPlacementId'),
     selectedRoadNodeId: selection('selectedRoadNodeId'),
@@ -52,7 +54,8 @@ export const useProjectDocumentStore = defineStore('projectDocument', () => {
     pendingPlacement: form('pendingPlacement'),
     pendingRoadNode: form('pendingRoadNode'),
     recoverySeed: form('recoverySeed'),
-    editorDirty: computed(() => hasDraft(document.value.drafts)),
+    editorDirty,
+    hasUnsavedWork: computed(() => editorDirty.value || modifiedSinceLocalSave.value),
   }
 })
 export type ProjectDocumentRefs = ReturnType<

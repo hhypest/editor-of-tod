@@ -4,7 +4,7 @@ import { useProjectSessionUiStore, type ProjectSessionUiRefs } from '../stores/p
 import type { ImportResult } from '../domain/import'
 import type { Scheme } from '../domain/model'
 import type { NormativeRules } from '../domain/normative-parameters'
-import { autoRebuildTemplate } from '../domain/template-rebuild'
+import { prepareTemplateEdit } from '../application/project-template-edit'
 import { rebuildTemplatePlacements, TemplateBuildError } from '../domain/template-placements'
 import { usedSignCodes } from '../domain/sign-images'
 import { PinProjectSigns, type SignCatalogRepository } from '../application/sign-pinning'
@@ -43,28 +43,29 @@ export function useTemplateActions(
    */
   function onDetailsApplied(scheme: Scheme): void {
     if (!imported.value) return
-    let result: ReturnType<typeof autoRebuildTemplate>
+    let edit: ReturnType<typeof prepareTemplateEdit>
     try {
-      result = autoRebuildTemplate(imported.value.scheme, scheme, normativeRules.value)
+      edit = prepareTemplateEdit(
+        imported.value.scheme,
+        scheme,
+        normativeRules.value,
+        selectedPlacementId.value,
+      )
     } catch (cause) {
       // Непредвиденная ошибка перестройки не должна терять применённые правки этапа 2.
       reportError('Перестройка шаблона после правок этапа 2', cause)
-      result = {
-        kind: 'failed',
-        message:
+      edit = {
+        scheme,
+        clearSelection: false,
+        message: '',
+        error:
           'Правки применены, но типовые объекты не перестроены и остались прежними. Соберите шаблон на этапе 3.',
       }
     }
-    templateMessage.value = ''
-    templateError.value = ''
-    const applied = result.kind === 'rebuilt' ? result.scheme : scheme
-    onProjectApplied(applied)
-    if (result.kind === 'rebuilt') {
-      templateMessage.value = result.message
-      if (!applied.placements.some((placement) => placement.id === selectedPlacementId.value))
-        selectedPlacementId.value = null
-    }
-    if (result.kind === 'failed') templateError.value = result.message
+    onProjectApplied(edit.scheme)
+    if (edit.clearSelection) selectedPlacementId.value = null
+    templateMessage.value = edit.message
+    templateError.value = edit.error
   }
 
   function buildDraftTemplate(): void {

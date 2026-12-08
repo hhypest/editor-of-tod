@@ -44,7 +44,7 @@ register(
   'project',
   'src/application',
   'public',
-  'project-document project-revisions recovery-contract recovery-session sign-pinning',
+  'project-document project-opening project-template-edit project-revisions recovery-contract recovery-session sign-pinning',
 )
 register(
   'sheet',

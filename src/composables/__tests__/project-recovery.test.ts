@@ -44,7 +44,7 @@ function harness() {
   const recovery = scope.run(() =>
     useProjectRecovery(
       {
-        initialId: 'first',
+        recoveryCopyId: 'first',
         repository,
         list: async () => [],
         hasUnsavedWork: dirty,

@@ -124,15 +124,15 @@ export async function listRecoveryDrafts(): Promise<RecoverySummary[]> {
 }
 
 /** Each editor window gets an independent owner; source references remain local to a copy. */
-export function createRecoveryRepository(ownerId: string): RecoveryRepository & {
-  releaseOnExit(sessionId: string): void
+export function createRecoveryRepository(windowOwnerId: string): RecoveryRepository & {
+  releaseOnExit(recoveryCopyId: string): void
 } {
   const endpoint = (id: string) => `/api/recovery/${encodeURIComponent(id)}`
   const post = (id: string, action: string, fields = {}) =>
     request(`${endpoint(id)}/${action}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ownerId, ...fields }),
+      body: JSON.stringify({ ownerId: windowOwnerId, ...fields }),
     })
   return {
     async save(input, sourceSha256) {
@@ -150,7 +150,7 @@ export function createRecoveryRepository(ownerId: string): RecoveryRepository & 
         await request(endpoint(input.sessionId), {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...input, scheme, ownerId, sourceSha256 }),
+          body: JSON.stringify({ ...input, scheme, ownerId: windowOwnerId, sourceSha256 }),
         }),
       )
     },
@@ -161,7 +161,7 @@ export function createRecoveryRepository(ownerId: string): RecoveryRepository & 
       await request(endpoint(id), {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ownerId, expectedVersion }),
+        body: JSON.stringify({ ownerId: windowOwnerId, expectedVersion }),
       })
     },
     async heartbeat(id) {
@@ -173,7 +173,7 @@ export function createRecoveryRepository(ownerId: string): RecoveryRepository & 
     releaseOnExit(id) {
       navigator.sendBeacon(
         `${endpoint(id)}/release`,
-        new Blob([JSON.stringify({ ownerId })], { type: 'application/json' }),
+        new Blob([JSON.stringify({ ownerId: windowOwnerId })], { type: 'application/json' }),
       )
     },
   }

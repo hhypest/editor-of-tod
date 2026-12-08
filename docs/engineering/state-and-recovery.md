@@ -19,7 +19,7 @@
 | [normative-rules](../../src/stores/normative-rules.ts)       | Состояния нормативных параметров, rules/loading/error, один выполняющийся reload на app                  | Существующий HTTP-сервис; чтение store само не запускает reload                       |
 | [pu66-status](../../src/stores/pu66-status.ts)               | Ответы статуса по ключам, версия invalidation, объединение запросов одного ключа                         | usePu66Status связывает чтение с Vue lifecycle; callback захватывает конкретный store |
 
-ProjectHub, RegistryHub и EditorWorkspace читают общие данные через `storeToRefs`. Узкие [порты команд](../../src/composables/project-view-commands.ts) собираются в корне из методов единственной сессии. Формы сохраняют локальный ввод; pending-поля служат проекцией для восстановления, а не второй историей документа. Общий `$reset`, сериализация stores и синхронизация двух копий через watchers не вводились.
+ProjectHub, RegistryHub и EditorWorkspace читают общие данные через `storeToRefs`. Узкие [порты команд](../../src/composables/project-view-commands.ts) объявлены отдельно для документа, сохранения, истории, восстановления и шаблона. Единственная сессия собирает два набора команд для ProjectHub и EditorWorkspace и команду сохранения для верхней панели. [Открытие документа](../../src/application/project-opening.ts) задаёт схему, начальную версию, предупреждения и выделение. [Применение правок параметров](../../src/application/project-template-edit.ts) готовит один шаг истории с результатом перестройки шаблона. Формы сохраняют локальный ввод; pending-поля служат проекцией для восстановления, а не второй историей документа. Общий `$reset`, сериализация stores и синхронизация двух копий через watchers не вводились.
 
 Setup open/status/error, startup request и отложенный setup в sessionStorage остаются в App: ими владеет один мастер. Domain/application не импортируют stores, Vue или Pinia; ограничения описаны в [карте архитектурных запретов](architecture-guards.md).
 
@@ -56,6 +56,8 @@ Setup open/status/error, startup request и отложенный setup в sessio
 
 [useBrowserLifecycle](../../src/composables/useBrowserLifecycle.ts) владеет подписками окна/видимости. Размонтирование инвалидирует курсор, снимает listeners, останавливает таймеры и освобождает свою копию. `pagehide` освобождает известное владение без новой записи снимка. Ошибка heartbeat сохраняет правки и предупреждение закрытия. Поведение после сна и восстановления сети проверяется отдельно от простой подмены времени в unit-тесте.
 
+Окно создаёт один windowOwnerId для всех обращений к репозиторию восстановления. При переходе между документами меняется recoveryCopyId. Другое окно при захвате существующей копии сохраняет её recoveryCopyId и предъявляет собственный windowOwnerId. В протоколе им соответствуют поля ownerId и sessionId.
+
 Серверные owner/version/lease и source проверяются в атомарной команде [RecoveryRepository](../../server/recovery/recovery-repository.ts). Истёкшая аренда сама по себе не разрешает запись другому окну: нужен claim. После takeover старый владелец не может продолжить запись, в том числе после release новым владельцем. Подробности блокировок — [сервер и хранение](server-and-storage.md#проекты-исходный-json-и-recovery).
 
 ## Защитные проверки
@@ -69,7 +71,7 @@ Setup open/status/error, startup request и отложенный setup в sessio
 | Invalidation и ответы ПУ-66                  | [usePu66Status.test.ts](../../src/composables/__tests__/usePu66Status.test.ts)                                                                                                                                                                   |
 | Конкуренция окон и аренда                    | [recovery-ownership](../../server/__tests__/recovery-ownership.test.ts), [recovery-repository](../../server/__tests__/recovery-repository.test.ts), [браузерные сценарии](../../tests/e2e/editor.spec.ts)                                        |
 
-Совместимые `saveV5`/`saveOriginal` остаются deprecated aliases; удаление требует отдельного изменения контракта. Проверки структурных изменений не подменяют предметную приёмку. Последний завершённый технический протокол — [28.10.2026](../verification/reports/2026-10-28-technical-regression.md); история переноса — в [каталоге архива](../catalog.md#история-технических-переносов).
+Команды exportCurrentProject и exportOriginalProject скачивают соответственно применённую схему и сохранённый исходник старого редактора. Проверки структурных изменений не подменяют предметную приёмку. Последний завершённый технический протокол — [28.10.2026](../verification/reports/2026-10-28-technical-regression.md); история переноса — в [каталоге архива](../catalog.md#история-технических-переносов).
 
 Ручная связь стойки использует необязательный roadLink внутри существующей формы sign-post. Подкомпонент полей не создаёт сессию; dirty/pending и cursor остаются у PlacementEditor и существующего владельца документа. Незавершённый замер (например, «-») восстанавливается как ввод, без изменения применённых links/installation. Прежние формы без roadLink сохраняют связь из проекта.
 
