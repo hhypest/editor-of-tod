@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { templateLabel, selectTemplateByWorkFront } from '../domain/registry'
-import { workSectionMetres } from '../domain/work-traffic'
-import { frontLimit, partialB34Allowed } from '../domain/work-conditions'
+import { draftNumber, regulationPreview, workFrontView } from '../presentation/scheme-form'
+import WorkZoneFields from './WorkZoneFields.vue'
+import DetailsTitleFields from './DetailsTitleFields.vue'
+import { frontLimit } from '../domain/work-conditions'
 import WorkConditionsFields from './WorkConditionsFields.vue'
 import PddSpeedReference from './PddSpeedReference.vue'
 import DecisionEvidencePanel from './DecisionEvidencePanel.vue'
@@ -19,7 +21,6 @@ import {
   switchTemplateToRule,
   switchToPartialB34,
   switchToSolidB33,
-  templateByRule,
   type SchemeDetailsDraft,
 } from '../domain/edit-details'
 import {
@@ -34,12 +35,11 @@ import {
 import { settlementSteps } from '../domain/template-placements'
 import NormativeMark from './NormativeMark.vue'
 import type { Scheme } from '../domain/model'
-import { adviseRegulation, regulationModeLabels } from '../domain/regulation-advice'
-import { taperSuggestion } from '../domain/taper-suggestion'
+import { regulationModeLabels } from '../domain/regulation-advice'
+import { useTaperSuggestion } from '../composables/useTaperSuggestion'
 import { decimalComma } from '../domain/number-format'
 import { useNormativeRules } from '../composables/useNormativeRules'
 import Pu66NormsPanel from './Pu66NormsPanel.vue'
-import { formatPhone, PHONE_PLACEHOLDER } from '../domain/title-block'
 import { schemeSettlementSuggestion } from '../domain/settlement-suggestion'
 
 const props = defineProps<{
@@ -67,26 +67,11 @@ const dirty = ref(false)
 const error = ref('')
 const status = ref('')
 const zoneCodes = ['b33', 'b34'] as const
-/** Отвод Б.34 до подстановки предложения: «Вернуть» восстанавливает его, пока поле не правили. */
-const taperUndo = ref<{ previous: string; applied: string } | null>(null)
-
-function addZone(code: 'b33' | 'b34'): void {
-  if (props.locked || draft.value.parameters.workZones[code]) return
-  draft.value.parameters.workZones[code] = {
-    taperMetres: '',
-    bufferMetres: '',
-    workMetres: '',
-    labels: { taper: '', buffer: '', work: '' },
-  }
-  markDirty()
-}
-
 watch(
   () => props.scheme,
   (scheme) => {
     draft.value = createSchemeDetailsDraft(scheme)
     dirty.value = false
-    taperUndo.value = null
     emit('dirty', false)
   },
 )
@@ -110,11 +95,6 @@ watch(
   () => emit('draft', dirty.value ? JSON.parse(JSON.stringify(draft.value)) : null),
   { deep: true, flush: 'post' },
 )
-
-function draftNumber(value: string | undefined): number | null {
-  const input = (value ?? '').trim().replace(',', '.')
-  return /^\d+(?:\.\d+)?$/.test(input) ? Number(input) : null
-}
 
 const { rules: normativeRules } = useNormativeRules()
 
@@ -201,131 +181,36 @@ function restoreAll(): void {
 }
 
 /** Профиль переезда по введённым, ещё не применённым данным формы. */
-const advice = computed(() => {
-  const { regulation, speedStagesKmh, workZones } = draft.value.parameters
-  const zone = workZones[props.scheme.template.code]
-  const conditions = draft.value.parameters.workConditions
-  const workConditions = {
-    ...conditions,
-    durationHours: draftNumber(conditions.durationHours),
-    sectionMetres: draftNumber(conditions.sectionMetres),
-  }
-  return adviseRegulation(
-    {
-      variant:
-        !draft.value.pu66FrontRequested &&
-        draftNumber(zone?.workMetres) ===
-          props.scheme.parameters.workZones[props.scheme.template.code]?.workMetres
-          ? props.scheme.template.code
-          : undefined,
-      hourly: regulation.hourly,
-      limitedVisibility: regulation.vis,
-      straight: regulation.straight,
-      zoneSpeedKmh: draftNumber(speedStagesKmh[2]),
-      taperMetres: draftNumber(zone?.taperMetres),
-      frontMetres: draftNumber(zone?.workMetres),
-      sectionMetres:
-        workConditions.sectionMetres ??
-        (zone &&
-        [zone.taperMetres, zone.bufferMetres, zone.workMetres].every(
-          (value) => draftNumber(value) !== null,
-        )
-          ? workSectionMetres({
-              taperMetres: draftNumber(zone.taperMetres)!,
-              bufferMetres: draftNumber(zone.bufferMetres)!,
-              workMetres: draftNumber(zone.workMetres)!,
-            })
-          : null),
-      workConditions,
-    },
-    normativeRules.value,
-  )
-})
-const frontPreview = computed(() => {
-  const value = draftNumber(
-    draft.value.parameters.workZones[props.scheme.template.code]?.workMetres,
-  )
-  return value !== null && value > 0
-    ? templateLabel(selectTemplateByWorkFront(value, normativeRules.value).code)
-    : 'не определён'
-})
-
-/** Вариант по действующему порогу, если сохранённый проект с ним расходится. */
-const ruleTemplate = computed(() => templateByRule(props.scheme, normativeRules.value))
-const canSwitchToPartial = computed(
-  () =>
-    props.scheme.template.code === 'b33' && partialB34Allowed(props.scheme, normativeRules.value),
-)
-const solidFrontDisabled = computed(
-  () =>
-    props.scheme.template.code === 'b34' &&
-    (draftNumber(draft.value.parameters.workZones.b34?.workMetres) ?? 0) >
-      normativeRules.value.b34MaxFrontMetres,
+const advice = computed(() => regulationPreview(props.scheme, draft.value, normativeRules.value))
+const front = computed(() =>
+  workFrontView(props.scheme, draft.value.parameters.workZones, normativeRules.value),
 )
 function switchPartial(): void {
-  if (props.locked || dirty.value || !canSwitchToPartial.value) return
+  if (props.locked || dirty.value || !front.value.canSwitchToPartial) return
   emit('apply', switchToPartialB34(props.scheme, normativeRules.value))
   status.value =
     'Выбрана Б.34 с частичным фронтом. Сплошной фронт при этой длине недоступен. Проверьте размеры, способ пропуска и перестроенный лист.'
 }
-const canSwitchToSolid = computed(
-  () =>
-    props.scheme.template.code === 'b34' &&
-    props.scheme.parameters.frontStyle === 'part' &&
-    partialB34Allowed(props.scheme, normativeRules.value),
-)
 function switchSolid(): void {
-  if (props.locked || dirty.value || !canSwitchToSolid.value) return
+  if (props.locked || dirty.value || !front.value.canSwitchToSolid) return
   emit('apply', switchToSolidB33(props.scheme, normativeRules.value))
   status.value =
     'Выбрана Б.33 со сплошным фронтом. Проверьте размеры, способ пропуска и перестроенный лист.'
 }
 function switchTemplate(): void {
-  if (props.locked || dirty.value || !ruleTemplate.value) return
+  if (props.locked || dirty.value || !front.value.ruleTemplate) return
   emit('apply', switchTemplateToRule(props.scheme, normativeRules.value))
   status.value =
     'Вариант сменён по правилу проекта. Собранный шаблон перестраивается под новый вариант (итог — ниже); если шаблон ещё не собирали, соберите его на этапе 3. Сохраните проект.'
 }
 
-/** Предложение отвода Б.34 по выбранному в форме способу пропуска (issue #104). */
-const taperOffer = computed(() =>
-  taperSuggestion(
-    {
-      template: props.scheme.template.code,
-      mode: draft.value.parameters.regulation.mode,
-      taperMetres: draftNumber(draft.value.parameters.workZones.b34?.taperMetres),
-    },
-    normativeRules.value,
-  ),
-)
-function applyTaperOffer(): void {
-  const zone = draft.value.parameters.workZones.b34
-  if (props.locked || !zone || !taperOffer.value) return
-  const applied = String(taperOffer.value.metres)
-  taperUndo.value = { previous: zone.taperMetres, applied }
-  zone.taperMetres = applied
-  markDirty()
-  status.value = `Отвод Б.34: подставлено ${decimalComma(applied)} м. Примените правки: собранный шаблон перестроится по новому отводу.`
-}
-function undoTaperOffer(): void {
-  const zone = draft.value.parameters.workZones.b34
-  if (props.locked || !zone || !taperUndo.value) return
-  zone.taperMetres = taperUndo.value.previous
-  taperUndo.value = null
-  markDirty()
-}
-/**
- * Черновик заменён целиком («Отменить ввод», применённые правки, восстановление копии): прежнее
- * значение поля относится к выброшенному вводу, «Вернуть» его не возвращает.
- */
-watch(draft, () => {
-  taperUndo.value = null
-})
-/** Ручная правка поля после подстановки делает «Вернуть» неактуальным. */
-watch(
-  () => draft.value.parameters.workZones.b34?.taperMetres,
-  (value) => {
-    if (taperUndo.value && value !== taperUndo.value.applied) taperUndo.value = null
+const { taperOffer, taperUndo, applyTaperOffer, undoTaperOffer } = useTaperSuggestion(
+  props,
+  draft,
+  normativeRules,
+  (message) => {
+    markDirty()
+    if (message) status.value = message
   },
 )
 
@@ -407,30 +292,6 @@ function useTypesize(value: Scheme['parameters']['signSize']): void {
   if (props.locked) return
   draft.value.parameters.signSize = value
   markDirty()
-}
-
-function addResponsible(): void {
-  if (props.locked || draft.value.titleBlock.responsible.length >= 2) return
-  const [first] = draft.value.titleBlock.responsible
-  if (!first) return
-  draft.value.titleBlock.responsible = [first, { position: '', name: '', phone: '' }]
-  markDirty()
-}
-
-function removeResponsible(): void {
-  if (props.locked || draft.value.titleBlock.responsible.length < 2) return
-  const [first] = draft.value.titleBlock.responsible
-  if (first) draft.value.titleBlock.responsible = [first]
-  markDirty()
-}
-
-/** Маска телефона применяется при наборе: цифры раскладываются в +7 (XXX) XXX-XX-XX. */
-function onPhoneInput(index: number, event: Event): void {
-  const input = event.target as HTMLInputElement
-  const person = draft.value.titleBlock.responsible[index]
-  if (!person) return
-  person.phone = formatPhone(input.value)
-  input.value = person.phone
 }
 
 function markDirty(): void {
@@ -517,7 +378,7 @@ function applyDraft(): void {
         <legend>Параметры схемы</legend>
         <p class="hint">
           Расстояния вводятся в метрах, скорости — в км/ч. Автоматический выбор по длине фронта:
-          {{ frontPreview }}. Отгон и буфер не меняют вариант. При смене варианта объекты
+          {{ front.preview }}. Отгон и буфер не меняют вариант. При смене варианта объекты
           сохраняются; соберите шаблон заново и повторите проверку листа.
         </p>
         <p class="hint">
@@ -529,25 +390,25 @@ function applyDraft(): void {
           полная длина ответственности за текущий ремонт, по половине в каждую сторону от оси
           переезда. Для длинного фронта можно явно выбрать Б.34 только с частичным фронтом.
         </p>
-        <div v-if="ruleTemplate" class="warning" data-variant-mismatch>
+        <div v-if="front.ruleTemplate" class="warning" data-variant-mismatch>
           <p>
             Выбран {{ templateLabel(scheme.template.code) }}, а по правилу проекта для этого фронта
-            нужен {{ templateLabel(ruleTemplate) }}. Проект мог быть сохранён при прежнем правиле.
-            Смена варианта сохраняет объекты и снимает отметки проверки; шаблон соберите заново на
-            этапе 3.
+            нужен {{ templateLabel(front.ruleTemplate) }}. Проект мог быть сохранён при прежнем
+            правиле. Смена варианта сохраняет объекты и снимает отметки проверки; шаблон соберите
+            заново на этапе 3.
           </p>
           <button type="button" :disabled="locked || dirty" @click="switchTemplate">
-            Сменить вариант на {{ templateLabel(ruleTemplate) }}
+            Сменить вариант на {{ templateLabel(front.ruleTemplate) }}
           </button>
           <p v-if="dirty" class="hint">Сначала примените или отмените ввод формы.</p>
         </div>
-        <div v-if="canSwitchToPartial" class="hint">
+        <div v-if="front.canSwitchToPartial" class="hint">
           <button type="button" :disabled="locked || dirty" @click="switchPartial">
             Выбрать Б.34 с частичным фронтом
           </button>
           <p v-if="dirty">Сначала примените или отмените ввод формы.</p>
         </div>
-        <div v-if="canSwitchToSolid" class="hint">
+        <div v-if="front.canSwitchToSolid" class="hint">
           <button type="button" :disabled="locked || dirty" @click="switchSolid">
             Выбрать Б.33 со сплошным фронтом
           </button>
@@ -706,10 +567,10 @@ function applyDraft(): void {
               @change="draft.pu66FrontRequested = false"
             >
               <option value="part">Частичный</option>
-              <option value="solid" :disabled="solidFrontDisabled">Сплошной</option>
+              <option value="solid" :disabled="front.solidFrontDisabled">Сплошной</option>
             </select>
           </label>
-          <p v-if="solidFrontDisabled" class="hint">
+          <p v-if="front.solidFrontDisabled" class="hint">
             При фронте свыше {{ normativeRules.b34MaxFrontMetres }} м для Б.34 доступен только
             частичный фронт. Для сплошного выберите Б.33.
           </p>
@@ -785,52 +646,15 @@ function applyDraft(): void {
             }}
           </p>
         </section>
-        <div v-for="code in zoneCodes" :key="code">
-          <h3>Зона {{ templateLabel(code) }}</h3>
-          <button
-            v-if="!draft.parameters.workZones[code]"
-            type="button"
-            :disabled="locked"
-            @click="addZone(code)"
-          >
-            Добавить размеры {{ templateLabel(code) }}
-          </button>
-          <div v-else class="fields compact">
-            <label
-              >Отвод, м
-              <input
-                v-model="draft.parameters.workZones[code]!.taperMetres"
-                type="text"
-                inputmode="decimal"
-            /></label>
-            <label
-              >Буфер, м
-              <input
-                v-model="draft.parameters.workZones[code]!.bufferMetres"
-                type="text"
-                inputmode="decimal"
-            /></label>
-            <label
-              >Фронт работ, м
-              <input
-                v-model="draft.parameters.workZones[code]!.workMetres"
-                @input="manualFront"
-                type="text"
-                inputmode="decimal"
-            /></label>
-            <label
-              >Подпись отвода
-              <input v-model="draft.parameters.workZones[code]!.labels.taper" type="text"
-            /></label>
-            <label
-              >Подпись буфера
-              <input v-model="draft.parameters.workZones[code]!.labels.buffer" type="text"
-            /></label>
-            <label
-              >Подпись фронта
-              <input v-model="draft.parameters.workZones[code]!.labels.work" type="text"
-            /></label>
-          </div>
+        <WorkZoneFields
+          v-for="code in zoneCodes"
+          :key="code"
+          :code="code"
+          v-model="draft.parameters.workZones[code]"
+          :locked="locked"
+          @edited="markDirty"
+          @manual-front="manualFront"
+        >
           <p
             v-if="code === 'b34' && draft.parameters.workZones.b34 && (taperOffer || taperUndo)"
             class="hint taper-offer"
@@ -850,7 +674,7 @@ function applyDraft(): void {
               </button>
             </template>
           </p>
-        </div>
+        </WorkZoneFields>
       </fieldset>
 
       <fieldset v-if="!mode || mode === 'title'" :disabled="locked">
@@ -864,163 +688,12 @@ function applyDraft(): void {
           примечаний для текущих условий</label
         >
       </fieldset>
-      <fieldset v-if="!mode || mode === 'title'" :disabled="locked">
-        <legend>Реквизиты листа</legend>
-        <h3>Разработчик</h3>
-        <div class="fields">
-          <label
-            >Организация
-            <input
-              v-model="draft.titleBlock.developer.organization"
-              data-field="titleBlock.developer.organization"
-              type="text"
-          /></label>
-          <label
-            >Должность
-            <input
-              v-model="draft.titleBlock.developer.position"
-              data-field="titleBlock.developer.position"
-              type="text"
-          /></label>
-          <label
-            >ФИО
-            <input
-              v-model="draft.titleBlock.developer.name"
-              data-field="titleBlock.developer.name"
-              type="text"
-          /></label>
-          <label
-            >Дата
-            <input
-              v-model="draft.titleBlock.developer.date"
-              data-field="titleBlock.developer.date"
-              type="text"
-          /></label>
-        </div>
-        <h3>Работы</h3>
-        <div class="fields">
-          <label
-            >Организация
-            <input
-              v-model="draft.titleBlock.work.organization"
-              data-field="titleBlock.work.organization"
-              type="text"
-          /></label>
-          <label
-            >Описание
-            <input
-              v-model="draft.titleBlock.work.description"
-              data-field="titleBlock.work.description"
-              type="text"
-          /></label>
-          <label
-            >Период
-            <input
-              v-model="draft.titleBlock.work.period"
-              data-field="titleBlock.work.period"
-              type="text"
-          /></label>
-        </div>
-        <h3>Ответственные за проведение работ</h3>
-        <p class="hint">
-          Первый ответственный обязателен, второй — по необходимости. Телефон вводится цифрами,
-          маска {{ PHONE_PLACEHOLDER }} подставляется сама.
-        </p>
-        <div
-          v-for="(person, index) in draft.titleBlock.responsible"
-          :key="index"
-          class="fields responsible"
-          role="group"
-          :aria-label="`Ответственный ${index + 1}`"
-        >
-          <label
-            >Должность ответственного {{ index + 1 }}
-            <input
-              v-model="person.position"
-              :data-field="`titleBlock.responsible.${index}.position`"
-              type="text"
-          /></label>
-          <label
-            >ФИО ответственного {{ index + 1 }}
-            <input
-              v-model="person.name"
-              :data-field="`titleBlock.responsible.${index}.name`"
-              type="text"
-          /></label>
-          <label
-            >Телефон ответственного {{ index + 1 }}
-            <input
-              :value="person.phone"
-              :data-field="`titleBlock.responsible.${index}.phone`"
-              type="tel"
-              inputmode="tel"
-              autocomplete="off"
-              :placeholder="PHONE_PLACEHOLDER"
-              maxlength="18"
-              @input="onPhoneInput(index, $event)"
-          /></label>
-        </div>
-        <div class="actions">
-          <button
-            v-if="draft.titleBlock.responsible.length < 2"
-            type="button"
-            @click="addResponsible"
-          >
-            Добавить второго ответственного
-          </button>
-          <button v-else type="button" @click="removeResponsible">
-            Убрать второго ответственного
-          </button>
-        </div>
-        <h3>Утверждает владелец автомобильной дороги</h3>
-        <div class="fields">
-          <label
-            >Должность
-            <input
-              v-model="draft.titleBlock.approver.position"
-              data-field="titleBlock.approver.position"
-              type="text"
-          /></label>
-          <label
-            >Владелец дороги / организация
-            <input
-              v-model="draft.titleBlock.approver.organization"
-              data-field="titleBlock.approver.organization"
-              type="text"
-          /></label>
-          <label
-            >ФИО
-            <input
-              v-model="draft.titleBlock.approver.name"
-              data-field="titleBlock.approver.name"
-              type="text"
-          /></label>
-        </div>
-        <h3>Согласовывает Госавтоинспекция</h3>
-        <div class="fields">
-          <label
-            >Должность и подразделение
-            <input
-              v-model="draft.titleBlock.agreement.position"
-              data-field="titleBlock.agreement.position"
-              type="text"
-          /></label>
-          <label
-            >ФИО
-            <input
-              v-model="draft.titleBlock.agreement.name"
-              data-field="titleBlock.agreement.name"
-              type="text"
-          /></label>
-          <label
-            >Год
-            <input
-              v-model="draft.titleBlock.agreement.year"
-              data-field="titleBlock.agreement.year"
-              type="text"
-          /></label>
-        </div>
-      </fieldset>
+      <DetailsTitleFields
+        v-if="!mode || mode === 'title'"
+        v-model="draft.titleBlock"
+        :locked="locked"
+        @edited="markDirty"
+      />
 
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <p v-if="status" class="hint" role="status">{{ status }}</p>
@@ -1040,6 +713,7 @@ function applyDraft(): void {
   </section>
 </template>
 
+<style scoped src="../styles/scheme-details-fields.css" />
 <style scoped>
 .normative {
   margin: 0.6rem 0;
@@ -1077,36 +751,9 @@ h2 {
   margin: 0 0 1rem;
   font-size: 1.4rem;
 }
-h3 {
-  margin: 1.2rem 0 0.5rem;
-  font-size: 1rem;
-}
-.hint {
-  color: #526273;
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
 .error {
   color: #a22030;
   font-weight: 600;
-}
-fieldset {
-  margin: 1.5rem 0;
-  padding: 1rem;
-  border: 1px solid #d8e1eb;
-  border-radius: 0.45rem;
-}
-legend {
-  padding: 0 0.4rem;
-  font-weight: 700;
-}
-.fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 0.8rem 1rem;
-}
-.fields.responsible {
-  margin-bottom: 0.8rem;
 }
 .fields.compact {
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
@@ -1117,11 +764,6 @@ legend {
 }
 .taper-offer button {
   margin-left: 0.4rem;
-}
-label {
-  display: block;
-  font-size: 0.9rem;
-  font-weight: 600;
 }
 /*
  * Поля с пометкой норматива: подпись, поле и пометка — три строки общей сетки, поэтому поля
@@ -1146,34 +788,6 @@ label {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* Подпись сверху, поле снизу: поля одной строки стоят на общей линии при подписях разной длины. */
-.fields > label {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 0.3rem;
-  min-width: 0;
-}
-input[type='text'],
-input[type='tel'],
-select {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  margin-top: 0.3rem;
-  padding: 0.55rem;
-  border: 1px solid #93a5b8;
-  border-radius: 0.35rem;
-  background: #fff;
-  font: inherit;
-  font-weight: 400;
-}
-.fields > label > input[type='text'],
-.fields > label > input[type='tel'],
-.fields > label > select {
-  margin-top: 0;
-}
 .checkbox {
   display: flex;
   align-items: center;
@@ -1187,32 +801,5 @@ select {
 }
 .checks .checkbox {
   margin: 0.8rem 0;
-}
-.actions {
-  display: flex;
-  gap: 0.7rem;
-  flex-wrap: wrap;
-}
-button {
-  padding: 0.7rem 1rem;
-  border: 1px solid #185ca5;
-  border-radius: 0.45rem;
-  background: #fff;
-  color: #185ca5;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 600;
-}
-button.primary {
-  background: #185ca5;
-  color: #fff;
-}
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-button:not(:disabled):focus-visible {
-  outline: 2px solid #185ca5;
-  outline-offset: 2px;
 }
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useNormativeRules } from '../composables/useNormativeRules'
 import {
   cellNumber,
@@ -8,9 +8,8 @@ import {
   normRows,
   typesizeRowForCategory,
   type NormCheck,
-  type Pu66Norms,
 } from '../domain/pu66-norms'
-import { getPu66Norms } from '../services/local-normatives'
+import { usePinnedPu66Norms } from '../composables/usePinnedPu66Norms'
 import { expectedTypesize, TWO_LANE_TYPESIZE_ROW } from '../domain/normative-defaults'
 
 const props = defineProps<{
@@ -26,35 +25,7 @@ const emit = defineEmits<{
 }>()
 const { rules } = useNormativeRules()
 
-const norms = ref<Pu66Norms | null>(null)
-const error = ref('')
-const loading = ref(false)
-let loadGeneration = 0
-
-async function load(): Promise<void> {
-  const generation = ++loadGeneration
-  const referenceId = props.referenceId
-  norms.value = null
-  loading.value = true
-  error.value = ''
-  try {
-    const selected = await getPu66Norms(referenceId)
-    if (generation !== loadGeneration || referenceId !== props.referenceId) return
-    norms.value = selected
-    if (!norms.value) error.value = 'Карточки нет в локальной базе: сведения ПУ-66 недоступны.'
-  } catch (cause) {
-    if (generation !== loadGeneration) return
-    error.value = cause instanceof Error ? cause.message : 'Не удалось прочитать карточку ПУ-66.'
-  } finally {
-    if (generation === loadGeneration) loading.value = false
-  }
-}
-watch(() => [props.referenceId, props.pinnedRevision], load, { immediate: true })
-const matchesPinned = computed(
-  () =>
-    norms.value?.referenceId === props.referenceId &&
-    norms.value?.revision === props.pinnedRevision,
-)
+const { norms, error, loading, matchesPinned } = usePinnedPu66Norms(props)
 
 const shareConfirmed = computed(() => rules.value.confirmed['peak-hour-share'])
 const hourly = computed(() =>

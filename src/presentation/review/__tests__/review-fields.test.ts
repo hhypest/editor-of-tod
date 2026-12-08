@@ -4,6 +4,7 @@ import { applySchemeDetails, createSchemeDetailsDraft } from '../../../domain/ed
 import { newSignDraft, savePlacement } from '../../../domain/edit-placements'
 import { reviewScheme, type ReviewFinding } from '../../../domain/review-scheme'
 import detailsEditor from '../../../components/SchemeDetailsEditor.vue?raw'
+import titleFields from '../../../components/DetailsTitleFields.vue?raw'
 import { mapReviewTarget } from '../map-review-target'
 
 function withTarget(finding: ReviewFinding) {
@@ -78,7 +79,7 @@ describe('review paths have matching editor inputs', () => {
       // Расстояния — в цикле по полям местоположения: `parameters.signDistancesMetres.${field}`.
       const responsible = /^titleBlock\.responsible\.\d+\.(\w+)$/.exec(path)
       const distance = /^parameters\.signDistancesMetres\.(\w+)$/.exec(path)
-      expect(detailsEditor).toContain(
+      expect(path.startsWith('titleBlock.') ? titleFields : detailsEditor).toContain(
         responsible
           ? `:data-field="\`titleBlock.responsible.\${index}.${responsible[1]}\`"`
           : distance

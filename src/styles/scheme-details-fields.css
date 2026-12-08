@@ -1,0 +1,88 @@
+h3 {
+  margin: 1.2rem 0 0.5rem;
+  font-size: 1rem;
+}
+.hint {
+  color: #526273;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+fieldset {
+  margin: 1.5rem 0;
+  padding: 1rem;
+  border: 1px solid #d8e1eb;
+  border-radius: 0.45rem;
+}
+legend {
+  padding: 0 0.4rem;
+  font-weight: 700;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.8rem 1rem;
+}
+
+label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Подпись сверху, поле снизу: поля одной строки стоят на общей линии при подписях разной длины. */
+.fields > label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  min-width: 0;
+}
+input[type='text'],
+input[type='tel'],
+select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-top: 0.3rem;
+  padding: 0.55rem;
+  border: 1px solid #93a5b8;
+  border-radius: 0.35rem;
+  background: #fff;
+  font: inherit;
+  font-weight: 400;
+}
+.fields > label > input[type='text'],
+.fields > label > input[type='tel'],
+.fields > label > select {
+  margin-top: 0;
+}
+
+.actions {
+  display: flex;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+button {
+  padding: 0.7rem 1rem;
+  border: 1px solid #185ca5;
+  border-radius: 0.45rem;
+  background: #fff;
+  color: #185ca5;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+button.primary {
+  background: #185ca5;
+  color: #fff;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+button:not(:disabled):focus-visible {
+  outline: 2px solid #185ca5;
+  outline-offset: 2px;
+}
