@@ -492,6 +492,8 @@ async function exportPng(): Promise<void> {
     </div>
     <div
       class="preview-scroll screen-preview"
+      :id="previewOnly ? undefined : 'project-sheet-preview'"
+      :tabindex="previewOnly ? undefined : -1"
       :class="{ blocked: outputBlockers.length }"
       aria-label="Просмотр листа A4"
     >
@@ -687,6 +689,9 @@ h2 {
   display: none;
 }
 @media print {
+  #project-sheet-preview:focus {
+    outline: none;
+  }
   .native-print-blocked .preview-scroll,
   .native-print-blocked .print-blocked-note {
     display: none !important;

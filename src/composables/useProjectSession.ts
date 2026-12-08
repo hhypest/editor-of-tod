@@ -27,7 +27,9 @@ import { useTemplateActions } from './useTemplateActions'
 import { useProjectDocument } from './useProjectDocument'
 
 /** Composes one stable editor session from document, workflow and infrastructure adapters. */
-export function useProjectSession(onProjectOpened: (reason?: 'new') => void): EditorWindowCommands {
+export function useProjectSession(
+  onProjectOpened: (reason?: 'new' | 'assembled') => void,
+): EditorWindowCommands {
   const { rules: normativeRules } = useNormativeRules()
   const documentStore = useProjectDocumentStore()
   const ui = useProjectSessionUiStore()

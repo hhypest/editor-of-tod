@@ -100,6 +100,7 @@ const { openRecovery, discardRecovery, createProject, openLocal, restoreLocal, o
       </button>
     </UiChoiceGroup>
     <NewScheme
+      :key="imported?.scheme.id"
       v-show="projectTab === 'new'"
       class="module"
       :locked="localBusy || loading"

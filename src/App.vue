@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { templateLabel } from './domain/registry'
-import { computed, watch } from 'vue'
+import { computed, nextTick, watch } from 'vue'
 import AppearanceMenu from './components/AppearanceMenu.vue'
 import UiButton from './components/UiButton.vue'
 import { useAppearanceStore } from './stores/appearance'
@@ -28,8 +28,14 @@ const { signCatalogVersion, pu66CatalogVersion } = storeToRefs(catalogs)
 const { rules: normativeRules } = useNormativeRules()
 const { setupOpen, setupStatus, setupError, openSetup, closeSetup } = useEditorBootstrap()
 const appearance = useAppearanceStore()
-const { saveLocally, projectHubCommands, editorWorkspaceCommands } = useProjectSession((reason) =>
-  showView(reason === 'new' ? 'source' : appearance.lastStage),
+const { saveLocally, projectHubCommands, editorWorkspaceCommands } = useProjectSession(
+  async (reason) => {
+    if (reason === 'assembled') {
+      showView('review')
+      await nextTick()
+      document.getElementById('project-sheet-preview')?.focus()
+    } else showView(reason === 'new' ? 'source' : appearance.lastStage)
+  },
 )
 const { imported, modifiedSinceLocalSave, localRevision, editorDirty, placementDirty } =
   storeToRefs(useProjectDocumentStore())
