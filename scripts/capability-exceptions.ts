@@ -16,41 +16,16 @@ export const capabilityExceptions: ReadonlyArray<readonly [number, string, reado
     ['src/domain/branch-post-geometry.ts', 'src/domain/road-automation-state.ts'],
   ],
   [258, 'src/domain/draft-sheet.ts', ['src/domain/road-automation-state.ts']],
-  [251, 'src/domain/import.ts', ['src/domain/road-layout-readiness.ts']],
   [
     258,
     'src/domain/placement-workspace.ts',
     ['src/domain/branch-post-geometry.ts', 'src/domain/road-sheet.ts'],
-  ],
-  [251, 'src/domain/post-checks.ts', ['src/domain/branch-post-geometry.ts']],
-  [251, 'src/domain/pu66-lifecycle.ts', ['src/domain/review-scheme.ts']],
-  [251, 'src/domain/release-readiness.ts', ['src/domain/branch-post-geometry.ts']],
-  [
-    251,
-    'src/domain/review-scheme.ts',
-    [
-      'src/domain/branch-post-geometry.ts',
-      'src/domain/legacy-road-layout.ts',
-      'src/domain/regulation-thresholds.ts',
-    ],
   ],
   [
     258,
     'src/domain/road-automation-layout.ts',
     ['src/domain/draft-sheet.ts', 'src/domain/sheet-drawing.ts'],
   ],
-  [
-    251,
-    'src/domain/road-layout-readiness.ts',
-    [
-      'src/domain/legacy-road-layout.ts',
-      'src/domain/migrate-road-layout.ts',
-      'src/domain/road-automation-state.ts',
-      'src/domain/road-calculation-state.ts',
-    ],
-  ],
-  [251, 'src/domain/template-placements.ts', ['src/domain/road-layout-readiness.ts']],
-  [257, 'src/domain/work-conditions.ts', ['src/domain/regulation-thresholds.ts']],
   [257, 'src/domain/work-traffic.ts', ['src/domain/model.ts']],
   [
     259,

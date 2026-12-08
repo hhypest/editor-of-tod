@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ReviewFinding } from './review-scheme'
+import type { ReviewFinding } from '../shared/review-finding'
 
 export const exclusionReasons = {
   reassigned: 'Передан другому подразделению',

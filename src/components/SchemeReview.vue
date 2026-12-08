@@ -1,31 +1,20 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import type { Scheme } from '../domain/model'
-import { reviewScheme, type ReviewFinding } from '../domain/review-scheme'
+import type { ReviewReport, ReviewFinding } from '../application/review-report'
 import { mapReviewTarget } from '../presentation/review/map-review-target'
-import { useNormativeRules } from '../composables/useNormativeRules'
-import { markState, setMark } from '../domain/review-marks'
-import { usePu66Status } from '../composables/usePu66Status'
+import { setMark } from '../domain/review-marks'
 
-const props = defineProps<{ scheme: Scheme; hasPendingInput: boolean; locked?: boolean }>()
+const props = defineProps<{
+  scheme: Scheme
+  report: ReviewReport
+  hasPendingInput: boolean
+  locked?: boolean
+}>()
 const emit = defineEmits<{ navigate: [finding: ReviewFinding]; apply: [scheme: Scheme] }>()
-const { rules } = useNormativeRules()
-const { findings: pu66Findings } = usePu66Status(computed(() => props.scheme.crossing.referenceId))
-const findings = computed(() => [...reviewScheme(props.scheme, rules.value), ...pu66Findings.value])
-const toFill = computed(() => findings.value.filter((finding) => finding.kind === 'fill'))
-const toVerify = computed(() =>
-  findings.value
-    .filter((finding) => finding.kind === 'verify')
-    .map((finding) => ({ finding, state: markState(props.scheme, finding) })),
-)
-const markedCount = computed(
-  () => toVerify.value.filter(({ state }) => state.status === 'marked').length,
-)
-
 function toggle(finding: ReviewFinding, event: Event): void {
   if (props.locked || props.hasPendingInput) return
   const checked = (event.target as HTMLInputElement).checked
-  emit('apply', setMark(props.scheme, findings.value, finding.id, checked))
+  emit('apply', setMark(props.scheme, props.report.findings, finding.id, checked))
 }
 
 function when(iso: string): string {
@@ -45,10 +34,10 @@ function when(iso: string): string {
       В форме есть неприменённые изменения. Список пока относится к последней применённой версии.
     </p>
 
-    <h3 aria-live="polite">Нужно заполнить или уточнить ({{ toFill.length }})</h3>
-    <p v-if="!toFill.length">Пустых полей из этого списка нет.</p>
+    <h3 aria-live="polite">Нужно заполнить или уточнить ({{ report.toFill.length }})</h3>
+    <p v-if="!report.toFill.length">Пустых полей из этого списка нет.</p>
     <ul v-else>
-      <li v-for="finding in toFill" :key="finding.id">
+      <li v-for="finding in report.toFill" :key="finding.id">
         <strong>{{ finding.title }}</strong> — {{ finding.detail }}
         <a
           :href="`#${mapReviewTarget(finding).sectionId}`"
@@ -59,8 +48,8 @@ function when(iso: string): string {
     </ul>
 
     <h3 aria-live="polite">
-      Проверить вручную ({{ toVerify.length }}) · отмечено {{ markedCount }} из
-      {{ toVerify.length }}
+      Проверить вручную ({{ report.toVerify.length }}) · отмечено {{ report.markedCount }} из
+      {{ report.toVerify.length }}
     </h3>
     <p class="hint">
       Проверив пункт, поставьте отметку «Проверено». Она сохраняется в проекте и снимается, если
@@ -68,7 +57,7 @@ function when(iso: string): string {
     </p>
     <ul class="checks">
       <li
-        v-for="{ finding, state } in toVerify"
+        v-for="{ finding, state } in report.toVerify"
         :key="finding.id"
         :class="state.status"
         :data-check="finding.id"

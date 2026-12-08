@@ -3,22 +3,14 @@ import { roadNotesBasis } from './road-notes'
 import type { Scheme } from './model'
 import { roadLayoutProblem } from './road-layout-readiness'
 import { distanceTitles } from './normative-defaults'
-import type { SheetNode } from './sheet-drawing'
-import { branchPostIds } from './branch-post-geometry'
+import { branchPostIds } from './road-layout'
 
 /**
  * Ошибки целостности, которые нельзя принять отметкой составителя. Пустые текстовые
  * реквизиты здесь не блокируются: их допускается заполнить от руки на бумажном листе.
  * Черновик с этими ошибками остаётся доступен для сверки.
- *
- * `nodes` — нарисованный лист: по его надписям дополнительно ищутся незаполненные
- * подстановки вида `{d150}`, попавшие в текст помимо подписей стоек.
  */
-export function releaseProblems(
-  scheme: Scheme,
-  nodes: readonly SheetNode[] = [],
-  rules?: NormativeRules,
-): string[] {
+export function inspectReleaseData(scheme: Scheme, rules?: NormativeRules) {
   const problems: string[] = []
   const roadProblem = roadLayoutProblem(scheme, rules)
   if (roadProblem) problems.push(roadProblem)
@@ -76,15 +68,38 @@ export function releaseProblems(
     if (unresolved.length)
       problems.push(`Стойка № ${placement.id}: не заполнено расстояние ${unresolved.join(', ')}.`)
   }
+  return { problems, reportedMarkers: [...reported] }
+}
+
+export function sheetTextProblems(
+  labels: readonly string[],
+  reportedMarkers: readonly string[],
+): string[] {
+  const reported = new Set(reportedMarkers)
   const stray = new Set<string>()
-  for (const node of nodes) {
-    if (node.t !== 'text') continue
-    for (const marker of node.text.match(/\{[^{}]*\}/g) ?? [])
+  for (const label of labels) {
+    for (const marker of label.match(/\{[^{}]*\}/g) ?? [])
       if (!reported.has(marker)) stray.add(marker)
   }
   if (stray.size)
-    problems.push(
+    return [
       `В надписях листа осталась незаполненная подстановка ${[...stray].join(', ')}. Замените её значением.`,
-    )
-  return problems
+    ]
+  return []
+}
+
+/** Compatibility for callers checking a scheme with its existing drawing. */
+export function releaseProblems<T extends { t: string; text?: string }>(
+  scheme: Scheme,
+  nodes: readonly T[] = [],
+  rules?: NormativeRules,
+): string[] {
+  const { problems, reportedMarkers } = inspectReleaseData(scheme, rules)
+  return [
+    ...problems,
+    ...sheetTextProblems(
+      nodes.flatMap((node) => (node.t === 'text' && node.text ? [node.text] : [])),
+      reportedMarkers,
+    ),
+  ]
 }

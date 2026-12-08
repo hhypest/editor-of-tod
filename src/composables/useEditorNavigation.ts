@@ -2,7 +2,7 @@ import { nextTick, onMounted, watch, type Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useEditorNavigationStore, type EditorNavigationRefs } from '../stores/editor-navigation'
 import type { ImportResult } from '../domain/import'
-import type { ReviewFinding } from '../domain/review-scheme'
+import type { ReviewFinding } from '../application/review-report'
 import { mapReviewTarget } from '../presentation/review/map-review-target'
 import {
   editorStages,

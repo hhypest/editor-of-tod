@@ -6,7 +6,7 @@ import { useProjectSessionUiStore } from '../../stores/project-session-ui'
 import { useEditorNavigationStore } from '../../stores/editor-navigation'
 import { useCatalogRefreshStore } from '../../stores/catalog-refresh'
 import { templateLabel } from '../../domain/registry'
-import type { ReviewFinding } from '../../domain/review-scheme'
+import type { ReviewFinding, ReviewReport } from '../../application/review-report'
 import type { EditorWorkspaceCommands } from '../../composables/project-view-commands'
 import type { EditorView } from '../../presentation/editor-navigation'
 import Pu66Linker from '../Pu66Linker.vue'
@@ -22,6 +22,8 @@ import SchemeDetailsEditor from '../SchemeDetailsEditor.vue'
 import SchemeDraftSheet from '../SchemeDraftSheet.vue'
 import ProjectDataInspector from '../ProjectDataInspector.vue'
 const props = defineProps<{
+  report: ReviewReport
+  reloadPu66Status: () => Promise<void>
   commands: EditorWorkspaceCommands
 }>()
 const emit = defineEmits<{ show: [view: EditorView]; navigate: [finding: ReviewFinding] }>()
@@ -280,6 +282,7 @@ function inspectRoadNode(id: number) {
         </p>
       </div>
       <SchemeReview
+        :report="report"
         class="module"
         :scheme="imported.scheme"
         :has-pending-input="editorDirty"
@@ -303,6 +306,8 @@ function inspectRoadNode(id: number) {
       @draft="pendingDetails = $event"
     />
     <SchemeDraftSheet
+      :report="report"
+      :reload-pu66-status="reloadPu66Status"
       v-show="activeView === 'review'"
       :key="`sheet-${signCatalogVersion}`"
       class="module print-host"

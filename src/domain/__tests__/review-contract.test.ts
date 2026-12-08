@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { importSchemeJson } from '../import'
-import { reviewScheme } from '../review-scheme'
+import { reviewProject } from '../../application/review-report'
+import { PROTOTYPE_RULES } from '../normative-parameters'
 import { findingFingerprint } from '../review-marks'
 import { projectDraftSheet } from '../draft-sheet'
 import { drawSheet } from '../sheet-drawing'
@@ -19,7 +20,7 @@ describe('review and drawing baseline before A3', () => {
         id: '55740b36-080a-4cbe-9476-e71ffb1ab47f',
         now: '2026-10-02T12:00:00.000Z',
       }).scheme
-      const reviewed = reviewScheme(scheme)
+      const reviewed = reviewProject(scheme, PROTOTYPE_RULES).findings
       for (const finding of reviewed) {
         expect(finding.path).not.toContain('#')
         expect(finding).not.toHaveProperty('target')

@@ -36,3 +36,12 @@ export function roadLayoutProblem(
     (scheme.roadLayout.nodes.length || scheme.roadLayout.links.length ? ROAD_LAYOUT_PROBLEM : null)
   )
 }
+
+export function roadLayoutIssue(scheme: Scheme, rules: NormativeRules) {
+  const message = roadLayoutProblem(scheme, rules)
+  if (!message) return null
+  return {
+    kind: legacyRoadLayoutProblem(scheme.source) !== null ? 'legacy-road-layout' : 'road-layout',
+    message,
+  } as const
+}

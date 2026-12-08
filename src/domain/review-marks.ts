@@ -1,5 +1,5 @@
 import type { Scheme } from './model'
-import type { ReviewFinding } from './review-scheme'
+import type { ReviewFinding } from '../shared/review-finding'
 
 /**
  * Отметки «Проверено» у пунктов «Проверить вручную». Отметка хранит отпечаток пункта — его
