@@ -361,8 +361,21 @@ export function roadObjectProblems(
     roadBranchNodeId?: number
   }[],
   tee?: RoadSheetNode,
+  annotations: readonly Box[] = [],
 ): RoadSheetProblem[] {
   const result: RoadSheetProblem[] = []
+  for (const object of objects) {
+    if (
+      object.roadBranchNodeId !== undefined &&
+      annotations.some((box) => intersects(box, object.extent))
+    )
+      result.push({
+        code: 'branch-post-annotation-overlap',
+        nodeIds: [object.roadBranchNodeId],
+        objectIds: [object.id],
+        message: `Стойка № ${object.id} на ветви узла № ${object.roadBranchNodeId} перекрывает обозначение оси или размерную линию. Измените условное положение стойки.`,
+      })
+  }
   for (const nodeId of new Set(boxes.map((box) => box.id))) {
     const own = boxes.filter((box) => box.id === nodeId)
     const objectIds = objects

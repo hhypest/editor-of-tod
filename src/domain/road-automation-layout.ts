@@ -169,11 +169,10 @@ export function packRoadAutomation(s: Scheme): Scheme {
     const original = target.branchPlacement!,
       node = s.roadLayout.nodes.find((n) => n.id === target.nodeId)!
     let found = false
-    for (const along of [100, 140, 180, 220, 250, 300]) {
+    const lateralOffsets = [110, 160, 210, 260, 310, 360, 430, 530, 630, 750]
+    for (const across of lateralOffsets.flatMap((distance) => [distance, -distance])) {
       if (found) break
-      for (const across of [
-        160, -160, 240, -240, 330, -330, 430, -430, 530, -530, 630, -630, 750, -750,
-      ]) {
+      for (const along of [100, 140, 180, 220, 250, 300]) {
         const link = {
           ...target,
           branchPlacement: {

@@ -238,6 +238,23 @@ describe('conditional road geometry, independently of automatic placement rules'
     },
   )
 
+  it('reports the branch post whose leader crosses a fixed sheet annotation', () => {
+    const post = {
+      id: 72,
+      roadBranchNodeId: 3,
+      box: [180, 300, 30, 30] as [number, number, number, number],
+      extent: [180, 290, 100, 50] as [number, number, number, number],
+    }
+    expect(roadObjectProblems([], [post], undefined, [[260, 310, 2, 150]])).toEqual([
+      expect.objectContaining({
+        code: 'branch-post-annotation-overlap',
+        nodeIds: [3],
+        objectIds: [72],
+      }),
+    ])
+    expect(roadObjectProblems([], [post], undefined, [[285, 310, 2, 150]])).toEqual([])
+  })
+
   it.each(['left', 'right'] as const)(
     'does not validate a hidden %s direction but still validates the visible direction',
     (approach) => {

@@ -4,6 +4,7 @@ import { schemeSchema, type Scheme } from '../model'
 import { prepareRoadAutomation, applyRoadAutomation } from '../road-automation'
 import { PROTOTYPE_RULES } from '../normative-parameters'
 import legacyRaw from '../../../tests/fixtures/manual-v1.json?raw'
+import previousTeePlan from '../../../tests/fixtures/frozen/projects/project-v17-road-automation-b34.json?raw'
 import { legacyRoadFixture } from '../../../tests/fixtures/road-layout'
 import { roadCalculationBasis } from '../road-calculation-state'
 import { roadAutomationBasis, roadAutomationCurrent } from '../road-automation-state'
@@ -21,7 +22,7 @@ import { roadSheetNotes } from '../road-notes'
 import { createSchemeDetailsDraft, applySchemeDetails } from '../edit-details'
 import { recordEdit, startHistory, undoEdit, redoEdit } from '../edit-history'
 import { projectDraftSheet } from '../draft-sheet'
-import { drawSheet } from '../sheet-drawing'
+import { drawSheet, objectsOutside } from '../sheet-drawing'
 import { releaseProblems } from '../release-readiness'
 
 function example(
@@ -144,6 +145,56 @@ describe('complete road automation', () => {
     expect(
       prepareRoadAutomation(example('terminal-tee', 'right', 15)).warnings.join(' '),
     ).toContain('близко')
+  })
+  it.each([
+    [29, 24, 20],
+    [30, 20, 20],
+    [120, 110, 110],
+  ])('keeps installation and plate distances distinct at a road %i m away', (d, metres, plate) => {
+    const s = calculated(example('junction', 'left', d))
+    const repeat = row(s, 'repeat')
+    expect(repeat.installation).toEqual({ from: 'L0', metres })
+    expect(s.placements.find((post) => post.id === repeat.placementId)).toMatchObject({
+      signIds: expect.arrayContaining(['1.25', `8.1.1_${plate}`]),
+    })
+  })
+
+  it('calculates the road independently of a yard on the opposite approach', () => {
+    const s = example('junction', 'left', 200)
+    const yard = example('junction', 'right', 80).roadLayout.nodes[0]!
+    if (yard.kind !== 'junction') throw Error('Junction expected')
+    Object.assign(yard, { id: 2, side: 'up', roadKind: 'yard' })
+    s.roadLayout.nodes.push(yard)
+    s.roadLayout.nextNodeId = 3
+    const plan = prepareRoadAutomation(s)
+    expect(plan.rows.some((r) => r.nodeId === 2)).toBe(false)
+    expect(plan.warnings.join(' ')).toContain('выезд')
+    const applied = applyRoadAutomation(s, plan)
+    expect(row(applied, 'repeat').installation).toEqual({ from: 'L0', metres: 190 })
+    expect(importSchemeJson(exportSchemeJson(applied)).scheme.roadLayout.nodes).toEqual(
+      applied.roadLayout.nodes,
+    )
+  })
+
+  it('rounds both tee 8.1.1 plates without moving posts or rounding directional plates', () => {
+    const s = example('terminal-tee', 'right', 83)
+    s.parameters.regulation.mode = 'signs'
+    s.parameters.workZones.b34!.taperMetres = PROTOTYPE_RULES.signsTaperMetres
+    const plan = prepareRoadAutomation(s)
+    const warning = plan.rows.find((r) => r.key === '1:main-warning')!
+    const restrict = plan.rows.find((r) => r.key === '1:main-restrict')!
+    expect(warning.link.installation?.metres).toBe(78)
+    expect(warning.signIds).toContain('8.1.1_75')
+    expect(restrict.link.installation?.metres).toBe(42)
+    expect(restrict.signIds).toContain('8.1.1_40')
+    expect(plan.rows.find((r) => r.key === '1:side-up')?.signIds).toContain('8.1.3_83')
+  })
+
+  it('reopens the previous tee receipt intact and requires a newly applied plan', () => {
+    const saved = importSchemeJson(previousTeePlan).scheme
+    expect(saved.roadLayout.automation).toEqual(JSON.parse(previousTeePlan).roadLayout.automation)
+    expect(roadAutomationCurrent(saved)).toBe(false)
+    expect(roadAutomationCurrent(calculated(saved))).toBe(true)
   })
   it('merges a repeat coinciding with a generated template post without duplicating the speed', () => {
     const s = calculated(example('junction', 'right', 60)),
@@ -286,6 +337,7 @@ it.each(['left', 'right'] as const)(
       catalogLabel: '',
       revisionLabel: '',
     })
+    expect(objectsOutside(drawing)).toEqual([])
     expect(
       drawing.roadProblems ?? [],
       JSON.stringify({

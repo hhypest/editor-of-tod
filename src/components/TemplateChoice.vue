@@ -27,8 +27,8 @@ const suggestion = computed(() => {
     />
     <p v-if="lengthText && !suggestion" role="alert">Укажите положительное число в метрах.</p>
     <p v-if="suggestion" role="status">
-      По принятому правилу проекта: <strong>{{ templateLabel(suggestion.code) }}</strong
-      >. Фронт до {{ rules.b34MaxFrontMetres }} м включительно — Б.34, больше — Б.33 ({{
+      По принятому правилу проекта: <strong>{{ templateLabel(suggestion.code) }}</strong>. Фронт до
+      {{ rules.b34MaxFrontMetres }} м включительно — Б.34, больше — Б.33 ({{
         rules.sources['project-b34-max-front']
       }}).
     </p>

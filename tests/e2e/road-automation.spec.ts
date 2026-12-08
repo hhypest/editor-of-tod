@@ -18,6 +18,7 @@ for (const kind of ['junction', 'terminal-tee'] as const)
       s.placements = []
       s.nextPlacementId = 1
       delete s.roadObjectExclusions
+      const metres = kind === 'terminal-tee' ? 83 : 80
       s.roadLayout = {
         nextNodeId: 2,
         links: [],
@@ -27,8 +28,8 @@ for (const kind of ['junction', 'terminal-tee'] as const)
             origin: 'manual',
             position:
               approach === 'left'
-                ? { approach, from: 'L0', metres: 80 }
-                : { approach, from: 'E', metres: 80 },
+                ? { approach, from: 'L0', metres }
+                : { approach, from: 'E', metres },
             sheetOffsetXSvg: null,
             ...(kind === 'junction'
               ? {
@@ -96,6 +97,13 @@ for (const kind of ['junction', 'terminal-tee'] as const)
         await (await request.get(`http://127.0.0.1:4100/api/projects/${s.id}`)).json()
       ).scheme
       expect(saved.schemaVersion).toBe(17)
+      if (kind === 'terminal-tee') {
+        const warning = saved.roadLayout.links.find((l) => l.calculation?.slot === 'main-warning')!
+        expect(warning.installation?.metres).toBe(78)
+        expect(saved.placements.find((p) => p.id === warning.placementId)).toMatchObject({
+          signIds: ['1.25', '8.1.1_75'],
+        })
+      }
       expect(saved.roadLayout.automation!.outputs.length).toBeGreaterThan(1)
       expect(saved.placements.length).toBeGreaterThan(15)
       await prepare()
@@ -123,7 +131,9 @@ for (const kind of ['junction', 'terminal-tee'] as const)
       await host.screenshot({ path: info.outputPath('full-plan-sheet.png') })
       const download = page.waitForEvent('download')
       await page.getByRole('button', { name: 'Скачать PNG', exact: true }).click()
-      const png = PNG.sync.read(readFileSync((await (await download).path())!))
+      const exportedSheet = info.outputPath('full-plan-export.png')
+      await (await download).saveAs(exportedSheet)
+      const png = PNG.sync.read(readFileSync(exportedSheet))
       expect(png.width).toBeGreaterThan(1000)
       expect(png.height).toBeGreaterThan(700)
       let pink = 0

@@ -95,36 +95,41 @@ watch(
           <template v-for="(block, index) in section.blocks" :key="index">
             <p v-if="'p' in block">
               <template v-for="(part, i) in splitLabels(block.p)" :key="i">
-                <span v-if="part.label" class="ui">{{ part.text }}</span
-                ><template v-else>{{ part.text }}</template>
+                <span v-if="part.label" class="ui">{{ part.text }}</span><template v-else>{{
+                  part.text
+                }}</template>
               </template>
             </p>
             <ol v-else-if="'steps' in block">
               <li v-for="(item, i) in block.steps" :key="i">
                 <template v-for="(part, j) in splitLabels(item)" :key="j">
-                  <span v-if="part.label" class="ui">{{ part.text }}</span
-                  ><template v-else>{{ part.text }}</template>
+                  <span v-if="part.label" class="ui">{{ part.text }}</span><template v-else>{{
+                    part.text
+                  }}</template>
                 </template>
               </li>
             </ol>
             <ul v-else-if="'list' in block">
               <li v-for="(item, i) in block.list" :key="i">
                 <template v-for="(part, j) in splitLabels(item)" :key="j">
-                  <span v-if="part.label" class="ui">{{ part.text }}</span
-                  ><template v-else>{{ part.text }}</template>
+                  <span v-if="part.label" class="ui">{{ part.text }}</span><template v-else>{{
+                    part.text
+                  }}</template>
                 </template>
               </li>
             </ul>
             <p v-else-if="'note' in block" class="note">
               <template v-for="(part, i) in splitLabels(block.note)" :key="i">
-                <span v-if="part.label" class="ui">{{ part.text }}</span
-                ><template v-else>{{ part.text }}</template>
+                <span v-if="part.label" class="ui">{{ part.text }}</span><template v-else>{{
+                  part.text
+                }}</template>
               </template>
             </p>
             <p v-else-if="'warn' in block" class="warn">
               <template v-for="(part, i) in splitLabels(block.warn)" :key="i">
-                <span v-if="part.label" class="ui">{{ part.text }}</span
-                ><template v-else>{{ part.text }}</template>
+                <span v-if="part.label" class="ui">{{ part.text }}</span><template v-else>{{
+                  part.text
+                }}</template>
               </template>
             </p>
             <div v-else-if="'table' in block" class="table-wrap">
@@ -138,8 +143,9 @@ watch(
                   <tr v-for="(row, i) in block.table.rows" :key="i">
                     <td v-for="(cell, j) in row" :key="j">
                       <template v-for="(part, k) in splitLabels(cell)" :key="k">
-                        <span v-if="part.label" class="ui">{{ part.text }}</span
-                        ><template v-else>{{ part.text }}</template>
+                        <span v-if="part.label" class="ui">{{ part.text }}</span><template v-else>{{
+                          part.text
+                        }}</template>
                       </template>
                     </td>
                   </tr>
