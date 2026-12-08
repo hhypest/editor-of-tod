@@ -8,6 +8,7 @@ export const diagnosticProgramFiles = [
   'scripts/check-documentation.ts',
   'scripts/check-node-entrypoints.mjs',
   'scripts/check-public-files.mjs',
+  'scripts/coverage-baseline.ts',
   'scripts/coverage-summary.ts',
   'scripts/diagnostic-files.ts',
   'scripts/generate-pu66-samples.ts',

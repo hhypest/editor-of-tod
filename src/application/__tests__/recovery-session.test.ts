@@ -27,6 +27,15 @@ function repository(): RecoveryRepository {
 }
 
 describe('recovery application session', () => {
+  it('skips deletion without a known version but honors the version from the recovery list', async () => {
+    const repo = repository()
+    const session = new RecoverySession(repo)
+    await session.remove(snapshot.sessionId)
+    expect(repo.remove).not.toHaveBeenCalled()
+    await session.remove(snapshot.sessionId, 3)
+    expect(repo.remove).toHaveBeenCalledExactlyOnceWith(snapshot.sessionId, 3)
+  })
+
   it('serializes overlapping writes and deletion using the committed version and source reference', async () => {
     const repo = repository()
     let finish!: (value: typeof receipt) => void
