@@ -402,6 +402,44 @@ test('restores applied edits and unapplied fields after the window closes', asyn
   ).toMatchObject({ n100: 90, n50: 45 })
 })
 
+test('title fields keep invalid input across stages and apply both responsible persons in one history step', async ({
+  page,
+  request,
+}) => {
+  await importSampleCards(request)
+  await page.goto('/')
+  await fillNewProject(page, '36 км 1 пк', '90003:36:1', { taper: '8' })
+  await page.getByRole('button', { name: 'Создать проект' }).click()
+  const review = page.getByRole('button', { name: /Проверка и лист.*A4 для сверки/ })
+  await review.click()
+  const add = page.getByRole('button', { name: 'Добавить второго ответственного' })
+  await add.click()
+  const phone = page.locator('[data-field="titleBlock.responsible.1.phone"]')
+  const name = page.locator('[data-field="titleBlock.responsible.1.name"]')
+  await name.fill('Учебный ответственный')
+  await phone.fill('900')
+  const apply = page.getByRole('button', { name: 'Применить правки' })
+  await apply.click()
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Телефон ответственного № 2' }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
+  await review.click()
+  await expect(phone).toHaveValue('+7 (900')
+  await phone.fill('9000000000')
+  await apply.click()
+  await expect(apply).toBeDisabled()
+  await page.getByText('Действия с проектом', { exact: true }).click()
+  await page.getByRole('button', { name: 'Отменить действие', exact: true }).click()
+  await expect(add).toBeVisible()
+  await page.getByRole('button', { name: 'Повторить действие', exact: true }).click()
+  await expect(name).toHaveValue('Учебный ответственный')
+  await expect(phone).toHaveValue('+7 (900) 000-00-00')
+  await page.getByRole('button', { name: 'Убрать второго ответственного' }).click()
+  await page.getByRole('button', { name: 'Отменить ввод' }).click()
+  await expect(phone).toHaveValue('+7 (900) 000-00-00')
+})
+
 test('a project saved with B.33 at 30 m opens as is and switches the variant only on request', async ({
   page,
 }) => {
