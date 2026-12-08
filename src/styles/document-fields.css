@@ -1,0 +1,59 @@
+.hint {
+  color: #526273;
+  line-height: 1.5;
+}
+.error {
+  color: #a22030;
+  font-weight: 600;
+}
+.warning {
+  margin: 0.8rem 0;
+  padding: 0.6rem 0.9rem;
+  border-left: 4px solid #b8860b;
+  background: #fbf5e3;
+}
+.meta {
+  margin: 0.3rem 0;
+  color: #526273;
+  font-size: 0.9rem;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.8rem 1rem;
+  margin: 0.8rem 0;
+}
+.fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+.wide {
+  grid-column: 1 / -1;
+}
+input,
+select,
+textarea {
+  padding: 0.5rem;
+  border: 1px solid #93a5b8;
+  border-radius: 0.35rem;
+  font: inherit;
+}
+button {
+  padding: 0.5rem 0.8rem;
+  border: 1px solid #185ca5;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: #185ca5;
+  font: inherit;
+  cursor: pointer;
+}
+button.primary {
+  background: #185ca5;
+  color: #fff;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

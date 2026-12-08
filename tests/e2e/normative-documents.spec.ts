@@ -298,3 +298,39 @@ test('a missing quote requires grounds before posting and a server rejection pre
   await expect(note).toHaveValue('Учебная страница и проверенная формулировка')
   expect(posted).toBe(1)
 })
+
+test('a PDF added after preview requires a fresh check and the duplicate cannot be written', async ({
+  page,
+  request,
+}) => {
+  const library = await openDocuments(page)
+  const input = library.locator('input[type="file"]')
+  await input.setInputFiles({
+    name: 'training.pdf',
+    mimeType: 'application/pdf',
+    buffer: textPdf([['ОДМ 900.1.099-2020', 'Вымышленный документ для проверки конфликта']]),
+  })
+  await library.getByRole('button', { name: 'Использовать сведения', exact: true }).click()
+  const check = library.getByRole('button', { name: 'Проверить документ', exact: true })
+  const response = page.waitForResponse((r) => r.url().endsWith('/api/documents/preview'))
+  await check.click()
+  const plan = await response
+  const applied = await request.post('http://127.0.0.1:4100/api/documents/apply', {
+    headers: { Origin: 'http://127.0.0.1:5173' },
+    data: {
+      ...plan.request().postDataJSON(),
+      expectedFingerprint: (await plan.json()).fingerprint,
+    },
+  })
+  expect(applied.ok()).toBe(true)
+  const add = library.getByRole('button', { name: /Добавить в библиотеку/ })
+  await add.click()
+  await expect(library.getByRole('alert')).toContainText('Проверьте файл ещё раз')
+  await expect(add).toHaveCount(0)
+  await check.click()
+  await expect(library.locator('.preview')).toContainText('Этот PDF уже есть в библиотеке')
+  await expect(add).toBeDisabled()
+  await input.setInputFiles([])
+  await expect(library.locator('.preview')).toHaveCount(0)
+  await expect(check).toBeDisabled()
+})
