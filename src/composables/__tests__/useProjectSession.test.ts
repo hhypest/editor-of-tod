@@ -2,9 +2,8 @@ import { createRenderer, defineComponent, nextTick, type App } from 'vue'
 import { createPinia, setActivePinia, storeToRefs } from 'pinia'
 import { useProjectSessionUiStore } from '../../stores/project-session-ui'
 import { useProjectDocumentStore } from '../../stores/project-document'
+import { createSchemeDetailsDraft } from '../../domain/edit-details'
 import { newRoadNodeDraft } from '../../domain/edit-road-nodes'
-import { useEditorDraftState } from '../useEditorDraftState'
-import { useProjectHistory } from '../useProjectHistory'
 import { useProjectDocument } from '../useProjectDocument'
 import { createRecoveryRepository } from '../../services/local-projects'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -243,6 +242,81 @@ function edit(session: Awaited<ReturnType<typeof openEditedSession>>, locationTe
   session.onProjectApplied({ ...scheme, parameters: { ...scheme.parameters, locationText } })
 }
 
+function fileSelection(name: string, text: () => Promise<string>, size = 32): Event {
+  return { target: { files: [{ name, size, text }], value: '' } } as unknown as Event
+}
+
+describe('opening over a working document', () => {
+  it.each(['invalid', 'oversized', 'unreadable'])(
+    'retains the document, revision, undo and form input when the file is %s',
+    async (problem) => {
+      const session = await openEditedSession()
+      useProjectDocumentStore().dispatch({ type: 'revision', revision: 4, modified: true })
+      const before = session.imported.value!
+      const history = session.history.value
+      const owner = session.activeRecoveryId.value
+      const draft = createSchemeDetailsDraft(before.scheme)
+      draft.parameters.locationText = 'Ещё не применено'
+      session.pendingDetails.value = draft
+      session.detailsDirty.value = true
+      const read = vi.fn(async () => {
+        if (problem === 'unreadable') throw new Error('read')
+        return '{'
+      })
+      await session.onFileSelected(
+        fileSelection('bad.json', read, problem === 'oversized' ? 33 * 1024 * 1024 : 32),
+      )
+      expect(read).toHaveBeenCalledTimes(problem === 'oversized' ? 0 : 1)
+      expect(session.errorMessage.value).not.toBe('')
+      expect(session.imported.value).toBe(before)
+      expect(session.history.value).toBe(history)
+      expect(session.localRevision.value).toBe(4)
+      expect(session.selectedFileName.value).toBe('synthetic.json')
+      expect(session.activeRecoveryId.value).toBe(owner)
+      expect(session.detailsDirty.value).toBe(true)
+      expect(session.pendingDetails.value).toBe(draft)
+    },
+  )
+  it.each(['success', 'error'])(
+    'ignores a late file %s after a newer file opens',
+    async (outcome) => {
+      const session = await openEditedSession()
+      const first = deferred<string>()
+      const read = vi.fn(() => first.promise)
+      const opening = session.onFileSelected(fileSelection('first.json', read))
+      await vi.waitFor(() => expect(read).toHaveBeenCalled())
+      await session.onFileSelected(fileSelection('second.json', async () => raw))
+      const history = session.history.value
+      if (outcome === 'success') first.resolve(raw)
+      else first.reject(new Error('old read'))
+      await opening
+      expect(session.selectedFileName.value).toBe('second.json')
+      expect(session.history.value).toBe(history)
+      expect(session.errorMessage.value).toBe('')
+      expect(session.loading.value).toBe(false)
+    },
+  )
+  it.each(['success', 'error'])('ignores a late local read %s after typing', async (outcome) => {
+    const session = await openEditedSession()
+    const response = deferred<ProjectRecord>()
+    local.getLocalProject.mockReturnValueOnce(response.promise)
+    const opening = session.openLocal('next')
+    await vi.waitFor(() => expect(local.getLocalProject).toHaveBeenCalled())
+    const before = session.imported.value!
+    const history = session.history.value
+    session.detailsDirty.value = true
+    if (outcome === 'success') response.resolve(record(before.scheme, 7))
+    else response.reject(new Error('old read'))
+    await opening
+    expect(session.localRevision.value).toBeNull()
+    expect(session.imported.value).toBe(before)
+    expect(session.history.value).toBe(history)
+    expect(session.detailsDirty.value).toBe(true)
+    expect(session.localError.value).toBe('')
+    expect(session.localBusy.value).toBe(false)
+  })
+})
+
 describe('project revision contracts', () => {
   it('acknowledges a save without replacing the scheme or clearing undo/redo history', async () => {
     const session = await openEditedSession()
@@ -264,7 +338,11 @@ describe('project revision contracts', () => {
 
   it('acknowledges a repeated save without adding a revision or resetting history', async () => {
     const session = await openEditedSession()
-    session.localRevision.value = 3
+    useProjectDocumentStore().dispatch({
+      type: 'revision',
+      revision: 3,
+      modified: session.modifiedSinceLocalSave.value,
+    })
     const scheme = session.imported.value!.scheme
     const history = session.history.value
     local.saveLocalProject.mockResolvedValue(record(scheme, 3))
@@ -328,7 +406,11 @@ describe('project revision contracts', () => {
 
   it('keeps the document, revision and history when restore conflicts', async () => {
     const session = await openEditedSession()
-    session.localRevision.value = 3
+    useProjectDocumentStore().dispatch({
+      type: 'revision',
+      revision: 3,
+      modified: session.modifiedSinceLocalSave.value,
+    })
     const scheme = session.imported.value!.scheme
     const history = session.history.value
     local.restoreLocalRevision.mockRejectedValue(new Error('Запись изменилась в другом окне.'))
@@ -392,7 +474,11 @@ describe('project revision contracts', () => {
     'ignores a late %s acknowledgement after reopening the same id',
     async (operation) => {
       const session = await openEditedSession()
-      session.localRevision.value = 3
+      useProjectDocumentStore().dispatch({
+        type: 'revision',
+        revision: 3,
+        modified: session.modifiedSinceLocalSave.value,
+      })
       const before = session.imported.value!.scheme
       const response = deferred<ProjectRecord>()
       local.restoreLocalRevision.mockReturnValue(response.promise)
@@ -428,7 +514,11 @@ describe('project revision contracts', () => {
 
   it('keeps edits made after confirming a restore and acknowledges the new database revision', async () => {
     const session = await openEditedSession()
-    session.localRevision.value = 3
+    useProjectDocumentStore().dispatch({
+      type: 'revision',
+      revision: 3,
+      modified: session.modifiedSinceLocalSave.value,
+    })
     const before = session.imported.value!.scheme
     const response = deferred<ProjectRecord>()
     local.restoreLocalRevision.mockReturnValue(response.promise)
@@ -449,7 +539,11 @@ describe('project revision contracts', () => {
 
   it('preserves state on a save conflict and retries with the original expected revision', async () => {
     const session = await openEditedSession()
-    session.localRevision.value = 3
+    useProjectDocumentStore().dispatch({
+      type: 'revision',
+      revision: 3,
+      modified: session.modifiedSinceLocalSave.value,
+    })
     const scheme = session.imported.value!.scheme
     const history = session.history.value
     local.saveLocalProject.mockRejectedValueOnce(
@@ -461,9 +555,11 @@ describe('project revision contracts', () => {
     expect(session.localRevision.value).toBe(3)
     expect(session.localBusy.value).toBe(false)
     expect(session.hasUnsavedWork.value).toBe(true)
+    expect(useProjectSessionUiStore().operation).toEqual({ kind: 'conflict', command: 'save' })
     expect(session.localError.value).toContain('Ваши правки остались открытыми')
     local.saveLocalProject.mockResolvedValue(record(scheme, 4))
     await session.saveLocally()
+    expect(useProjectSessionUiStore().operation).toEqual({ kind: 'idle' })
     expect(local.saveLocalProject.mock.calls.map((call) => call[1])).toEqual([3, 3])
     expect(session.localRevision.value).toBe(4)
     expect(session.localError.value).toBe('')
@@ -476,7 +572,11 @@ describe('project revision contracts', () => {
       const session = await openEditedSession((app) => {
         document = app.runWithContext(useProjectDocumentStore)
       })
-      session.localRevision.value = 3
+      useProjectDocumentStore().dispatch({
+        type: 'revision',
+        revision: 3,
+        modified: session.modifiedSinceLocalSave.value,
+      })
       const scheme = session.imported.value!.scheme
       const response = deferred<{ version: number }>()
       local.saveRecoveryDraft.mockReturnValueOnce(response.promise)
@@ -499,7 +599,11 @@ describe('project revision contracts', () => {
 
   it('does not write when restore confirmation is cancelled', async () => {
     const session = await openEditedSession()
-    session.localRevision.value = 3
+    useProjectDocumentStore().dispatch({
+      type: 'revision',
+      revision: 3,
+      modified: session.modifiedSinceLocalSave.value,
+    })
     vi.mocked(window.confirm).mockReturnValueOnce(false)
     const history = session.history.value
     await session.restoreLocal(session.imported.value!.scheme.id, 1, 3)
@@ -510,7 +614,11 @@ describe('project revision contracts', () => {
 
   it('keeps an unapplied form and redo history when they change during restore', async () => {
     const session = await openEditedSession()
-    session.localRevision.value = 3
+    useProjectDocumentStore().dispatch({
+      type: 'revision',
+      revision: 3,
+      modified: session.modifiedSinceLocalSave.value,
+    })
     const scheme = session.imported.value!.scheme
     const response = deferred<ProjectRecord>()
     local.restoreLocalRevision.mockReturnValue(response.promise)
@@ -530,7 +638,11 @@ describe('project revision contracts', () => {
 
   it('opens a current restored revision with a new history and preserves its old recovery snapshot', async () => {
     const session = await openEditedSession()
-    session.localRevision.value = 3
+    useProjectDocumentStore().dispatch({
+      type: 'revision',
+      revision: 3,
+      modified: session.modifiedSinceLocalSave.value,
+    })
     const before = session.imported.value!.scheme
     const restored = {
       ...before,
@@ -833,7 +945,11 @@ describe('JSON export does not acknowledge a database save', () => {
 
   it('offers a separate project after a recovery conflict without claiming or dropping pending input', async () => {
     const session = await openEditedSession()
-    session.localRevision.value = 3
+    useProjectDocumentStore().dispatch({
+      type: 'revision',
+      revision: 3,
+      modified: session.modifiedSinceLocalSave.value,
+    })
     session.detailsDirty.value = true
     const history = session.history.value
     local.heartbeat.mockRejectedValueOnce(
@@ -920,9 +1036,7 @@ it('lets another document consumer share live state without creating a second se
   const before = session.imported.value!
   const history = session.history.value
   const consumer = ownerApp.runWithContext(() => {
-    const drafts = useEditorDraftState()
-    const edits = useProjectHistory()
-    return useProjectDocument(drafts, edits)
+    return useProjectDocument()
   })
   expect(consumer.imported.value).toBe(before)
   expect(session.history.value).toBe(history)

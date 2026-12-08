@@ -36,7 +36,7 @@ it('shares all feedback between app readers and isolates other apps after await'
   await Promise.resolve()
   setActivePinia(createPinia())
   owner.$patch({
-    localBusy: true,
+    operation: { kind: 'running', command: 'save' },
     localError: 'Учебная ошибка',
     localNotice: 'Учебное сообщение',
     projectsRefreshKey: 3,

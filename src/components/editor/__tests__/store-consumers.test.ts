@@ -127,7 +127,16 @@ function mount(component: Component, props: Record<string, unknown>, pinia = cre
 function state() {
   const pinia = createPinia()
   const document = useProjectDocumentStore(pinia)
-  document.imported = importSchemeJson(raw)
+  document.dispatch({
+    type: 'open',
+    input: {
+      result: importSchemeJson(raw),
+      fileName: 'test.json',
+      revision: null,
+      modified: false,
+      selectedPlacementId: null,
+    },
+  })
   return {
     pinia,
     document,
@@ -165,8 +174,8 @@ const editorCommands = () => ({
 it('reads live project data and navigation, forwarding create to the root command port', async () => {
   const { pinia, document, ui, navigation } = state()
   const commands = projectCommands()
-  document.localRevision = 4
-  ui.localBusy = true
+  document.dispatch({ type: 'revision', revision: 4, modified: false })
+  ui.operation = { kind: 'running', command: 'save' }
   ui.activeRecoveryId = 'existing-recovery'
   navigation.projectTab = 'local'
   mount(ProjectHub, { commands, setupStatus: null, setupError: '' }, pinia)
@@ -175,8 +184,8 @@ it('reads live project data and navigation, forwarding create to the root comman
     activeRevision: 4,
     locked: true,
   })
-  ui.localBusy = false
-  document.localRevision = 5
+  ui.operation = { kind: 'idle' }
+  document.dispatch({ type: 'revision', revision: 5, modified: false })
   navigation.projectTab = 'new'
   navigation.activeView = 'geometry'
   await nextTick()
@@ -189,13 +198,22 @@ it('reads live project data and navigation, forwarding create to the root comman
 
 it('keeps mounted readers of the same project isolated between apps after active Pinia changes', async () => {
   const first = state()
-  first.document.localRevision = 1
+  first.document.dispatch({ type: 'revision', revision: 1, modified: false })
   first.navigation.projectTab = 'local'
   mount(ProjectHub, { commands: projectCommands(), setupStatus: null, setupError: '' }, first.pinia)
   const firstReader = leaves.last('LocalProjects')
   const second = state()
-  second.document.imported = first.document.imported
-  second.document.localRevision = 9
+  second.document.dispatch({
+    type: 'open',
+    input: {
+      result: first.document.imported!,
+      fileName: 'test.json',
+      revision: null,
+      modified: false,
+      selectedPlacementId: null,
+    },
+  })
+  second.document.dispatch({ type: 'revision', revision: 9, modified: false })
   second.navigation.projectTab = 'local'
   mount(
     ProjectHub,
@@ -205,8 +223,8 @@ it('keeps mounted readers of the same project isolated between apps after active
   const secondReader = leaves.last('LocalProjects')
   setActivePinia(createPinia())
   await Promise.resolve()
-  first.document.localRevision = 2
-  first.ui.localBusy = true
+  first.document.dispatch({ type: 'revision', revision: 2, modified: false })
+  first.ui.operation = { kind: 'running', command: 'save' }
   await nextTick()
   expect(firstReader.props).toMatchObject({ activeRevision: 2, locked: true })
   expect(secondReader.props).toMatchObject({ activeRevision: 9, locked: false })
@@ -232,7 +250,7 @@ it('keeps pending form objects in the shared document and delegates applied edit
   const applied = { ...document.imported!.scheme }
   details.emit('apply', applied)
   expect(commands.onDetailsApplied).toHaveBeenCalledWith(applied)
-  ui.localBusy = true
+  ui.operation = { kind: 'running', command: 'save' }
   navigation.activeView = 'source'
   refresh.signCatalogVersion++
   await nextTick()
@@ -254,8 +272,8 @@ it('reads registry locks, referenced signs and diagnostics directly from the sam
   )
   navigation.registryTab = 'diagnostics'
   navigation.activeView = 'registries'
-  ui.localBusy = true
-  document.imported = { ...document.imported!, scheme: { ...document.imported!.scheme } }
+  ui.operation = { kind: 'running', command: 'save' }
+  document.dispatch({ type: 'commit', scheme: { ...document.imported!.scheme } })
   refresh.pu66CatalogVersion++
   await nextTick()
   expect(leaves.last('DiagnosticsPanel').props.scheme).toBe(document.imported!.scheme)

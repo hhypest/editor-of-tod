@@ -1,3 +1,4 @@
+import { revisionDelivery } from '../application/project-revisions'
 import type { ProjectRecord } from '../domain/local-projects'
 import type { ProjectRevisionRepository } from '../application/project-revisions'
 import { useProjectRevisionActions, type RevisionEditor } from './useProjectRevisionActions'
@@ -20,18 +21,25 @@ export function useProjectPersistence(
       !window.confirm('Есть несохранённые правки. Открыть другой проект?')
     )
       return
-    if (editor.hasUnsavedWork.value && !(await editor.flushRecovery())) return
-    editor.localBusy.value = true
-    editor.localError.value = ''
-    editor.localNotice.value = ''
-    try {
-      const record = await repository.get(id)
-      editor.openProjectRecord(record.scheme, record.revision, record.storedSchemaVersion)
-    } catch (cause) {
-      editor.showLocalError(cause)
-    } finally {
-      editor.localBusy.value = false
-    }
+    const cursor = editor.cursor()
+    const current = () => revisionDelivery(cursor, editor.cursor()) === 'current'
+    await editor.runLocal(
+      'open',
+      async () => {
+        if (editor.hasUnsavedWork.value && !(await editor.flushRecovery())) return
+        if (!current()) return
+        editor.localError.value = ''
+        editor.localNotice.value = ''
+        const record = await repository.get(id)
+        if (!current()) return
+        editor.openProjectRecord(record.scheme, record.revision, record.storedSchemaVersion)
+      },
+      (cause) => {
+        if (!current()) return false
+        editor.showLocalError(cause)
+        return true
+      },
+    )
   }
 
   return { ...revisions, openLocal }

@@ -1,3 +1,4 @@
+import { revisionDelivery, type RevisionCursor } from '../application/project-revisions'
 import type { Ref } from 'vue'
 import type { Scheme } from '../domain/model'
 import {
@@ -15,12 +16,13 @@ export const PU66_LINKED_WARNING =
 export interface ProjectFileEditor {
   projectDocument: Pick<
     ReturnType<typeof useProjectDocument>,
-    'imported' | 'errorMessage' | 'loading' | 'clearDocument' | 'openDocument'
+    'imported' | 'errorMessage' | 'loading' | 'openDocument'
   >
   editorDirty: Readonly<Ref<boolean>>
   hasUnsavedWork: Readonly<Ref<boolean>>
   localError: Ref<string>
   localNotice: Ref<string>
+  cursor(): RevisionCursor
   beginSession(): void
   flushRecovery(): Promise<boolean>
   onProjectOpened(): void
@@ -41,6 +43,7 @@ export function useProjectFiles(
     onProjectOpened,
   } = editor
   const { imported, errorMessage, loading } = projectDocument
+  let request = 0
   async function onFileSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement
     const file = input.files?.[0]
@@ -51,21 +54,24 @@ export function useProjectFiles(
       !window.confirm('Есть правки без сохранённой копии. Открыть другой проект?')
     )
       return
-    if (hasUnsavedWork.value && !(await flushRecovery())) return
-
-    beginSession()
-    projectDocument.clearDocument(file.name)
-    localError.value = ''
-    localNotice.value = ''
-
-    if (file.size > MAX_PROJECT_FILE_BYTES) {
-      errorMessage.value = 'Файл проекта больше 32 МБ.'
-      return
-    }
-
+    const attempt = ++request
+    const cursor = editor.cursor()
+    const current = () =>
+      attempt === request && revisionDelivery(cursor, editor.cursor()) === 'current'
     loading.value = true
+    errorMessage.value = ''
     try {
+      if (file.size > MAX_PROJECT_FILE_BYTES) {
+        errorMessage.value = 'Файл проекта больше 32 МБ.'
+        return
+      }
+      if (hasUnsavedWork.value && !(await flushRecovery())) return
+      if (!current()) return
       const result = importSchemeJson(await file.text())
+      if (!current()) return
+      beginSession()
+      localError.value = ''
+      localNotice.value = ''
       projectDocument.openDocument({
         result,
         fileName: file.name,
@@ -75,12 +81,13 @@ export function useProjectFiles(
       })
       onProjectOpened()
     } catch (error) {
+      if (!current()) return
       // Журнал получает только тип ошибки и место кода; имя файла и введённые значения не записываются.
       reportError('Открытие JSON-проекта', error)
       errorMessage.value =
         error instanceof SchemeImportError ? error.message : 'Не удалось прочитать выбранный файл.'
     } finally {
-      loading.value = false
+      if (request === attempt) loading.value = false
     }
   }
 
@@ -111,7 +118,11 @@ export function useProjectFiles(
       !window.confirm('Есть правки без сохранённой копии. Создать другой проект?')
     )
       return
+    const attempt = ++request
+    loading.value = false
+    const cursor = editor.cursor()
     if (hasUnsavedWork.value && !(await flushRecovery())) return
+    if (attempt !== request || revisionDelivery(cursor, editor.cursor()) !== 'current') return
     beginSession()
     projectDocument.openDocument({
       result: {

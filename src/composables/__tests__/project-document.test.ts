@@ -8,7 +8,6 @@ import { importSchemeJson } from '../../domain/import'
 import { createSchemeDetailsDraft } from '../../domain/edit-details'
 import { createPlacementDraft } from '../../domain/edit-placements'
 import { useEditorDraftState } from '../useEditorDraftState'
-import { useProjectHistory } from '../useProjectHistory'
 import { useProjectDocument } from '../useProjectDocument'
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -19,8 +18,8 @@ afterEach(() => {
 
 function document() {
   const drafts = useEditorDraftState()
-  const edits = useProjectHistory()
-  const model = useProjectDocument(drafts, edits)
+  const edits = storeToRefs(useProjectDocumentStore())
+  const model = useProjectDocument()
   const result = importSchemeJson(raw)
   const scheme = {
     ...result.scheme,
@@ -36,14 +35,14 @@ function document() {
     modified: false,
     selectedPlacementId: scheme.placements[0]?.id ?? null,
   })
-  return { model, drafts, edits, scheme, result }
+  return { model, drafts, edits, scheme, result, store: useProjectDocumentStore() }
 }
 
 describe('in-memory project document boundary', () => {
   it('starts empty and ignores commit/undo/redo without an open document', () => {
     const drafts = useEditorDraftState()
-    const edits = useProjectHistory()
-    const model = useProjectDocument(drafts, edits)
+    const edits = storeToRefs(useProjectDocumentStore())
+    const model = useProjectDocument()
     expect(model.imported.value).toBeNull()
     expect(edits.history.value).toBeNull()
     expect(model.selectedFileName.value).toBe('')
@@ -248,8 +247,8 @@ describe('in-memory project document boundary', () => {
 
 function readDocument() {
   const drafts = useEditorDraftState()
-  const edits = useProjectHistory()
-  const model = useProjectDocument(drafts, edits)
+  const edits = storeToRefs(useProjectDocumentStore())
+  const model = useProjectDocument()
   return { drafts, edits, model }
 }
 
@@ -305,7 +304,11 @@ describe('app-scoped project document ownership (#191)', () => {
     first.drafts.recoverySeed.value = { details, placement: null }
     first.model.errorMessage.value = 'Учебный отказ первого окна'
     first.model.loading.value = true
-    first.model.localRevision.value = 11
+    first.store.dispatch({
+      type: 'revision',
+      revision: 11,
+      modified: first.model.modifiedSinceLocalSave.value,
+    })
     await Promise.resolve()
     setActivePinia(secondPinia)
     first.model.commitScheme({ ...first.scheme, placements: [] })
@@ -332,9 +335,10 @@ describe('app-scoped project document ownership (#191)', () => {
     const state = storeToRefs(useProjectDocumentStore(firstPinia))
     const secondPinia = createPinia()
     setActivePinia(secondPinia)
-    const drafts = useEditorDraftState(state)
-    const edits = useProjectHistory(state)
-    const model = useProjectDocument(drafts, edits, state)
+    const model = useProjectDocument(
+      useProjectDocumentStore(firstPinia),
+      useProjectSessionUiStore(firstPinia),
+    )
     const result = importSchemeJson(raw)
     model.openDocument({
       result,
