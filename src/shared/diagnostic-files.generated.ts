@@ -2,6 +2,8 @@
 export const diagnosticProgramFiles = [
   'scripts/architecture-policy.ts',
   'scripts/build-exe.mjs',
+  'scripts/capability-exceptions.ts',
+  'scripts/capability-policy.ts',
   'scripts/check-architecture.ts',
   'scripts/check-documentation.ts',
   'scripts/check-node-entrypoints.mjs',

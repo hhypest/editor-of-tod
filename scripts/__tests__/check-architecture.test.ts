@@ -4,6 +4,60 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { architectureProblems, readArchitectureSources } from '../check-architecture'
 
+describe('capability boundaries', () => {
+  const internal = 'src/domain/road-calculation-state.ts'
+  it.each([
+    'import "@/domain/road-calculation-state"',
+    'import type { State } from "@/domain/road-calculation-state"',
+    'export type { State } from "@/domain/road-calculation-state"',
+    'type State = import("@/domain/road-calculation-state").State',
+    'const calc = import("@/domain/road-calculation-state.ts?raw")',
+    'import calc = require("@/domain/road-calculation-state")',
+    'const calc = require("@/domain/road-calculation-state")',
+  ])('rejects a new client of a private entry: %s', (source) => {
+    const sources = new Map([
+      ['src/components/Other.vue', `<script setup lang="ts">${source}</script>`],
+      ['src/components/RoadAutomation.vue', `<script setup lang="ts">${source}</script>`],
+      [internal, 'export type State = string'],
+    ])
+    expect(architectureProblems(sources)).toEqual([
+      `src/components/Other.vue: imports private project module ${internal}`,
+    ])
+  })
+
+  it('finds a capability cycle between public entries even when the file graph is acyclic', () => {
+    const sources = new Map([
+      ['src/domain/draft-sheet.ts', 'import "./model"'],
+      ['src/domain/model.ts', ''],
+      ['src/domain/create-scheme.ts', 'export * from "./sheet-nodes"'],
+      ['src/domain/sheet-nodes.ts', ''],
+    ])
+    expect(architectureProblems(sources)).toContain('Capability cycle: project -> sheet -> project')
+    sources.set('src/domain/create-scheme.ts', '')
+    sources.set(
+      'src/components/Drawing.vue',
+      '<script setup>import "@/domain/draft-sheet"</script>',
+    )
+    expect(architectureProblems(sources)).toEqual([])
+  })
+
+  it('checks ownership, outgoing imports and obsolete exceptions on a complete tree', () => {
+    const sources = new Map([
+      ['src/domain/new-feature.ts', ''],
+      ['src/domain/model.ts', 'import "../bridge"'],
+      ['src/bridge.ts', ''],
+    ])
+    const problems = architectureProblems(sources, true)
+    expect(problems).toContain('src/domain/new-feature.ts: missing capability owner')
+    expect(problems).toContain(
+      'src/domain/model.ts: project imports a module outside the capability map: src/bridge.ts',
+    )
+    expect(problems).toContain(
+      'Unused capability exception (#256): src/components/RoadAutomation.vue -> src/domain/road-calculation-state.ts',
+    )
+  })
+})
+
 describe('resolved architecture checks', () => {
   it('parses normal script and script setup independently, including attributes containing >', () => {
     const sources = new Map([
