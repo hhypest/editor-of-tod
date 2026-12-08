@@ -291,11 +291,11 @@ onMounted(load)
 
 <style scoped>
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 .controls {
@@ -307,16 +307,16 @@ onMounted(load)
 }
 button {
   padding: 0.7rem 1rem;
-  border: 1px solid #185ca5;
+  border: 1px solid var(--color-primary);
   border-radius: 0.45rem;
-  background: #fff;
-  color: #185ca5;
+  background: var(--color-surface);
+  color: var(--color-primary);
   cursor: pointer;
   font: inherit;
 }
 button.primary {
-  background: #185ca5;
-  color: #fff;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   margin: 0.8rem 0;
 }
 button:disabled {
@@ -335,7 +335,7 @@ th,
 td {
   text-align: left;
   padding: 0.55rem;
-  border-bottom: 1px solid #d8e1eb;
+  border-bottom: 1px solid var(--color-border);
 }
 th {
   font-weight: 600;

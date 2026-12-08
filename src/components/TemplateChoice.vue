@@ -45,8 +45,8 @@ const suggestion = computed(() => {
 .choice {
   margin: 1rem 0;
   padding: 2rem;
-  background: #fff;
-  border: 1px solid #d8e1eb;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 0.8rem;
 }
 h2 {
@@ -59,7 +59,7 @@ label {
 }
 input {
   padding: 0.6rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
   font: inherit;
   max-width: 18rem;
@@ -67,7 +67,7 @@ input {
   box-sizing: border-box;
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 </style>

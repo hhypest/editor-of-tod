@@ -1,7 +1,7 @@
 .setup-workspace {
-  --setup-primary: #2f6f4e;
-  --setup-text: #1d2b22;
-  --setup-muted: #5c6b5e;
+  --setup-primary: var(--color-primary);
+  --setup-text: var(--color-text);
+  --setup-muted: var(--color-text-muted);
   max-width: 1120px;
   margin: 0 auto;
   padding: 1.2rem 1.5rem 0;
@@ -59,9 +59,9 @@ h2 {
   border: 1px solid transparent;
 }
 .setup-route li[aria-current='step'] {
-  background: #e5eee0;
-  border-color: #2f6f4e;
-  color: #1d2b22;
+  background: var(--color-surface-muted);
+  border-color: var(--color-primary);
+  color: var(--color-text);
 }
 .setup-route small {
   display: block;
@@ -74,13 +74,13 @@ h2 {
   width: 1.65rem;
   height: 1.65rem;
   flex-shrink: 0;
-  border: 1px solid #758a79;
+  border: 1px solid var(--color-border-strong);
   border-radius: 50%;
   font-weight: 700;
 }
 .setup-body {
-  background: #fbfdf8;
-  border: 1px solid #d5e2d1;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 0.9rem;
   padding: 1.6rem;
   min-width: 0;
@@ -89,10 +89,10 @@ h2 {
   margin-bottom: 1rem;
 }
 button {
-  border: 1px solid #748c79;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.5rem;
-  background: #fbfdf8;
-  color: #255b3f;
+  background: var(--color-surface);
+  color: var(--color-primary-hover);
   font: inherit;
   font-weight: 650;
   padding: 0.75rem 1rem;
@@ -100,23 +100,23 @@ button {
   cursor: pointer;
 }
 button:hover:not(:disabled) {
-  background: #e5eee0;
+  background: var(--color-surface-muted);
 }
 button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 button:focus-visible {
-  outline: 3px solid #2f6f4e;
+  outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
 .setup-primary {
-  background: #2f6f4e;
-  color: #fff;
-  border-color: #2f6f4e;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-color: var(--color-primary);
 }
 .setup-primary:hover:not(:disabled) {
-  background: #255b3f;
+  background: var(--color-primary-hover);
 }
 .setup-footer {
   position: sticky;
@@ -128,8 +128,8 @@ button:focus-visible {
   gap: 1rem;
   padding: 1rem 0;
   margin-top: 1.5rem;
-  background: #f1f5ee;
-  border-top: 1px solid #b5c9af;
+  background: var(--color-background);
+  border-top: 1px solid var(--color-border);
 }
 .setup-footer p {
   max-width: 45rem;
@@ -143,11 +143,11 @@ button:focus-visible {
   flex-shrink: 0;
 }
 .setup-success {
-  color: #255b3f;
+  color: var(--color-primary-hover);
   line-height: 1.5;
 }
 .setup-error {
-  color: #b83e3e;
+  color: var(--color-danger-text);
 }
 .setup-help-text {
   font-size: 0.85rem;
@@ -201,16 +201,16 @@ button:focus-visible {
 }
 .setup-body :deep(button) {
   min-height: 44px;
-  border-color: #748c79;
-  color: #255b3f;
+  border-color: var(--color-border-strong);
+  color: var(--color-primary-hover);
   font-weight: 650;
 }
 .setup-body :deep(button.primary) {
-  color: #fff;
-  background: #2f6f4e;
-  border-color: #2f6f4e;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
 }
 .setup-body :deep(button:focus-visible) {
-  outline: 3px solid #2f6f4e;
+  outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }

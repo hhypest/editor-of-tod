@@ -19,7 +19,7 @@ export interface ProjectFileEditor {
   cursor(): RevisionCursor
   beginSession(): void
   flushRecovery(): Promise<boolean>
-  onProjectOpened(): void
+  onProjectOpened(reason?: 'new'): void
 }
 
 export function useProjectFiles(
@@ -112,7 +112,7 @@ export function useProjectFiles(
     localError.value = ''
     localNotice.value = ''
     errorMessage.value = ''
-    onProjectOpened()
+    onProjectOpened('new')
   }
 
   return { onFileSelected, exportCurrentProject, exportOriginalProject, createProject }

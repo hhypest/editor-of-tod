@@ -78,7 +78,7 @@ const linkedCounts = computed(() => {
 .road-summary {
   margin: 1rem 0;
   padding: 1rem;
-  border: 1px solid #c8d1df;
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
 }
 h3 {
@@ -102,14 +102,14 @@ td {
   padding: 0.5rem;
   text-align: left;
   vertical-align: top;
-  border: 1px solid #c8d1df;
+  border: 1px solid var(--color-border);
 }
 button {
   padding: 0.55rem 0.7rem;
-  border: 1px solid #185ca5;
+  border: 1px solid var(--color-primary);
   border-radius: 0.4rem;
-  background: #fff;
-  color: #185ca5;
+  background: var(--color-surface);
+  color: var(--color-primary);
   cursor: pointer;
   font: inherit;
 }
@@ -118,7 +118,7 @@ button:disabled {
   opacity: 0.55;
 }
 button:not(:disabled):focus-visible {
-  outline: 2px solid #185ca5;
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 </style>

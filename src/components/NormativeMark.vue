@@ -28,19 +28,19 @@ const emit = defineEmits<{ restore: [mark: NormativeMark] }>()
   line-height: 1.35;
 }
 .normative {
-  color: #2f6b4f;
+  color: var(--color-success-text);
 }
 .changed {
-  color: #8a4b00;
+  color: var(--color-warning-text);
 }
 .empty {
-  color: #a22030;
+  color: var(--color-danger-text);
 }
 .link {
   padding: 0;
   border: 0;
   background: none;
-  color: #185ca5;
+  color: var(--color-primary);
   cursor: pointer;
   font: inherit;
   text-decoration: underline;

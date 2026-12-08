@@ -348,7 +348,7 @@ h2 {
   margin-top: 0;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 fieldset {
@@ -376,7 +376,7 @@ input[type='text'] {
   box-sizing: border-box;
   margin-top: 0.3rem;
   padding: 0.55rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
   font: inherit;
 }
@@ -385,9 +385,9 @@ input[type='text'] {
 }
 .blocked {
   padding: 0.9rem 1rem;
-  border-left: 3px solid #b7791f;
+  border-left: 3px solid var(--color-warning-text);
   border-radius: 0.35rem;
-  background: #fff8e8;
+  background: var(--color-warning-surface);
   line-height: 1.5;
 }
 .blocked p {
@@ -414,6 +414,6 @@ input[type='text'] {
   font-weight: 400;
 }
 input[readonly] {
-  background: #eef2f6;
+  background: var(--color-surface-muted);
 }
 </style>

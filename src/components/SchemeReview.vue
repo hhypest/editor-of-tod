@@ -95,13 +95,13 @@ function when(iso: string): string {
 
 <style scoped>
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 .pending {
   padding: 0.7rem;
-  border-left: 3px solid #a46b10;
-  background: #fff7e9;
+  border-left: 3px solid var(--color-warning-text);
+  background: var(--color-warning-surface);
 }
 li {
   margin: 0.5rem 0;
@@ -109,7 +109,7 @@ li {
 }
 a {
   white-space: nowrap;
-  color: #175c9e;
+  color: var(--color-primary);
 }
 .checks {
   padding: 0;
@@ -120,16 +120,16 @@ a {
   grid-template-columns: 8.5rem minmax(0, 1fr);
   gap: 0.8rem;
   padding: 0.6rem 0.7rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.4rem;
 }
 .checks li.marked {
-  border-color: #9cc7ae;
-  background: #f1f8f3;
+  border-color: var(--color-success-text);
+  background: var(--color-success-surface);
 }
 .checks li.stale {
-  border-color: #e0b35c;
-  background: #fff8e8;
+  border-color: var(--color-warning-text);
+  background: var(--color-warning-surface);
 }
 .mark {
   display: flex;
@@ -143,10 +143,10 @@ a {
 .mark-note {
   display: block;
   margin-top: 0.3rem;
-  color: #2f6b47;
+  color: var(--color-success-text);
 }
 .mark-note.stale {
-  color: #8a5a00;
+  color: var(--color-warning-text);
 }
 @media (max-width: 640px) {
   .checks li {

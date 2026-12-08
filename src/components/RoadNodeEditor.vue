@@ -274,7 +274,7 @@ h2 {
   font-size: 1.4rem;
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
   font-size: 0.9rem;
 }
@@ -286,7 +286,7 @@ h2 {
 }
 fieldset {
   margin: 1rem 0 0;
-  border: 1px solid #c8d1df;
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
   padding: 1rem;
 }
@@ -313,7 +313,7 @@ label {
   margin-top: 1rem;
 }
 .error {
-  color: #9b2934;
+  color: var(--color-danger-text);
 }
 input:not([type='checkbox']),
 select {
@@ -321,33 +321,33 @@ select {
   width: 100%;
   box-sizing: border-box;
   padding: 0.55rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
   font: inherit;
 }
 button {
   padding: 0.55rem 0.7rem;
-  border: 1px solid #185ca5;
+  border: 1px solid var(--color-primary);
   border-radius: 0.4rem;
-  background: #fff;
-  color: #185ca5;
+  background: var(--color-surface);
+  color: var(--color-primary);
   cursor: pointer;
   font: inherit;
 }
 button.primary {
-  background: #185ca5;
-  color: #fff;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 button.danger {
-  border-color: #a22030;
-  color: #a22030;
+  border-color: var(--color-danger-text);
+  color: var(--color-danger-text);
 }
 button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
 button:not(:disabled):focus-visible {
-  outline: 2px solid #185ca5;
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 @media (max-width: 650px) {

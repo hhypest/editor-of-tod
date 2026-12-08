@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiChoiceGroup from '../UiChoiceGroup.vue'
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectDocumentStore } from '../../stores/project-document'
@@ -35,7 +36,7 @@ const emit = defineEmits<{
         Карточки ПУ-66, каталог знаков и нормативные документы остаются в базе на этом компьютере.
       </p>
     </div>
-    <div class="tabs" role="group" aria-label="Раздел реестров">
+    <UiChoiceGroup label="Раздел реестров">
       <button
         type="button"
         :aria-pressed="registryTab === 'imports'"
@@ -71,7 +72,7 @@ const emit = defineEmits<{
       >
         Диагностика
       </button>
-    </div>
+    </UiChoiceGroup>
     <ImportedData
       v-show="registryTab === 'imports'"
       class="module"
@@ -110,4 +111,3 @@ const emit = defineEmits<{
 </template>
 
 <style scoped src="../../styles/editor-common.css" />
-<style scoped src="../../styles/RegistryHub.css" />

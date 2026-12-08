@@ -112,34 +112,34 @@ watch(
 .library {
   margin: 1rem 0;
   padding: 2rem;
-  background: #fff;
-  border: 1px solid #d8e1eb;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 0.8rem;
 }
 h2 {
   margin-top: 0;
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 .notice {
-  color: #165d37;
+  color: var(--color-success-text);
   font-weight: 600;
 }
 .warning,
 .ok {
   margin: 0.8rem 0;
   padding: 0.6rem 0.9rem;
-  border-left: 4px solid #b8860b;
-  background: #fbf5e3;
+  border-left: 4px solid var(--color-warning-text);
+  background: var(--color-warning-surface);
 }
 .ok {
-  border-left-color: #2f7d5b;
-  background: #eef6f1;
+  border-left-color: var(--color-success-text);
+  background: var(--color-success-surface);
 }
 </style>

@@ -180,10 +180,10 @@ function apply() {
 <style scoped>
 p {
   line-height: 1.5;
-  color: #526273;
+  color: var(--color-text-muted);
 }
 fieldset {
-  border: 1px solid #c8d1df;
+  border: 1px solid var(--color-border);
   padding: 1rem;
 }
 label {
@@ -191,7 +191,7 @@ label {
   margin: 0.5rem 0;
 }
 li {
-  border-bottom: 1px solid #c8d1df;
+  border-bottom: 1px solid var(--color-border);
   padding: 0.8rem 0;
 }
 li p {
@@ -208,10 +208,10 @@ select {
   display: block;
 }
 [role='alert'] {
-  color: #a22030;
+  color: var(--color-danger-text);
 }
 :focus-visible {
-  outline: 3px solid #185ca5;
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 </style>

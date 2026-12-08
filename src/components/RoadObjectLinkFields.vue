@@ -142,7 +142,7 @@ function chooseNode(event: Event) {
 .road-link {
   margin: 1rem 0;
   padding: 1rem;
-  border: 1px solid #b5c6d6;
+  border: 1px solid var(--color-border);
   border-radius: 0.4rem;
 }
 legend {
@@ -160,10 +160,10 @@ select {
   width: 100%;
   margin-top: 0.3rem;
   padding: 0.5rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
   font: inherit;
-  background: #fff;
+  background: var(--color-surface);
 }
 .check {
   display: flex;
@@ -176,15 +176,15 @@ select {
   gap: 1rem;
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   font-size: 0.9rem;
   line-height: 1.5;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
 }
 :focus-visible {
-  outline: 3px solid #185ca5;
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 </style>

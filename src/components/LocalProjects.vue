@@ -261,12 +261,12 @@ h2 {
   font-size: 1.4rem;
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   font-size: 0.9rem;
   line-height: 1.5;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 .toolbar {
@@ -287,14 +287,14 @@ h2 {
   box-sizing: border-box;
   margin-top: 0.3rem;
   padding: 0.55rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
   font: inherit;
   font-weight: 400;
 }
 .empty {
   padding: 1rem;
-  border: 1px dashed #b7c4d2;
+  border: 1px dashed var(--color-border);
   border-radius: 0.45rem;
 }
 .empty p {
@@ -312,12 +312,12 @@ h2 {
   gap: 0.4rem 1rem;
   margin-bottom: 0.7rem;
   padding: 0.85rem 1rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.45rem;
 }
 .project-list > li.current {
-  border-color: #185ca5;
-  background: #f4f8fd;
+  border-color: var(--color-primary);
+  background: var(--color-surface-muted);
 }
 .summary p {
   margin: 0 0 0.2rem;
@@ -332,20 +332,20 @@ h2 {
 .badge {
   padding: 0.05rem 0.45rem;
   border-radius: 1rem;
-  background: #e6edf5;
-  color: #2a3c50;
+  background: var(--color-surface-muted);
+  color: var(--color-text);
   font-size: 0.8rem;
 }
 .badge.open {
-  background: #185ca5;
-  color: #fff;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 .line {
-  color: #2a3c50;
+  color: var(--color-text);
   font-size: 0.92rem;
 }
 .meta {
-  color: #526273;
+  color: var(--color-text-muted);
   font-size: 0.85rem;
 }
 .actions {
@@ -356,7 +356,7 @@ h2 {
 }
 .history {
   grid-column: 1 / -1;
-  border-top: 1px solid #d8e1eb;
+  border-top: 1px solid var(--color-border);
   padding-top: 0.5rem;
 }
 .revisions li {
@@ -369,21 +369,21 @@ h2 {
 }
 button {
   padding: 0.45rem 0.7rem;
-  border: 1px solid #185ca5;
+  border: 1px solid var(--color-primary);
   border-radius: 0.4rem;
-  background: #fff;
-  color: #185ca5;
+  background: var(--color-surface);
+  color: var(--color-primary);
   cursor: pointer;
   font: inherit;
 }
 button.primary {
-  background: #185ca5;
-  color: #fff;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   font-weight: 600;
 }
 button.quiet {
-  border-color: #93a5b8;
-  color: #2a3c50;
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
 }
 button:disabled {
   cursor: not-allowed;

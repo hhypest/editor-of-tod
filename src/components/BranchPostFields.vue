@@ -88,7 +88,7 @@ function value(event: Event) {
 <style scoped>
 .branch-fields {
   margin-top: 1rem;
-  border-top: 1px solid #c8d1df;
+  border-top: 1px solid var(--color-border);
   padding-top: 0.5rem;
 }
 label {
@@ -103,10 +103,10 @@ select {
   width: 100%;
   padding: 0.5rem;
   margin-top: 0.3rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
   font: inherit;
-  background: #fff;
+  background: var(--color-surface);
 }
 .check {
   display: flex;
@@ -115,11 +115,11 @@ select {
 }
 p {
   font-size: 0.9rem;
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 :focus-visible {
-  outline: 3px solid #185ca5;
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 </style>

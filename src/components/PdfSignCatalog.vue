@@ -262,7 +262,7 @@ function statusLabel(status: string): string {
   gap: 0.8rem;
   margin: 1rem 0;
   padding: 1rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.4rem;
 }
 .pdf-signs > h4,
@@ -285,32 +285,32 @@ input {
 }
 button {
   padding: 0.55rem 0.8rem;
-  border: 1px solid #185ca5;
+  border: 1px solid var(--color-primary);
   border-radius: 0.35rem;
-  background: #fff;
-  color: #185ca5;
+  background: var(--color-surface);
+  color: var(--color-primary);
   cursor: pointer;
   font: inherit;
 }
 .hint {
-  color: #526273;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 .rule {
   padding: 0.5rem 0.7rem;
-  border-left: 3px solid #d9a400;
-  background: #fffbea;
+  border-left: 3px solid var(--color-warning-text);
+  background: var(--color-warning-surface);
 }
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 1rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.4rem;
 }
 .toolbar label:not(:last-child) {
@@ -331,12 +331,12 @@ button {
   display: grid;
   gap: 0.3rem;
   padding: 0.5rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.4rem;
-  background: #fff;
+  background: var(--color-surface);
 }
 .pdf-grid li.missing {
-  border-color: #a22030;
+  border-color: var(--color-danger-text);
 }
 .pdf-grid li.excluded img {
   opacity: 0.3;
@@ -353,7 +353,7 @@ button {
   box-sizing: border-box;
 }
 .where {
-  color: #526273;
+  color: var(--color-text-muted);
   font-size: 0.85rem;
 }
 .check {
@@ -382,7 +382,7 @@ button {
   width: 48px;
   height: 48px;
   object-fit: contain;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   background: #fff;
 }
 </style>

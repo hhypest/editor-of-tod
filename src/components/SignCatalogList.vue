@@ -67,7 +67,7 @@ const referenced = computed(() =>
 </template>
 <style scoped>
 .error {
-  color: #a22030;
+  color: var(--color-danger-text);
   font-weight: 600;
 }
 li {
@@ -76,7 +76,7 @@ li {
 input[type='search'] {
   margin: 0.4rem 0.8rem;
   padding: 0.55rem;
-  border: 1px solid #93a5b8;
+  border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
   font: inherit;
 }
@@ -90,11 +90,12 @@ input[type='search'] {
 figure {
   margin: 0;
   padding: 0.8rem;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   border-radius: 0.4rem;
   text-align: center;
 }
 img {
+  background: white;
   width: 100%;
   height: 6rem;
   object-fit: contain;

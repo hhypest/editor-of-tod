@@ -96,7 +96,7 @@ function verificationStatus(card: Crossing): string {
 <style scoped src="../styles/registry-import-fields.css"></style>
 <style scoped>
 small {
-  color: #526273;
+  color: var(--color-text-muted);
 }
 small {
   display: block;

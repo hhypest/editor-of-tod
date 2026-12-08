@@ -179,7 +179,7 @@ watch(signPdf, (file) => {
   width: 48px;
   height: 48px;
   object-fit: contain;
-  border: 1px solid #d8e1eb;
+  border: 1px solid var(--color-border);
   background: #fff;
 }
 .zip-import {
