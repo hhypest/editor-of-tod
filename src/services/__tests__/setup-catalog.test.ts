@@ -32,6 +32,27 @@ describe('setup and sign HTTP boundaries', () => {
     await expect(loadSetupStatus()).rejects.toMatchObject({ code: 'invalid-response' })
   })
 
+  it('can select saved projects on startup even when another registry fails', async () => {
+    const project = {
+      id: '11111111-1111-4111-8111-111111111111',
+      revision: 1,
+      templateCode: 'b34',
+      updatedAt: '2026-10-25T00:00:00.000Z',
+      referenceId: 'test',
+      locationText: '',
+      crossingLocation: '',
+      roadName: '',
+      directionLeft: '',
+      directionRight: '',
+      workDescription: '',
+    }
+    const fetcher = respond({ '/api/pu66': [], '/api/signs': null, '/api/projects': [project] })
+    const select = vi.fn()
+    await expect(loadSetupStatus(select)).rejects.toMatchObject({ code: 'invalid-response' })
+    expect(select).toHaveBeenCalledWith(true)
+    expect(fetcher.mock.calls.filter(([url]) => url === '/api/projects')).toHaveLength(1)
+  })
+
   it('reads the pinning snapshot without requiring unused catalog or image metadata', async () => {
     const catalog = { id: 7, documentCode: 'Учебный ГОСТ', edition: '2030' }
     respond({ '/api/signs': [{ code: '1.25', revision: 2 }], '/api/signs/catalog': catalog })

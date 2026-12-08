@@ -1,103 +1,34 @@
 <script setup lang="ts">
 import { templateLabel } from './domain/registry'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useEditorNavigationStore } from './stores/editor-navigation'
 import { useCatalogRefreshStore } from './stores/catalog-refresh'
 import { useProjectDocumentStore } from './stores/project-document'
 import { useProjectSessionUiStore } from './stores/project-session-ui'
 import HelpPage from './components/HelpPage.vue'
-import { usePu66Status, usePu66StatusInvalidation } from './composables/usePu66Status'
+import { usePu66Status } from './composables/usePu66Status'
 import SchemeDraftSheet from './components/SchemeDraftSheet.vue'
 import { reviewProject } from './application/review-report'
 import { useProjectSession } from './composables/useProjectSession'
 import { useNormativeRules } from './composables/useNormativeRules'
-import { parameterDefinitions } from './domain/normative-parameters'
-import { loadSetupStatus } from './services/setup-status'
-import type { FirstRunStatus } from './presentation/first-run'
-
+import { useEditorBootstrap } from './composables/useEditorBootstrap'
 import SetupWorkspace from './components/SetupWorkspace.vue'
-import { ready } from './presentation/first-run'
 import ProjectHub from './components/editor/ProjectHub.vue'
 import RegistryHub from './components/editor/RegistryHub.vue'
 import EditorWorkspace from './components/editor/EditorWorkspace.vue'
 import { useEditorNavigation } from './composables/useEditorNavigation'
-const invalidatePu66Status = usePu66StatusInvalidation()
+const catalogs = useCatalogRefreshStore()
 const navigationState = storeToRefs(useEditorNavigationStore())
-const { signCatalogVersion, pu66CatalogVersion } = storeToRefs(useCatalogRefreshStore())
-const {
-  reload: reloadNormativeRules,
-  rules: normativeRules,
-  states: normativeStates,
-  error: normativeLoadError,
-  loading: normativeLoading,
-} = useNormativeRules()
-const setupRegistryStatus = ref<{ cards: number; signs: number; projects: number } | null>(null)
-const setupOpen = ref(false)
-let startupChecked = false
-function deferredSetup(): boolean {
-  try {
-    return sessionStorage.getItem('tod.setup.deferred') === '1'
-  } catch {
-    return false
-  }
-}
-function closeSetup(): void {
-  setupOpen.value = false
-  try {
-    sessionStorage.setItem('tod.setup.deferred', '1')
-  } catch {
-    /* Настройка доступна через кнопку. */
-  }
-}
-function openSetup(): void {
-  if (editorDirty.value || localBusy.value) return
-  setupOpen.value = true
-}
-const setupStatus = computed<FirstRunStatus | null>(() => {
-  if (!setupRegistryStatus.value) return null
-  const confirmed = new Set(
-    normativeStates.value
-      .filter((state) => state.status.kind === 'confirmed')
-      .map((state) => state.id),
-  )
-  const readiness = (definitions: typeof parameterDefinitions) => ({
-    confirmed: definitions.filter((definition) => confirmed.has(definition.id)).length,
-    total: definitions.length,
-  })
-  return {
-    ...setupRegistryStatus.value,
-    parameters: readiness(parameterDefinitions),
-    parametersError: normativeLoadError.value,
-    pdd: readiness(
-      parameterDefinitions.filter(
-        (definition) =>
-          'documentCode' in definition.source && definition.source.documentCode === 'ПДД',
-      ),
-    ),
-  }
-})
-watch([setupStatus, normativeLoading], ([status, loading]) => {
-  if (!status || loading || startupChecked) return
-  startupChecked = true
-  const complete =
-    status.signs > 0 &&
-    status.cards > 0 &&
-    !status.parametersError &&
-    ready(status.parameters) &&
-    ready(status.pdd)
-  if (!complete && !imported.value && !setupRegistryStatus.value?.projects && !deferredSetup())
-    setupOpen.value = true
-})
-const setupError = ref('')
+const { signCatalogVersion, pu66CatalogVersion } = storeToRefs(catalogs)
+const { rules: normativeRules } = useNormativeRules()
+const { setupOpen, setupStatus, setupError, openSetup, closeSetup } = useEditorBootstrap()
 const { saveLocally, projectHubCommands, editorWorkspaceCommands } = useProjectSession(() =>
   showView('source'),
 )
 const { imported, modifiedSinceLocalSave, localRevision, editorDirty, placementDirty } =
   storeToRefs(useProjectDocumentStore())
-const { localBusy, localError, localNotice, recoveryStatus } = storeToRefs(
-  useProjectSessionUiStore(),
-)
+const { localBusy, localError, localNotice, saveState } = storeToRefs(useProjectSessionUiStore())
 const {
   activeView,
   projectTab,
@@ -113,66 +44,6 @@ const {
   openSetupImport,
   navigateToFinding,
 } = useEditorNavigation({ imported, placementDirty }, navigationState)
-
-// При возвращении обновляем состояние, в том числе после изменений в другом окне.
-watch(activeView, (view) => {
-  if (view === 'projects') {
-    void refreshSetupStatus()
-    void reloadNormativeRules()
-  }
-})
-
-function onPu66Updated(): void {
-  pu66CatalogVersion.value++
-  invalidatePu66Status()
-  void refreshSetupStatus()
-}
-onMounted(() => {
-  void refreshSetupStatus()
-  void reloadNormativeRules()
-})
-const saveState = computed(() => {
-  if (recoveryStatus.value === 'error') return 'Копия восстановления не записана'
-  if (recoveryStatus.value === 'pending' || recoveryStatus.value === 'saving')
-    return 'Записываем копию восстановления…'
-  if (editorDirty.value)
-    return recoveryStatus.value === 'saved'
-      ? 'Неприменённый ввод · копия восстановления записана'
-      : 'Есть неприменённый ввод'
-  if (modifiedSinceLocalSave.value)
-    return recoveryStatus.value === 'saved'
-      ? 'Копия восстановления записана · сохраните версию'
-      : 'Есть несохранённые правки'
-  return localRevision.value === null ? 'Не сохранён' : 'Сохранён'
-})
-
-let setupRequest = 0
-async function refreshSetupStatus(): Promise<void> {
-  const request = ++setupRequest
-  try {
-    const status = await loadSetupStatus()
-    if (request !== setupRequest) return
-    setupRegistryStatus.value = status
-    setupError.value = ''
-  } catch {
-    if (request !== setupRequest) return
-    setupRegistryStatus.value = null
-    setupError.value =
-      'Не удалось открыть реестры на этом компьютере. Перезапустите программу и повторите действие.'
-  }
-}
-
-function onSetupRefresh(): void {
-  onSignsUpdated()
-  onPu66Updated()
-}
-
-function onSignsUpdated(): void {
-  signCatalogVersion.value++
-  // Смена документов меняет действующие версии нормативных параметров.
-  void reloadNormativeRules()
-  void refreshSetupStatus()
-}
 
 const { findings: pu66Findings, reload: reloadPu66Status } = usePu66Status(
   computed(() => imported.value?.scheme.crossing.referenceId ?? ''),
@@ -239,7 +110,8 @@ const report = computed(() =>
       v-if="setupOpen && setupStatus"
       :status="setupStatus"
       :refresh-key="signCatalogVersion + pu66CatalogVersion"
-      @refresh="onSetupRefresh"
+      @signs-updated="catalogs.signsUpdated"
+      @pu66-updated="catalogs.pu66Updated"
       @exit="closeSetup"
       @finish="closeSetup"
     />
@@ -336,8 +208,8 @@ const report = computed(() =>
           v-if="registriesVisited"
           v-show="activeView === 'registries'"
           @choose-tab="registryTab = $event"
-          @signs-updated="onSignsUpdated"
-          @pu66-updated="onPu66Updated"
+          @signs-updated="catalogs.signsUpdated"
+          @pu66-updated="catalogs.pu66Updated"
         />
         <HelpPage v-if="activeView === 'help'" :section="helpSection" :open-key="helpOpenKey" />
         <EditorWorkspace

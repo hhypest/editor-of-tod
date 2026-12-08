@@ -263,3 +263,31 @@ test('setup can be deferred without blocking existing projects and opened again'
   await expect(setup).toBeVisible()
   await expect(setup.getByRole('button', { name: 'Назад', exact: true })).toBeDisabled()
 })
+
+test('setup closes for this window when session storage is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'sessionStorage', {
+      get() {
+        throw new DOMException('Storage unavailable', 'SecurityError')
+      },
+    })
+  })
+  await initialRoutes(
+    page,
+    () => [],
+    () => false,
+  )
+  await page.route('**/api/signs', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/pu66', (route) => route.fulfill({ json: [] }))
+  await page.goto('/')
+  const setup = page.getByTestId('setup-workspace')
+  await setup.getByRole('button', { name: 'Продолжить позже' }).click()
+  await expect(page.getByRole('group', { name: 'Способ открытия проекта' })).toBeVisible()
+  await page.getByRole('button', { name: 'Реестры', exact: true }).click()
+  await page.getByRole('button', { name: 'Проекты', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Продолжить настройку', exact: true }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(setup).toBeVisible()
+})

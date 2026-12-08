@@ -7,6 +7,7 @@ import {
   type LocalCommand,
   type LocalOperation,
 } from '../application/project-document'
+import { useProjectDocumentStore } from './project-document'
 import { localApiErrorCode } from '../services/api-error'
 
 /** Shared session feedback only; workflows, recovery ownership and lifecycle stay in adapters. */
@@ -39,6 +40,21 @@ export const useProjectSessionUiStore = defineStore('projectSessionUi', () => {
   const signPinMessage = ref('')
   const recoveryCopies = ref<RecoverySummary[]>([])
   const recoveryStatus = ref<'idle' | 'pending' | 'saving' | 'saved' | 'error'>('idle')
+  const document = useProjectDocumentStore()
+  const saveState = computed(() => {
+    if (recoveryStatus.value === 'error') return 'Копия восстановления не записана'
+    if (recoveryStatus.value === 'pending' || recoveryStatus.value === 'saving')
+      return 'Записываем копию восстановления…'
+    if (document.editorDirty)
+      return recoveryStatus.value === 'saved'
+        ? 'Неприменённый ввод · копия восстановления записана'
+        : 'Есть неприменённый ввод'
+    if (document.modifiedSinceLocalSave)
+      return recoveryStatus.value === 'saved'
+        ? 'Копия восстановления записана · сохраните версию'
+        : 'Есть несохранённые правки'
+    return document.localRevision === null ? 'Не сохранён' : 'Сохранён'
+  })
   // Assigned by the one recovery adapter, never by a reader of the projection.
   const activeRecoveryId = ref('')
 
@@ -54,6 +70,7 @@ export const useProjectSessionUiStore = defineStore('projectSessionUi', () => {
     signPinMessage,
     recoveryCopies,
     recoveryStatus,
+    saveState,
     activeRecoveryId,
   }
 })

@@ -15,7 +15,7 @@ import { localCalendarDate } from '../domain/pu66-review'
 import { ready, type FirstRunStatus } from '../presentation/first-run'
 
 const props = defineProps<{ status: FirstRunStatus; refreshKey: number }>()
-const emit = defineEmits<{ refresh: []; finish: []; exit: [] }>()
+const emit = defineEmits<{ signsUpdated: []; pu66Updated: []; finish: []; exit: [] }>()
 const step = ref(0)
 const heading = ref<HTMLElement | null>(null)
 const documents = ref<DocumentRecord[]>([])
@@ -97,7 +97,7 @@ async function reloadDocuments(): Promise<void> {
   }
 }
 async function changed(): Promise<void> {
-  emit('refresh')
+  emit('signsUpdated')
   await reloadDocuments()
 }
 async function move(target: number): Promise<void> {
@@ -203,7 +203,7 @@ onMounted(async () => {
             :referenced-sign-ids="[]"
             :locked="false"
             :refresh-key="refreshKey"
-            @pu66-updated="emit('refresh')"
+            @pu66-updated="emit('pu66Updated')"
             @busy="setBusy('cards', $event)"
           />
         </section>

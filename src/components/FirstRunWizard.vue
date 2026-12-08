@@ -1,16 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ready, type FirstRunStatus } from '../presentation/first-run'
+import { setupComplete, type FirstRunStatus } from '../presentation/first-run'
 const props = defineProps<{ status: FirstRunStatus; locked?: boolean }>()
 const emit = defineEmits<{ open: [] }>()
-const complete = computed(
-  () =>
-    props.status.signs > 0 &&
-    props.status.cards > 0 &&
-    !props.status.parametersError &&
-    ready(props.status.parameters) &&
-    ready(props.status.pdd),
-)
+const complete = computed(() => setupComplete(props.status))
 </script>
 <template>
   <section
