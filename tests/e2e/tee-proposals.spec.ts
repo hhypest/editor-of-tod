@@ -176,7 +176,7 @@ test('manual and excluded tee outputs keep their values until explicit acceptanc
   await apply(page)
   await selectPost(page, 3)
   await page.getByLabel('Коды знаков через запятую').fill('9.99,8.1.3_140')
-  await page.getByRole('button', { name: 'Применить объект', exact: true }).click()
+  await page.keyboard.press('Tab')
   await expect(page.locator('[data-calculation-state="modified"]')).toBeVisible()
   await selectPost(page, 4)
   await page.getByRole('button', { name: 'Исключить стойку', exact: true }).click()

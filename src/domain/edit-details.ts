@@ -51,9 +51,11 @@ export type SchemeDetailsDraft = {
 }
 
 export class SchemeEditError extends Error {
-  constructor(message: string) {
+  readonly field?: string
+  constructor(message: string, field?: string) {
     super(message)
     this.name = 'SchemeEditError'
+    this.field = field
   }
 }
 
@@ -126,32 +128,34 @@ export function createSchemeDetailsDraft(scheme: Scheme): SchemeDetailsDraft {
   }
 }
 
-function metres(value: string, field: string, optional = false): number | null {
+function metres(value: string, field: string, optional = false, path?: string): number | null {
   const normalized = value.trim().replace(',', '.')
   if (optional && normalized === '') return null
   if (!/^\d+(?:\.\d+)?$/.test(normalized)) {
     throw new SchemeEditError(
       `Поле «${field}»: укажите ${optional ? 'неотрицательное число или оставьте пустым' : 'положительное число'}.`,
+      path,
     )
   }
   const number = Number(normalized)
   if (!Number.isFinite(number) || (!optional && number <= 0)) {
     throw new SchemeEditError(
       `Поле «${field}»: значение должно быть ${optional ? 'конечным неотрицательным' : 'конечным положительным'} числом.`,
+      path,
     )
   }
   return number
 }
 
-function requiredMetres(value: string, field: string): number {
-  const parsed = metres(value, field)
+function requiredMetres(value: string, field: string, path?: string): number {
+  const parsed = metres(value, field, false, path)
   if (parsed === null) throw new SchemeEditError(`Поле «${field}» обязательно.`)
   return parsed
 }
 
-function positiveOrEmpty(value: string, field: string): number | null {
+function positiveOrEmpty(value: string, field: string, path?: string): number | null {
   if (!value.trim()) return null
-  return requiredMetres(value, field)
+  return requiredMetres(value, field, path)
 }
 
 /** Число из поля формы; пустое или неразборчивое — null. */
@@ -228,12 +232,25 @@ export function resetDraftToNormative(draft: SchemeDetailsDraft, rules: Normativ
   writeDefaults(draft, before, resetToNormative(before, rules))
 }
 
-function parseZone(zone: WorkZoneDraft | null, name: string): WorkZone | null {
+function parseZone(zone: WorkZoneDraft | null, code: 'b33' | 'b34'): WorkZone | null {
   if (!zone) return null
+  const name = code === 'b33' ? 'Б.33' : 'Б.34'
   return {
-    taperMetres: requiredMetres(zone.taperMetres, `${name}: отвод`),
-    bufferMetres: requiredMetres(zone.bufferMetres, `${name}: буфер`),
-    workMetres: requiredMetres(zone.workMetres, `${name}: фронт работ`),
+    taperMetres: requiredMetres(
+      zone.taperMetres,
+      `${name}: отвод`,
+      `parameters.workZones.${code}.taperMetres`,
+    ),
+    bufferMetres: requiredMetres(
+      zone.bufferMetres,
+      `${name}: буфер`,
+      `parameters.workZones.${code}.bufferMetres`,
+    ),
+    workMetres: requiredMetres(
+      zone.workMetres,
+      `${name}: фронт работ`,
+      `parameters.workZones.${code}.workMetres`,
+    ),
     labels: { ...zone.labels },
   }
 }
@@ -248,6 +265,7 @@ export function applySchemeDetails(
     if (person.phone.trim() && !phoneComplete(person.phone.trim())) {
       throw new SchemeEditError(
         `Телефон ответственного № ${index + 1}: введите номер полностью в виде ${PHONE_PLACEHOLDER} или очистите поле.`,
+        `titleBlock.responsible.${index}.phone`,
       )
     }
   })
@@ -260,18 +278,49 @@ export function applySchemeDetails(
       locationText: parameters.locationText,
       directions: { ...parameters.directions },
       signDistancesMetres: {
-        d300: metres(parameters.signDistancesMetres.d300, 'd300', true),
-        d250: metres(parameters.signDistancesMetres.d250, 'd250', true),
-        d150: metres(parameters.signDistancesMetres.d150, 'd150', true),
-        d50: metres(parameters.signDistancesMetres.d50, 'd50', true),
-        n100: metres(parameters.signDistancesMetres.n100, 'n100', true),
-        n50: metres(parameters.signDistancesMetres.n50, 'n50', true),
+        d300: metres(
+          parameters.signDistancesMetres.d300,
+          'd300',
+          true,
+          'parameters.signDistancesMetres.d300',
+        ),
+        d250: metres(
+          parameters.signDistancesMetres.d250,
+          'd250',
+          true,
+          'parameters.signDistancesMetres.d250',
+        ),
+        d150: metres(
+          parameters.signDistancesMetres.d150,
+          'd150',
+          true,
+          'parameters.signDistancesMetres.d150',
+        ),
+        d50: metres(
+          parameters.signDistancesMetres.d50,
+          'd50',
+          true,
+          'parameters.signDistancesMetres.d50',
+        ),
+        n100: metres(
+          parameters.signDistancesMetres.n100,
+          'n100',
+          true,
+          'parameters.signDistancesMetres.n100',
+        ),
+        n50: metres(
+          parameters.signDistancesMetres.n50,
+          'n50',
+          true,
+          'parameters.signDistancesMetres.n50',
+        ),
       },
       location: parameters.location,
       signSize: parameters.signSize,
       approachSpeedKmh: positiveOrEmpty(
         parameters.approachSpeedKmh,
         'разрешённая скорость на подходе',
+        'parameters.approachSpeedKmh',
       ),
       lastSettlement: parameters.lastSettlement,
       frontStyle: parameters.frontStyle,
@@ -282,21 +331,35 @@ export function applySchemeDetails(
         durationHours: positiveOrEmpty(
           parameters.workConditions.durationHours,
           'продолжительность работ',
+          'parameters.workConditions.durationHours',
         ),
         sectionMetres: positiveOrEmpty(
           parameters.workConditions.sectionMetres,
           'участок между устройствами',
+          'parameters.workConditions.sectionMetres',
         ),
       },
       speedStagesKmh: [
-        requiredMetres(parameters.speedStagesKmh[0], 'первая ступень скорости'),
-        requiredMetres(parameters.speedStagesKmh[1], 'вторая ступень скорости'),
-        requiredMetres(parameters.speedStagesKmh[2], 'третья ступень скорости'),
+        requiredMetres(
+          parameters.speedStagesKmh[0],
+          'первая ступень скорости',
+          'parameters.speedStagesKmh.0',
+        ),
+        requiredMetres(
+          parameters.speedStagesKmh[1],
+          'вторая ступень скорости',
+          'parameters.speedStagesKmh.1',
+        ),
+        requiredMetres(
+          parameters.speedStagesKmh[2],
+          'третья ступень скорости',
+          'parameters.speedStagesKmh.2',
+        ),
       ] as [number, number, number],
       yellowTemporarySigns: parameters.yellowTemporarySigns,
       workZones: {
-        b33: parseZone(parameters.workZones.b33, 'Б.33'),
-        b34: parseZone(parameters.workZones.b34, 'Б.34'),
+        b33: parseZone(parameters.workZones.b33, 'b33'),
+        b34: parseZone(parameters.workZones.b34, 'b34'),
       },
     },
     titleBlock: {
@@ -313,11 +376,13 @@ export function applySchemeDetails(
   if (zone && zone.workMetres > rules.frontLimitMetres)
     throw new SchemeEditError(
       `Фронт ${zone.workMetres} м превышает наибольший фронт работ на переезде ${rules.frontLimitMetres} м (${rules.sources['project-front-limit']}).`,
+      `parameters.workZones.${scheme.template.code}.workMetres`,
     )
   const maximum = frontLimit(scheme)
   if (zone && maximum !== null && maximum > 0 && zone.workMetres > maximum)
     throw new SchemeEditError(
       `Фронт ${zone.workMetres} м превышает длину ${maximum} м из п. 8 ПУ-66. Отгон и буфер вводятся отдельно.`,
+      `parameters.workZones.${scheme.template.code}.workMetres`,
     )
   // Вариант выбирается заново при изменении фронта или явной подстановке п. 8. Проект, вариант которого
   // расходится с действующим порогом (например, сохранённый при прежнем правиле), открывается
@@ -340,7 +405,7 @@ export function applySchemeDetails(
   )
     candidate.parameters.frontFromPu66 = false
   const solidProblem = solidB34Problem(candidate, rules)
-  if (solidProblem) throw new SchemeEditError(solidProblem)
+  if (solidProblem) throw new SchemeEditError(solidProblem, 'parameters.frontStyle')
   if (draft.roadNotesText !== undefined) {
     const text = draft.roadNotesText.trim()
     candidate.roadLayout = {
@@ -362,6 +427,7 @@ export function applySchemeDetails(
     const issue = checked.error.issues[0]
     throw new SchemeEditError(
       `Поле «${issue?.path.join('.') || 'проект'}» не прошло проверку: ${issue?.message || 'недопустимое значение'}.`,
+      issue?.path.join('.'),
     )
   }
   return checked.data

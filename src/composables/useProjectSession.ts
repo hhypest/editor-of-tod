@@ -33,7 +33,7 @@ export function useProjectSession(
   const { rules: normativeRules } = useNormativeRules()
   const documentStore = useProjectDocumentStore()
   const ui = useProjectSessionUiStore()
-  const { hasUnsavedWork } = storeToRefs(documentStore)
+  const { hasUnsavedWork, editingField } = storeToRefs(documentStore)
   const sessionState = storeToRefs(ui)
   const drafts = useEditorDraftState(documentStore)
   const projectDocument = useProjectDocument(documentStore, ui)
@@ -89,6 +89,7 @@ export function useProjectSession(
       hasUnsavedWork,
       changes: [
         imported,
+        editingField,
         detailsDirty,
         placementDirty,
         roadNodeDirty,
@@ -105,10 +106,11 @@ export function useProjectSession(
           sessionId,
           scheme: imported.value.scheme,
           baseRevision: localRevision.value,
-          detailsDraft: pendingDetails.value,
+          detailsDraft:
+            detailsDirty.value || editingField.value === 'details' ? pendingDetails.value : null,
           placementDraft: roadNodeDirty.value
             ? pendingRoadNode.value
-            : placementDirty.value
+            : placementDirty.value || editingField.value === 'placement'
               ? pendingPlacement.value
               : null,
           fileName: selectedFileName.value,
@@ -148,7 +150,7 @@ export function useProjectSession(
     if (localApiErrorCode(cause) === 'revision-conflict') {
       localError.value += ' Ваши правки остались открытыми. Обновите список проектов.'
       localError.value +=
-        ' Для отдельной копии сначала примените ввод в формах, затем используйте «Сохранить как новый проект» в «Действия с проектом».'
+        ' Для отдельной копии сначала завершите ввод в формах, затем используйте «Сохранить как новый проект» в «Действия с проектом».'
     }
   }
 

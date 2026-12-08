@@ -25,7 +25,12 @@ export function useEditorDraftState(store = useProjectDocumentStore()) {
     clearDirty: () =>
       store.dispatch({
         type: 'forms',
-        patch: { detailsDirty: false, placementDirty: false, roadNodeDirty: false },
+        patch: {
+          editingField: null,
+          detailsDirty: false,
+          placementDirty: false,
+          roadNodeDirty: false,
+        },
       }),
     restoreInput: (seed: NonNullable<ProjectDocumentState['drafts']['recoverySeed']>) =>
       store.dispatch({

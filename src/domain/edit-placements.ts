@@ -46,9 +46,11 @@ export type PlacementDraft =
     })
 
 export class PlacementEditError extends Error {
-  constructor(message: string) {
+  readonly field?: string
+  constructor(message: string, field?: string) {
     super(message)
     this.name = 'PlacementEditError'
+    this.field = field
   }
 }
 
@@ -164,22 +166,23 @@ export function newSymbolDraft(
   }
 }
 
-function numberField(value: string, name: string, minimum?: number): number {
+function numberField(value: string, name: string, key: string, minimum?: number): number {
   const normalized = value.trim().replace(',', '.')
   if (!/^-?\d+(?:\.\d+)?$/.test(normalized)) {
-    throw new PlacementEditError(`Поле «${name}»: введите число.`)
+    throw new PlacementEditError(`Поле «${name}»: введите число.`, 'placement.' + key)
   }
   const number = Number(normalized)
   if (!Number.isFinite(number) || (minimum !== undefined && number < minimum)) {
-    throw new PlacementEditError(`Поле «${name}»: недопустимое значение.`)
+    throw new PlacementEditError(`Поле «${name}»: недопустимое значение.`, 'placement.' + key)
   }
   return number
 }
 
 function optionalFontSize(value: string): number | null {
   if (!value.trim()) return null
-  const size = numberField(value, 'Размер шрифта', 0)
-  if (size === 0) throw new PlacementEditError('Размер шрифта должен быть положительным.')
+  const size = numberField(value, 'Размер шрифта', 'fontSize', 0)
+  if (size === 0)
+    throw new PlacementEditError('Размер шрифта должен быть положительным.', 'placement.fontSize')
   return size
 }
 
@@ -188,15 +191,18 @@ function placementFromDraft(
   id: number,
   main?: SignPlacement | null,
 ): Placement {
-  const x = main !== undefined ? (main?.position.offsetXSvg ?? 0) : numberField(draft.x, 'X')
-  const y = main !== undefined ? (main?.position.offsetYSvg ?? 0) : numberField(draft.y, 'Y')
+  const x = main !== undefined ? (main?.position.offsetXSvg ?? 0) : numberField(draft.x, 'X', 'x')
+  const y = main !== undefined ? (main?.position.offsetYSvg ?? 0) : numberField(draft.y, 'Y', 'y')
   if (draft.kind === 'sign-post') {
     const signIds = draft.signCodes
       .split(/[,;\n]/)
       .map((code) => code.trim())
       .filter(Boolean)
     if (!signIds.length || signIds.length > 20 || signIds.some((code) => code.length > 120)) {
-      throw new PlacementEditError('На стойке должно быть от 1 до 20 кодов знаков до 120 символов.')
+      throw new PlacementEditError(
+        'На стойке должно быть от 1 до 20 кодов знаков до 120 символов.',
+        'placement.signCodes',
+      )
     }
     const distance: SignPlacement['distance'] =
       main !== undefined
@@ -207,7 +213,12 @@ function placementFromDraft(
             ? {
                 by: 'metres',
                 approach: draft.approach,
-                metres: numberField(draft.distanceMetres, 'Расстояние до начала работ, м', 0),
+                metres: numberField(
+                  draft.distanceMetres,
+                  'Расстояние до начала работ, м',
+                  'distanceMetres',
+                  0,
+                ),
               }
             : { by: 'marker', approach: draft.approach, marker: draft.distanceMode }
     return {
@@ -231,7 +242,7 @@ function placementFromDraft(
     }
   }
   if (draft.elementKind === 'text' && !draft.text.trim()) {
-    throw new PlacementEditError('Текстовая надпись не может быть пустой.')
+    throw new PlacementEditError('Текстовая надпись не может быть пустой.', 'placement.text')
   }
   return {
     kind: 'element',
@@ -240,8 +251,8 @@ function placementFromDraft(
     elementKind: draft.elementKind,
     position: { anchor: draft.anchor, offsetXSvg: x, ySvg: y },
     sizeSvg: {
-      width: numberField(draft.width, 'Ширина', 0),
-      height: numberField(draft.height, 'Высота', 0),
+      width: numberField(draft.width, 'Ширина', 'width', 0),
+      height: numberField(draft.height, 'Высота', 'height', 0),
     },
     text: draft.text || null,
     fontSizeSvg: optionalFontSize(draft.fontSize),
@@ -280,7 +291,11 @@ function checked(candidate: Scheme): Scheme {
   return result.data
 }
 
-export function savePlacement(scheme: Scheme, draft: PlacementDraft): Scheme {
+export function savePlacement(
+  scheme: Scheme,
+  draft: PlacementDraft,
+  mode: 'object' | 'field' = 'object',
+): Scheme {
   const existing = draft.id === null ? undefined : scheme.placements.find((p) => p.id === draft.id)
   if (draft.id !== null && (!existing || existing.kind !== draft.kind)) {
     throw new PlacementEditError('Выбранный объект больше не существует или изменил тип.')
@@ -317,15 +332,21 @@ export function savePlacement(scheme: Scheme, draft: PlacementDraft): Scheme {
       ? { detached: scheme.roadLayout.detached?.filter((item) => item.placementId !== id) }
       : {}),
   }
-  if (
-    existing &&
-    (!roadValuesEqual(existing, placement) ||
-      !roadValuesEqual(
-        scheme.roadLayout.links.find((link) => link.placementId === id),
-        links.find((link) => link.placementId === id),
-      ))
-  )
+  if (existing) {
+    // Finishing a field with equivalent notation must not claim ownership of a template slot.
+    const samePlacement = roadValuesEqual(
+      existing,
+      mode === 'field'
+        ? { ...placement, generatedByTemplate: existing.generatedByTemplate }
+        : placement,
+    )
+    const sameLink = roadValuesEqual(
+      scheme.roadLayout.links.find((link) => link.placementId === id),
+      links.find((link) => link.placementId === id),
+    )
+    if (samePlacement && sameLink) return scheme
     roadLayout = markRoadCalculationEdited(roadLayout, id)
+  }
   if (
     existing &&
     (!roadValuesEqual(existing.position, placement.position) ||

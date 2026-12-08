@@ -235,6 +235,7 @@ const report = computed(() =>
         <HelpPage v-if="activeView === 'help'" :section="helpSection" :open-key="helpOpenKey" />
         <EditorWorkspace
           v-if="imported && report"
+          :setup-open="setupOpen"
           :report="report"
           :reload-pu66-status="reloadPu66Status"
           :commands="editorWorkspaceCommands"

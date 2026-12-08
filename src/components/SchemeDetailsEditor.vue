@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { templateLabel, selectTemplateByWorkFront } from '../domain/registry'
+import FieldIssue from './FieldIssue.vue'
+import { useFieldEdits, finishTextField, textControl } from '../composables/useFieldEdits'
+import { templateLabel } from '../domain/registry'
 import { draftNumber, regulationPreview, workFrontView } from '../presentation/scheme-form'
 import WorkZoneFields from './WorkZoneFields.vue'
 import DetailsTitleFields from './DetailsTitleFields.vue'
@@ -53,7 +55,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   apply: [scheme: Scheme]
-  dirty: [value: boolean]
+  dirty: [blocked: boolean, editing?: boolean]
   draft: [value: SchemeDetailsDraft | null]
 }>()
 const heading = computed(() => {
@@ -64,15 +66,28 @@ const heading = computed(() => {
 })
 const draft = ref(createSchemeDetailsDraft(props.scheme))
 const dirty = ref(false)
-const error = ref('')
+const blocked = ref(false)
+const recovered = ref(false)
+const edits = useFieldEdits({
+  read: () => draft.value,
+  base: () => createSchemeDetailsDraft(props.scheme),
+  scheme: () => props.scheme,
+  validate: validateDraft,
+  commit: (scheme) => emit('apply', scheme),
+  pending(pending, blockedInput) {
+    dirty.value = pending
+    blocked.value = blockedInput
+    if (!pending) recovered.value = false
+    emit('dirty', blockedInput, pending && !blockedInput)
+  },
+})
+const { message: error, field: errorField } = edits
 const status = ref('')
 const zoneCodes = ['b33', 'b34'] as const
 watch(
   () => props.scheme,
   (scheme) => {
-    draft.value = createSchemeDetailsDraft(scheme)
-    dirty.value = false
-    emit('dirty', false)
+    draft.value = edits.refresh(createSchemeDetailsDraft(scheme))!
   },
 )
 
@@ -85,7 +100,10 @@ watch(
       speed: draft.value.decisionEvidence?.speed?.note ?? '',
       regulation: draft.value.decisionEvidence?.regulation?.note ?? '',
     }
-    dirty.value = true
+    recovered.value = true
+    edits.remember()
+    edits.preview()
+    blocked.value = true
     emit('dirty', true)
   },
 )
@@ -116,20 +134,14 @@ const settlementHint = computed(() =>
 function applySettlementHint(): void {
   if (props.locked || !settlementHint.value) return
   location.value = 'in'
-  status.value =
-    'Местоположение изменено в вводе формы по вашему подтверждению. Проверьте скорость и расстояния, затем примените правки.'
+  finish()
 }
 
-/** Скорость применяется по завершении ввода (`v-model.lazy`): ступени пересчитываются один раз. */
-const approachSpeed = computed({
-  get: () => draft.value.parameters.approachSpeedKmh,
-  set: (value) => {
-    const previous = draft.value.parameters.approachSpeedKmh
-    draft.value.parameters.approachSpeedKmh = value
-    changeDraftApproach(draft.value, previous, normativeRules.value)
-    markDirty()
-  },
-})
+function setApproachSpeed(value: string) {
+  const previous = draft.value.parameters.approachSpeedKmh
+  draft.value.parameters.approachSpeedKmh = value
+  changeDraftApproach(draft.value, previous, normativeRules.value)
+}
 
 const markList = computed(() =>
   normativeMarks(draftDefaultsFields(draft.value), normativeRules.value),
@@ -161,7 +173,8 @@ const settlementStepsText = computed(() => {
 function restore(item: NormativeMarkData): void {
   if (props.locked) return
   if (item.field === 'parameters.approachSpeedKmh') {
-    approachSpeed.value = String(item.normative)
+    setApproachSpeed(String(item.normative))
+    finish()
     return
   }
   const [, group, key] = item.field.split('.')
@@ -171,13 +184,13 @@ function restore(item: NormativeMarkData): void {
     draft.value.parameters.signDistancesMetres[key as DistanceField] = String(item.normative)
   else if (group === 'speedStagesKmh')
     draft.value.parameters.speedStagesKmh[Number(key)] = String(item.normative)
-  markDirty()
+  finish()
 }
 
 function restoreAll(): void {
   if (props.locked) return
   resetDraftToNormative(draft.value, normativeRules.value)
-  markDirty()
+  finish()
 }
 
 /** Профиль переезда по введённым, ещё не применённым данным формы. */
@@ -186,19 +199,19 @@ const front = computed(() =>
   workFrontView(props.scheme, draft.value.parameters.workZones, normativeRules.value),
 )
 function switchPartial(): void {
-  if (props.locked || dirty.value || !front.value.canSwitchToPartial) return
+  if (props.locked || blocked.value || !front.value.canSwitchToPartial) return
   emit('apply', switchToPartialB34(props.scheme, normativeRules.value))
   status.value =
     'Выбрана Б.34 с частичным фронтом. Сплошной фронт при этой длине недоступен. Проверьте размеры, способ пропуска и перестроенный лист.'
 }
 function switchSolid(): void {
-  if (props.locked || dirty.value || !front.value.canSwitchToSolid) return
+  if (props.locked || blocked.value || !front.value.canSwitchToSolid) return
   emit('apply', switchToSolidB33(props.scheme, normativeRules.value))
   status.value =
     'Выбрана Б.33 со сплошным фронтом. Проверьте размеры, способ пропуска и перестроенный лист.'
 }
 function switchTemplate(): void {
-  if (props.locked || dirty.value || !front.value.ruleTemplate) return
+  if (props.locked || blocked.value || !front.value.ruleTemplate) return
   emit('apply', switchTemplateToRule(props.scheme, normativeRules.value))
   status.value =
     'Вариант сменён по правилу проекта. Собранный шаблон перестраивается под новый вариант (итог — ниже); если шаблон ещё не собирали, соберите его на этапе 3. Сохраните проект.'
@@ -209,7 +222,7 @@ const { taperOffer, taperUndo, applyTaperOffer, undoTaperOffer } = useTaperSugge
   draft,
   normativeRules,
   (message) => {
-    markDirty()
+    finish()
     if (message) status.value = message
   },
 )
@@ -230,7 +243,7 @@ function selectSpeedConditions(value: SpeedConditions) {
 }
 function applySpeedReference(value: number) {
   if (props.locked) return
-  approachSpeed.value = String(value)
+  setApproachSpeed(String(value))
   draft.value.decisionNotes ??= { speed: '', regulation: '' }
   if (!draft.value.decisionNotes.speed)
     draft.value.decisionNotes.speed =
@@ -256,9 +269,8 @@ function recordDecision(kind: 'speed' | 'regulation') {
         ? recordSpeedDecision(candidate, normativeRules.value, decisionNotes.value.speed)
         : recordRegulationDecision(candidate, normativeRules.value, decisionNotes.value.regulation)
     draft.value.decisionEvidence = updated.decisionEvidence
-    markDirty()
-    error.value = ''
-    status.value = 'Основания записаны в вводе формы. Примените правки и сохраните проект.'
+    finish()
+    if (!error.value) status.value = 'Основания записаны в проект.'
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Не удалось записать основания.'
   }
@@ -267,7 +279,7 @@ function recordDecision(kind: 'speed' | 'regulation') {
 function useHourly(value: string): void {
   if (props.locked) return
   draft.value.parameters.regulation.hourly = value
-  markDirty()
+  finish()
 }
 
 function usePu66Front(): void {
@@ -279,8 +291,7 @@ function usePu66Front(): void {
   draft.value.parameters.frontStyle = 'solid'
   draft.value.parameters.frontFromPu66 = true
   draft.value.pu66FrontRequested = true
-  markDirty()
-  status.value = `Взят полный фронт ${decimalComma(maximum)} м из п. 8 ПУ-66; после применения — ${templateLabel(selectTemplateByWorkFront(maximum, normativeRules.value).code)}, сплошной фронт. Отгон и буфер сохранены.`
+  finish()
 }
 
 function manualFront(): void {
@@ -291,51 +302,35 @@ function manualFront(): void {
 function useTypesize(value: Scheme['parameters']['signSize']): void {
   if (props.locked) return
   draft.value.parameters.signSize = value
-  markDirty()
+  finish()
 }
 
 function markDirty(): void {
-  if (props.locked) return
-  error.value = ''
-  status.value = ''
-  if (!dirty.value) {
-    dirty.value = true
-    emit('dirty', true)
-  }
+  if (!props.locked) dirty.value = true
+}
+
+function finish(event?: Event): void {
+  if (!props.locked) edits.finish(event)
 }
 
 function discard(): void {
-  draft.value = createSchemeDetailsDraft(props.scheme)
-  dirty.value = false
-  error.value = ''
+  draft.value = edits.refresh(createSchemeDetailsDraft(props.scheme))!
+  taperUndo.value = null
   status.value = ''
-  emit('dirty', false)
 }
 
-function applyDraft(): void {
-  if (props.locked) return
-  try {
+function validateDraft(value: SchemeDetailsDraft): Scheme {
+  for (const kind of ['speed', 'regulation'] as const) {
     if (
-      draft.value.decisionNotes &&
-      (['speed', 'regulation'] as const).some(
-        (kind) =>
-          draft.value.decisionNotes![kind] !== (draft.value.decisionEvidence?.[kind]?.note ?? ''),
-      )
-    ) {
+      value.decisionNotes &&
+      value.decisionNotes[kind] !== (value.decisionEvidence?.[kind]?.note ?? '')
+    )
       throw new SchemeEditError(
-        'Запишите изменённое обоснование кнопкой «Записать основания скорости» или «Записать основания регулирования» перед применением правок.',
+        'Запишите изменённое обоснование кнопкой записи оснований.',
+        'decisionEvidence.' + kind,
       )
-    }
-    const updated = applySchemeDetails(props.scheme, draft.value, normativeRules.value)
-    dirty.value = false
-    error.value = ''
-    status.value =
-      'Правки применены к проекту. Сохраните проект; отдельный файл можно скачать в действиях с проектом.'
-    emit('apply', updated)
-    emit('dirty', false)
-  } catch (cause) {
-    error.value = cause instanceof SchemeEditError ? cause.message : 'Не удалось применить правки.'
   }
+  return applySchemeDetails(props.scheme, value, normativeRules.value)
 }
 </script>
 
@@ -343,11 +338,18 @@ function applyDraft(): void {
   <section aria-labelledby="details-title">
     <h2 id="details-title">{{ heading }}</h2>
     <p class="hint">
-      Изменения применяются к открытой копии проекта после нажатия «Применить правки». Собранный
-      черновой шаблон перестраивается по новым параметрам, ручные объекты остаются; правки не
-      подтверждают соответствие схемы нормам.
+      Перейдите в другое поле, чтобы завершить ввод. В однострочном поле можно нажать Enter.
+      Изменение можно отменить в действиях с проектом. Собранный черновой шаблон перестраивается по
+      новым параметрам, ручные объекты остаются; правки не подтверждают соответствие схемы нормам.
     </p>
-    <form @submit.prevent="applyDraft" @input="markDirty" @change="markDirty">
+    <form
+      @submit.prevent
+      @focusin="edits.remember"
+      @input="edits.preview"
+      @change="finish"
+      @keydown.enter="finishTextField"
+      @focusout="dirty && textControl($event) && finish($event)"
+    >
       <fieldset v-if="!mode || mode === 'source'" :disabled="locked">
         <legend>Место работ</legend>
         <div class="fields">
@@ -397,22 +399,22 @@ function applyDraft(): void {
             правиле. Смена варианта сохраняет объекты и снимает отметки проверки; шаблон соберите
             заново на этапе 3.
           </p>
-          <button type="button" :disabled="locked || dirty" @click="switchTemplate">
+          <button type="button" :disabled="locked || blocked" @click="switchTemplate">
             Сменить вариант на {{ templateLabel(front.ruleTemplate) }}
           </button>
-          <p v-if="dirty" class="hint">Сначала примените или отмените ввод формы.</p>
+          <p v-if="dirty" class="hint">Завершите или отмените ввод поля.</p>
         </div>
         <div v-if="front.canSwitchToPartial" class="hint">
-          <button type="button" :disabled="locked || dirty" @click="switchPartial">
+          <button type="button" :disabled="locked || blocked" @click="switchPartial">
             Выбрать Б.34 с частичным фронтом
           </button>
-          <p v-if="dirty">Сначала примените или отмените ввод формы.</p>
+          <p v-if="dirty">Завершите или отмените ввод поля.</p>
         </div>
         <div v-if="front.canSwitchToSolid" class="hint">
-          <button type="button" :disabled="locked || dirty" @click="switchSolid">
+          <button type="button" :disabled="locked || blocked" @click="switchSolid">
             Выбрать Б.33 со сплошным фронтом
           </button>
-          <p v-if="dirty">Сначала примените или отмените ввод формы.</p>
+          <p v-if="dirty">Завершите или отмените ввод поля.</p>
         </div>
         <button
           v-if="(frontLimit(scheme) ?? 0) > 0"
@@ -446,7 +448,14 @@ function applyDraft(): void {
           <label
             ><span class="caption">Разрешённая скорость на подходе, км/ч</span>
             <input
-              v-model.lazy="approachSpeed"
+              v-model="draft.parameters.approachSpeedKmh"
+              @change="
+                changeDraftApproach(
+                  draft,
+                  String(scheme.parameters.approachSpeedKmh ?? ''),
+                  normativeRules,
+                )
+              "
               data-field="parameters.approachSpeedKmh"
               inputmode="decimal"
               type="text"
@@ -477,7 +486,7 @@ function applyDraft(): void {
           <summary>Обоснование решений и источники</summary>
           <p>
             Запись сохраняет текущие условия и нормативные основания. Для ручного решения укажите
-            фактические ограничения и причину выбора. Затем примените правки и сохраните проект.
+            фактические ограничения и причину выбора. Запишите основания и сохраните проект.
           </p>
           <label
             >Обоснование скорости
@@ -555,7 +564,11 @@ function applyDraft(): void {
           </p>
         </div>
         <label class="checkbox">
-          <input v-model="draft.parameters.yellowTemporarySigns" type="checkbox" />
+          <input
+            v-model="draft.parameters.yellowTemporarySigns"
+            data-field="parameters.yellowTemporarySigns"
+            type="checkbox"
+          />
           Жёлтый фон временных знаков
         </label>
         <h3>Условия и решение составителя</h3>
@@ -564,6 +577,7 @@ function applyDraft(): void {
             >Вид фронта работ
             <select
               v-model="draft.parameters.frontStyle"
+              data-field="parameters.frontStyle"
               @change="draft.pu66FrontRequested = false"
             >
               <option value="part">Частичный</option>
@@ -576,7 +590,10 @@ function applyDraft(): void {
           </p>
           <label
             >Регулирование Б.34
-            <select v-model="draft.parameters.regulation.mode">
+            <select
+              v-model="draft.parameters.regulation.mode"
+              data-field="parameters.regulation.mode"
+            >
               <option value="auto">Решение не принято</option>
               <option value="signs">Знаки приоритета</option>
               <option value="one">Один регулировщик</option>
@@ -585,7 +602,11 @@ function applyDraft(): void {
           </label>
           <label
             >Интенсивность, авт./ч (по данным составителя)
-            <input v-model="draft.parameters.regulation.hourly" type="text" />
+            <input
+              v-model="draft.parameters.regulation.hourly"
+              data-field="parameters.regulation.hourly"
+              type="text"
+            />
           </label>
         </div>
         <div class="checks">
@@ -594,7 +615,11 @@ function applyDraft(): void {
             Фронт взят из ПУ-66 (проверьте размер на месте)
           </label>
           <label class="checkbox"
-            ><input v-model="draft.parameters.regulation.vis" type="checkbox" />
+            ><input
+              v-model="draft.parameters.regulation.vis"
+              data-field="parameters.regulation.vis"
+              type="checkbox"
+            />
             Видимость встречного автомобиля ограничена
           </label>
           <label class="checkbox"
@@ -652,7 +677,7 @@ function applyDraft(): void {
           :code="code"
           v-model="draft.parameters.workZones[code]"
           :locked="locked"
-          @edited="markDirty"
+          @edited="finish"
           @manual-front="manualFront"
         >
           <p
@@ -681,21 +706,30 @@ function applyDraft(): void {
         <legend>Редакция примечаний примыканий</legend>
         <label
           >Собственные примечания примыканий (по одному на строке; пусто — автоматический
-          текст)<textarea v-model="draft.roadNotesText" rows="4" maxlength="5000" />
+          текст)<textarea
+            v-model="draft.roadNotesText"
+            data-field="roadLayout.notes.text"
+            rows="4"
+            maxlength="5000"
+          />
         </label>
         <label
-          ><input v-model="draft.roadNotesReviewed" type="checkbox" /> Подтверждаю редакцию
-          примечаний для текущих условий</label
+          ><input
+            v-model="draft.roadNotesReviewed"
+            data-field="roadNotesReviewed"
+            type="checkbox"
+          />
+          Подтверждаю редакцию примечаний для текущих условий</label
         >
       </fieldset>
       <DetailsTitleFields
         v-if="!mode || mode === 'title'"
         v-model="draft.titleBlock"
         :locked="locked"
-        @edited="markDirty"
+        @edited="finish"
       />
 
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <FieldIssue :message="error" :field="errorField" :view="mode" />
       <p v-if="status" class="hint" role="status">{{ status }}</p>
       <p
         v-if="templateNotice && !dirty"
@@ -706,7 +740,9 @@ function applyDraft(): void {
         {{ templateNotice }}
       </p>
       <div class="actions">
-        <button type="submit" class="primary" :disabled="locked || !dirty">Применить правки</button>
+        <button v-if="recovered" type="button" :disabled="locked" @click="finish()">
+          Применить восстановленный ввод
+        </button>
         <button type="button" :disabled="locked || !dirty" @click="discard">Отменить ввод</button>
       </div>
     </form>

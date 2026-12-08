@@ -22,19 +22,52 @@ function addZone() {
       Добавить размеры {{ templateLabel(code) }}
     </button>
     <div v-else class="fields compact">
-      <label>Отвод, м <input v-model="zone.taperMetres" type="text" inputmode="decimal" /></label>
-      <label>Буфер, м <input v-model="zone.bufferMetres" type="text" inputmode="decimal" /></label>
+      <label
+        >Отвод, м
+        <input
+          v-model="zone.taperMetres"
+          :data-field="`parameters.workZones.${code}.taperMetres`"
+          type="text"
+          inputmode="decimal"
+      /></label>
+      <label
+        >Буфер, м
+        <input
+          v-model="zone.bufferMetres"
+          :data-field="`parameters.workZones.${code}.bufferMetres`"
+          type="text"
+          inputmode="decimal"
+      /></label>
       <label
         >Фронт работ, м
         <input
           v-model="zone.workMetres"
+          :data-field="`parameters.workZones.${code}.workMetres`"
           @input="emit('manualFront')"
           type="text"
           inputmode="decimal"
       /></label>
-      <label>Подпись отвода <input v-model="zone.labels.taper" type="text" /></label>
-      <label>Подпись буфера <input v-model="zone.labels.buffer" type="text" /></label>
-      <label>Подпись фронта <input v-model="zone.labels.work" type="text" /></label>
+      <label
+        >Подпись отвода
+        <input
+          v-model="zone.labels.taper"
+          :data-field="`parameters.workZones.${code}.labels.taper`"
+          type="text"
+      /></label>
+      <label
+        >Подпись буфера
+        <input
+          v-model="zone.labels.buffer"
+          :data-field="`parameters.workZones.${code}.labels.buffer`"
+          type="text"
+      /></label>
+      <label
+        >Подпись фронта
+        <input
+          v-model="zone.labels.work"
+          :data-field="`parameters.workZones.${code}.labels.work`"
+          type="text"
+      /></label>
     </div>
     <slot />
   </div>

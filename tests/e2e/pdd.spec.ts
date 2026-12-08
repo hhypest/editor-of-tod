@@ -201,7 +201,6 @@ test('decision evidence and speed conditions survive SQLite and JSON; changed so
     .getByLabel('Обоснование регулирования', { exact: true })
     .fill('Учебный выбор двух регулировщиков для согласованного пропуска')
   await page.getByRole('button', { name: 'Записать основания регулирования', exact: true }).click()
-  await page.getByRole('button', { name: 'Применить правки', exact: true }).click()
   await page.getByRole('button', { name: 'Сохранить проект', exact: true }).click()
   await expect(page.locator('.save-state')).toHaveText('Сохранён')
   const stored = await (await request.get(`http://127.0.0.1:4100/api/projects/${scheme.id}`)).json()

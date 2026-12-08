@@ -913,7 +913,7 @@ describe('JSON export does not acknowledge a database save', () => {
     )
     await vi.advanceTimersByTimeAsync(20_000)
     expect(session.recoveryStatus.value).toBe('error')
-    expect(session.localError.value).toContain('сначала примените ввод в формах')
+    expect(session.localError.value).toContain('сначала завершите ввод в формах')
     expect(session.localError.value).toContain('Сохранить как новый проект')
     expect(session.detailsDirty.value).toBe(true)
     expect(session.history.value).toBe(history)

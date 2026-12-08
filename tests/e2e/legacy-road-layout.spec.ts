@@ -51,7 +51,7 @@ test('legacy road objects remain clean on opening, survive refused rebuild and s
   })
 
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
-  await expect(page.getByRole('button', { name: 'Применить правки', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Применить правки', exact: true })).toHaveCount(0)
   await expect(page.locator('.save-state')).not.toContainText(/неприменённый/i)
   await page.getByRole('button', { name: /Знаки и объекты/ }).click()
   const summary = page.locator('[data-test="road-layout-summary"]')

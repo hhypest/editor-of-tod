@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useFieldEdits, finishTextField, textControl } from '../composables/useFieldEdits'
+import FieldIssue from './FieldIssue.vue'
 import { listSigns } from '../services/local-signs'
 import { computed, onMounted, ref, watch } from 'vue'
 import {
@@ -38,7 +40,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   apply: [scheme: Scheme]
-  dirty: [value: boolean]
+  dirty: [blocked: boolean, editing?: boolean]
   select: [id: number | null]
   draft: [value: PlacementDraft | null]
 }>()
@@ -58,7 +60,37 @@ const draft = ref<PlacementDraft | null>(
   initialPlacement ? createPlacementDraft(initialPlacement, props.scheme.roadLayout) : null,
 )
 const dirty = ref(false)
-const error = ref('')
+// Creating an object and assigning its node, branch and installation form a single operation.
+const compound = ref(false)
+const recovered = ref(false)
+const blocked = ref(false)
+function originalDraft() {
+  const post = props.scheme.placements.find((p) => p.id === selectedId.value)
+  return post ? createPlacementDraft(post, props.scheme.roadLayout) : null
+}
+const edits = useFieldEdits<PlacementDraft>({
+  read: () => draft.value,
+  base: originalDraft,
+  scheme: () => props.scheme,
+  validate: validateDraft,
+  commit(scheme) {
+    const id = draft.value?.id ?? props.scheme.nextPlacementId
+    selectedId.value = id
+    emit('select', id)
+    emit('apply', scheme)
+    status.value = `Объект ${id} записан в проект.`
+  },
+  pending(pending, lock) {
+    dirty.value = pending
+    blocked.value = lock
+    if (!pending) {
+      compound.value = false
+      recovered.value = false
+    }
+    emit('dirty', lock, pending && !lock)
+  },
+})
+const { message: error, field: errorField } = edits
 const status = ref('')
 const catalogError = ref('')
 const catalog = ref<SignMeta[]>([])
@@ -105,9 +137,7 @@ watch(
       scheme.placements[0]
     selectedId.value = selected?.id ?? null
     if (selectedId.value !== props.selectedPlacementId) emit('select', selectedId.value)
-    draft.value = selected ? createPlacementDraft(selected, props.scheme.roadLayout) : null
-    dirty.value = false
-    emit('dirty', false)
+    draft.value = edits.refresh(originalDraft())
   },
 )
 
@@ -134,8 +164,18 @@ watch(
         props.scheme.roadLayout.links.find((link) => link.placementId === draft.value?.id),
       ).branchPlacement
     selectedId.value = recovery.placement.id
+    const base = originalDraft()
+    compound.value =
+      !base ||
+      (draft.value.kind === 'sign-post' &&
+        base.kind === 'sign-post' &&
+        JSON.stringify(base.roadLink) !== JSON.stringify(draft.value.roadLink))
+    recovered.value = true
+    if (!compound.value) edits.preview()
     dirty.value = true
+    blocked.value = true
     emit('dirty', true)
+    edits.remember()
   },
 )
 
@@ -175,16 +215,15 @@ function approachChanged(): void {
 
 function markDirty(): void {
   if (props.locked) return
-  error.value = ''
+  edits.clear()
   status.value = ''
-  if (!dirty.value) {
-    dirty.value = true
-    emit('dirty', true)
-  }
+  dirty.value = true
+  blocked.value = true
+  emit('dirty', true)
 }
 
 function selectPlacement(id: number): void {
-  if (dirty.value || props.locked) return
+  if (blocked.value || props.locked) return
   const selected = props.scheme.placements.find((placement) => placement.id === id)
   if (!selected) return
   selectedId.value = id
@@ -195,7 +234,7 @@ function selectPlacement(id: number): void {
 }
 
 function createNew(kind: 'sign-post' | 'text' | 'reg' | 'car' | 'cone' | 'complex' | 'pit'): void {
-  if (dirty.value || props.locked) return
+  if (blocked.value || props.locked) return
   selectedId.value = null
   const anchor = anchorCoordinates(props.scheme)
   draft.value =
@@ -210,16 +249,13 @@ function createNew(kind: 'sign-post' | 'text' | 'reg' | 'car' | 'cone' | 'comple
           )
   if (draft.value?.kind === 'sign-post' && props.scheme.roadLayout.nodes.length)
     draft.value.roadLink = createRoadObjectLinkDraft()
+  compound.value = true
   markDirty()
 }
 
 function discard(): void {
-  const selected = props.scheme.placements.find((placement) => placement.id === selectedId.value)
-  draft.value = selected ? createPlacementDraft(selected, props.scheme.roadLayout) : null
-  dirty.value = false
-  error.value = ''
+  draft.value = edits.refresh(originalDraft())
   status.value = ''
-  emit('dirty', false)
 }
 
 function appendCode(code: string): void {
@@ -227,41 +263,40 @@ function appendCode(code: string): void {
   draft.value.signCodes = draft.value.signCodes.trim()
     ? `${draft.value.signCodes.trim()}, ${code}`
     : code
-  markDirty()
+  if (compound.value) markDirty()
+  else edits.finish()
 }
 
-function applyDraft(): void {
-  if (!draft.value || props.locked) return
-  try {
-    const id = draft.value.id ?? props.scheme.nextPlacementId
-    if (draft.value.kind === 'sign-post') {
-      const codes = draft.value.signCodes
-        .split(/[,;\n]/)
-        .map((code) => code.trim())
-        .filter(Boolean)
-      // Знаки 3.24 с числом, 8.1.1 с расстоянием и 8.2.1 с протяжённостью программа дорисует сама.
-      const allowed = (code: string) =>
-        knownCodes.value.has(signImageCode(code, knownCodes.value)) || drawableWithoutImage(code)
-      if (!catalog.value.length || codes.some((code) => !allowed(code))) {
-        throw new PlacementEditError('Выберите только коды из локального каталога знаков.')
-      }
+function edit(event: Event, complete: boolean): void {
+  if (props.locked) return
+  if (event.target instanceof Element && event.target.closest('[data-road-object-link]'))
+    compound.value = true
+  if (compound.value) markDirty()
+  else if (complete) edits.finish(event)
+  else edits.preview(event)
+}
+
+function validateDraft(value: PlacementDraft): Scheme {
+  if (value.kind === 'sign-post') {
+    const codes = value.signCodes
+      .split(/[,;\n]/)
+      .map((code) => code.trim())
+      .filter(Boolean)
+    // Знаки 3.24 с числом, 8.1.1 с расстоянием и 8.2.1 с протяжённостью программа дорисует сама.
+    const allowed = (code: string) =>
+      knownCodes.value.has(signImageCode(code, knownCodes.value)) || drawableWithoutImage(code)
+    if (!catalog.value.length || codes.some((code) => !allowed(code))) {
+      throw new PlacementEditError(
+        'Выберите только коды из локального каталога знаков.',
+        'placement.signCodes',
+      )
     }
-    const updated = savePlacement(props.scheme, draft.value)
-    selectedId.value = id
-    dirty.value = false
-    error.value = ''
-    status.value = `Объект ${id} применён к проекту. Сохраните проект; отдельный файл можно скачать в действиях с проектом.`
-    emit('select', id)
-    emit('apply', updated)
-    emit('dirty', false)
-  } catch (cause) {
-    error.value =
-      cause instanceof PlacementEditError ? cause.message : 'Не удалось изменить объект.'
   }
+  return savePlacement(props.scheme, value, compound.value ? 'object' : 'field')
 }
 
 function removeSelected(): void {
-  if (selectedId.value === null || dirty.value || props.locked) return
+  if (selectedId.value === null || blocked.value || props.locked) return
   try {
     const id = selectedId.value
     const updated = removePlacement(props.scheme, id)
@@ -278,7 +313,7 @@ function removeSelected(): void {
   }
 }
 function restoreExcluded(id: number) {
-  if (dirty.value || props.locked) return
+  if (blocked.value || props.locked) return
   try {
     const updated = restoreRoadPlacement(props.scheme, id)
     selectedId.value = id
@@ -307,29 +342,27 @@ function restoreExcluded(id: number) {
       ручной правки автоматический объект становится ручным. В полном плане примыканий
       перетаскивание меняет только условное положение; метры задаются в свойствах.
     </p>
-    <p v-if="locked" class="hint" role="status">
-      Сначала примените или отмените изменения параметров выше.
-    </p>
+    <p v-if="locked" class="hint" role="status">Завершите или отмените ввод в открытой форме.</p>
     <div class="actions">
-      <button type="button" :disabled="dirty || locked" @click="createNew('sign-post')">
+      <button type="button" :disabled="blocked || locked" @click="createNew('sign-post')">
         Добавить стойку
       </button>
-      <button type="button" :disabled="dirty || locked" @click="createNew('text')">
+      <button type="button" :disabled="blocked || locked" @click="createNew('text')">
         Добавить надпись
       </button>
-      <button type="button" :disabled="dirty || locked" @click="createNew('reg')">
+      <button type="button" :disabled="blocked || locked" @click="createNew('reg')">
         Добавить регулировщика
       </button>
-      <button type="button" :disabled="dirty || locked" @click="createNew('car')">
+      <button type="button" :disabled="blocked || locked" @click="createNew('car')">
         Добавить машину прикрытия
       </button>
-      <button type="button" :disabled="dirty || locked" @click="createNew('cone')">
+      <button type="button" :disabled="blocked || locked" @click="createNew('cone')">
         Добавить конус
       </button>
-      <button type="button" :disabled="dirty || locked" @click="createNew('pit')">
+      <button type="button" :disabled="blocked || locked" @click="createNew('pit')">
         Добавить место работ
       </button>
-      <button type="button" :disabled="dirty || locked" @click="createNew('complex')">
+      <button type="button" :disabled="blocked || locked" @click="createNew('complex')">
         Добавить переносной комплекс
       </button>
     </div>
@@ -342,7 +375,7 @@ function restoreExcluded(id: number) {
           :key="item.id"
           type="button"
           :aria-pressed="selectedId === item.id"
-          :disabled="dirty || locked"
+          :disabled="blocked || locked"
           @click="selectPlacement(item.id)"
         >
           № {{ item.id }} · {{ placementTitle(item) }}
@@ -353,9 +386,12 @@ function restoreExcluded(id: number) {
         v-if="draft"
         class="properties"
         :inert="locked"
-        @submit.prevent="applyDraft"
-        @input="markDirty"
-        @change="markDirty"
+        @submit.prevent="compound && !locked && edits.finish(undefined, false)"
+        @focusin="edits.remember"
+        @keydown.enter="finishTextField"
+        @focusout="dirty && !compound && textControl($event) && edit($event, true)"
+        @input="edit($event, false)"
+        @change="edit($event, true)"
       >
         <h3>{{ draft.id === null ? 'Новый объект' : `Свойства объекта № ${draft.id}` }}</h3>
         <p v-if="detached" role="status" data-detached-road-post>
@@ -432,13 +468,15 @@ function restoreExcluded(id: number) {
           <template v-if="draft.kind !== 'sign-post' || draft.distanceMode === 'none'">
             <label
               >Привязка
-              <select v-model="draft.anchor">
+              <select v-model="draft.anchor" data-field="placement.anchor">
                 <option v-for="(label, anchor) in anchorLabels" :key="anchor" :value="anchor">
                   {{ label }}
                 </option>
               </select>
             </label>
-            <label>X <input v-model="draft.x" type="text" inputmode="decimal" /></label>
+            <label
+              >X <input v-model="draft.x" data-field="placement.x" type="text" inputmode="decimal"
+            /></label>
           </template>
           <label
             >{{
@@ -446,7 +484,7 @@ function restoreExcluded(id: number) {
                 ? 'Сдвиг по вертикали'
                 : 'Y'
             }}
-            <input v-model="draft.y" type="text" inputmode="decimal"
+            <input v-model="draft.y" data-field="placement.y" type="text" inputmode="decimal"
           /></label>
         </div>
 
@@ -454,7 +492,7 @@ function restoreExcluded(id: number) {
           <div class="fields">
             <label
               >Сторона
-              <select v-model="draft.side">
+              <select v-model="draft.side" data-field="placement.side">
                 <option v-for="(label, side) in sideLabels" :key="side" :value="side">
                   {{ label }}
                 </option>
@@ -462,14 +500,15 @@ function restoreExcluded(id: number) {
             </label>
             <label
               >Опора
-              <select v-model="draft.stand">
+              <select v-model="draft.stand" data-field="placement.stand">
                 <option v-for="(label, stand) in standLabels" :key="stand" :value="stand">
                   {{ label }}
                 </option>
               </select>
             </label>
             <label v-if="draft.distanceMode === 'none'"
-              >Подпись на выноске <input v-model="draft.distanceLabel" type="text"
+              >Подпись на выноске
+              <input v-model="draft.distanceLabel" data-field="placement.distanceLabel" type="text"
             /></label>
           </div>
           <RoadObjectLinkFields
@@ -480,7 +519,12 @@ function restoreExcluded(id: number) {
           />
           <label
             >Коды знаков через запятую
-            <textarea v-model="draft.signCodes" rows="2" placeholder="Например, 1.25, 3.24_40_ж" />
+            <textarea
+              v-model="draft.signCodes"
+              data-field="placement.signCodes"
+              rows="2"
+              placeholder="Например, 1.25, 3.24_40_ж"
+            />
           </label>
           <div v-if="currentCodes.length" class="previews">
             <figure v-for="(code, index) in currentCodes" :key="`${index}-${code}`">
@@ -530,34 +574,62 @@ function restoreExcluded(id: number) {
         <template v-else>
           <p>Тип: {{ elementLabels[draft.elementKind] }}</p>
           <div v-if="draft.elementKind !== 'text'" class="fields">
-            <label>Ширина <input v-model="draft.width" type="text" inputmode="decimal" /></label>
-            <label>Высота <input v-model="draft.height" type="text" inputmode="decimal" /></label>
+            <label
+              >Ширина
+              <input
+                v-model="draft.width"
+                data-field="placement.width"
+                type="text"
+                inputmode="decimal"
+            /></label>
+            <label
+              >Высота
+              <input
+                v-model="draft.height"
+                data-field="placement.height"
+                type="text"
+                inputmode="decimal"
+            /></label>
           </div>
           <label v-if="draft.elementKind === 'text'"
-            >Текст надписи <textarea v-model="draft.text" rows="3" />
+            >Текст надписи <textarea v-model="draft.text" data-field="placement.text" rows="3" />
           </label>
           <div v-if="draft.elementKind === 'text'" class="fields">
             <label
-              >Размер шрифта <input v-model="draft.fontSize" type="text" inputmode="decimal"
+              >Размер шрифта
+              <input
+                v-model="draft.fontSize"
+                data-field="placement.fontSize"
+                type="text"
+                inputmode="decimal"
             /></label>
             <label class="checkbox"
-              ><input v-model="draft.bold" type="checkbox" /> Полужирный</label
+              ><input v-model="draft.bold" data-field="placement.bold" type="checkbox" />
+              Полужирный</label
             >
           </div>
         </template>
 
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <FieldIssue :message="error" :field="errorField" />
         <p v-if="status" class="hint" role="status">{{ status }}</p>
         <div class="actions">
-          <button type="submit" class="primary" :disabled="locked || !dirty">
+          <button v-if="compound" type="submit" class="primary" :disabled="locked || !dirty">
             Применить объект
+          </button>
+          <button
+            v-if="recovered && !compound"
+            type="button"
+            :disabled="locked"
+            @click="edits.finish(undefined, false)"
+          >
+            Применить восстановленный ввод
           </button>
           <button type="button" :disabled="locked || !dirty" @click="discard">Отменить ввод</button>
           <button
             v-if="draft.id !== null"
             type="button"
             class="danger"
-            :disabled="locked || dirty"
+            :disabled="locked || blocked"
             @click="removeSelected"
           >
             {{
@@ -575,7 +647,7 @@ function restoreExcluded(id: number) {
     <p v-if="!draft && error" class="error" role="alert">{{ error }}</p>
     <ExcludedRoadPosts
       :exclusions="scheme.roadObjectExclusions"
-      :locked="Boolean(locked || dirty)"
+      :locked="Boolean(locked || blocked)"
       @restore="restoreExcluded"
     />
   </section>

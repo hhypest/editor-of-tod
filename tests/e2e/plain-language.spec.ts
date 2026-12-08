@@ -65,7 +65,7 @@ test('a broken replacement file leaves the applied edit and its undo step availa
   const original = await traffic.inputValue()
   const changed = original === '45' ? '46' : '45'
   await traffic.fill(changed)
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
   await page.getByRole('button', { name: 'Проекты', exact: true }).click()
   await fileTab.click()
   page.once('dialog', (dialog) => dialog.accept())

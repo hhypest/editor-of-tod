@@ -39,6 +39,14 @@ describe('editing saved placements', () => {
     expect(importSchemeJson(exportSchemeJson(updated)).scheme).toEqual(updated)
   })
 
+  it('keeps template ownership when only the coordinate notation changes', () => {
+    const post = { ...original.placements[0]!, generatedByTemplate: true }
+    const scheme = { ...original, placements: [post] }
+    const draft = createPlacementDraft(post)
+    draft.x = Number(draft.x).toFixed(3).replace('.', ',')
+    expect(savePlacement(scheme, draft, 'field')).toBe(scheme)
+  })
+
   it('adds a sign post and text with unique IDs, then removes one without reusing it', () => {
     const sign = newSignDraft()
     if (sign.kind !== 'sign-post') throw new Error('Expected sign post')
