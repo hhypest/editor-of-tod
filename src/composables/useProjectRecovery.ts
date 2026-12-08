@@ -10,7 +10,7 @@ import {
 import type { RecoverySummary } from '../domain/recovery'
 
 export interface ProjectRecoveryOptions {
-  initialId: string
+  recoveryCopyId: string
   repository: RecoveryRepository & { releaseOnExit(id: string): void }
   list(): Promise<RecoverySummary[]>
   snapshot(id: string): RecoverySnapshot | null
@@ -29,7 +29,7 @@ export function useProjectRecovery(
 ) {
   const recovery = new RecoverySession(options.repository)
   const { recoveryCopies, recoveryStatus, activeRecoveryId } = state
-  activeRecoveryId.value = options.initialId
+  activeRecoveryId.value = options.recoveryCopyId
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null
   let recoveryTimer: ReturnType<typeof setTimeout> | null = null
   let changes = 0

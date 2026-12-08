@@ -14,54 +14,6 @@ import raw from '../../../tests/fixtures/manual-v1.json?raw'
 import { LocalApiError } from '../../services/api-error'
 import { useProjectSession } from '../useProjectSession'
 
-// The public surface was captured before the final extraction, including compatibility aliases.
-const publicSessionKeys = [
-  'activeRecoveryId',
-  'buildDraftTemplate',
-  'createProject',
-  'detailsDirty',
-  'discardRecovery',
-  'editorDirty',
-  'errorMessage',
-  'exportCurrentProject',
-  'exportOriginalProject',
-  'hasUnsavedWork',
-  'history',
-  'imported',
-  'loading',
-  'localBusy',
-  'localError',
-  'localNotice',
-  'localRevision',
-  'modifiedSinceLocalSave',
-  'onDetailsApplied',
-  'onFileSelected',
-  'onProjectApplied',
-  'onPu66Linked',
-  'openLocal',
-  'openRecovery',
-  'pendingDetails',
-  'pendingPlacement',
-  'pinCurrentSigns',
-  'placementDirty',
-  'projectsRefreshKey',
-  'recoveryCopies',
-  'recoverySeed',
-  'recoveryStatus',
-  'restoreLocal',
-  'saveAsNew',
-  'saveLocally',
-  'saveOriginal',
-  'saveV5',
-  'selectedFileName',
-  'selectedPlacementId',
-  'signPinMessage',
-  'stepBack',
-  'stepForward',
-  'templateError',
-  'templateMessage',
-]
-
 const local = vi.hoisted(() => ({
   saveLocalProject: vi.fn<(scheme: Scheme, revision: number) => Promise<ProjectRecord>>(),
   restoreLocalRevision:
@@ -136,13 +88,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('preserves the public ProjectSession surface and semantic export aliases', async () => {
-  const session = await openEditedSession()
-  expect(Object.keys(session).sort()).toEqual(publicSessionKeys)
-  expect(session.saveV5).toBe(session.exportCurrentProject)
-  expect(session.saveOriginal).toBe(session.exportOriginalProject)
-})
-
 it('shares save feedback and recovery with another reader without new lifecycle or requests', async () => {
   const listeners = vi.spyOn(window, 'addEventListener')
   const removed = vi.spyOn(window, 'removeEventListener')
@@ -191,12 +136,23 @@ it('shares save feedback and recovery with another reader without new lifecycle 
   expect(vi.getTimerCount()).toBe(0)
 })
 
+function sessionHarness() {
+  const commands = useProjectSession(() => undefined)
+  return {
+    ...storeToRefs(useProjectDocumentStore()),
+    ...storeToRefs(useProjectSessionUiStore()),
+    ...commands.projectHubCommands,
+    ...commands.editorWorkspaceCommands,
+    saveLocally: commands.saveLocally,
+  }
+}
+
 async function openEditedSession(onSessionCreated?: (app: App) => void) {
-  let session!: ReturnType<typeof useProjectSession>
+  let session!: ReturnType<typeof sessionHarness>
   const app = renderer.createApp(
     defineComponent({
       setup() {
-        session = useProjectSession(() => undefined)
+        session = sessionHarness()
         return () => null
       },
     }),
@@ -964,6 +920,27 @@ describe('JSON export does not acknowledge a database save', () => {
     expect(local.deleteRecoveryDraft).not.toHaveBeenCalled()
   })
 
+  it('downloads the edited scheme or the exact legacy source selected by the user', async () => {
+    const session = await openEditedSession()
+    const content: Blob[] = []
+    vi.stubGlobal('URL', {
+      createObjectURL(blob: Blob) {
+        content.push(blob)
+        return 'blob:test'
+      },
+      revokeObjectURL: vi.fn(),
+    })
+    session.exportCurrentProject()
+    session.detailsDirty.value = true
+    session.exportOriginalProject()
+    expect(content).toHaveLength(2)
+    expect(JSON.parse(await content[0]!.text())).toMatchObject({
+      schemaVersion: 17,
+      parameters: { locationText: 'Учебная правка' },
+    })
+    expect(await content[1]!.text()).toBe(raw)
+  })
+
   it('does not download the current project while form input is unapplied', async () => {
     const session = await openEditedSession()
     const createObjectURL = vi.fn(() => 'blob:unexpected')
@@ -971,7 +948,7 @@ describe('JSON export does not acknowledge a database save', () => {
     vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
     session.detailsDirty.value = true
     const history = session.history.value
-    session.saveV5()
+    session.exportCurrentProject()
     await nextTick()
     expect(createObjectURL).not.toHaveBeenCalled()
     expect(revokeObjectURL).not.toHaveBeenCalled()
@@ -983,7 +960,7 @@ describe('JSON export does not acknowledge a database save', () => {
   it('keeps unsaved state and the recovery copy when the download has no save acknowledgement', async () => {
     const session = await openEditedSession()
     expect(session.recoveryStatus.value).toBe('saved')
-    session.saveV5()
+    session.exportCurrentProject()
     await nextTick()
     expect(session.hasUnsavedWork.value).toBe(true)
     expect(session.modifiedSinceLocalSave.value).toBe(true)
@@ -995,7 +972,7 @@ describe('JSON export does not acknowledge a database save', () => {
     local.saveRecoveryDraft.mockRejectedValue(new Error('База недоступна'))
     const session = await openEditedSession()
     expect(session.recoveryStatus.value).toBe('error')
-    session.saveV5()
+    session.exportCurrentProject()
     await nextTick()
     const event = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(event)

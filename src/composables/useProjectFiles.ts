@@ -1,17 +1,11 @@
 import { revisionDelivery, type RevisionCursor } from '../application/project-revisions'
 import type { Ref } from 'vue'
 import type { Scheme } from '../domain/model'
-import {
-  exportSchemeJson,
-  importSchemeJson,
-  MAX_PROJECT_FILE_BYTES,
-  SchemeImportError,
-} from '../domain/import'
+import { exportSchemeJson, MAX_PROJECT_FILE_BYTES, SchemeImportError } from '../domain/import'
 import type { useProjectDocument } from './useProjectDocument'
 import { reportError } from '../services/diagnostics'
 
-export const PU66_LINKED_WARNING =
-  'Локальная карточка ПУ-66 закреплена как снимок; её актуальность нужно проверить.'
+import { importProjectDocument, newProjectDocument } from '../application/project-opening'
 
 export interface ProjectFileEditor {
   projectDocument: Pick<
@@ -67,18 +61,12 @@ export function useProjectFiles(
       }
       if (hasUnsavedWork.value && !(await flushRecovery())) return
       if (!current()) return
-      const result = importSchemeJson(await file.text())
+      const document = importProjectDocument(await file.text(), file.name)
       if (!current()) return
       beginSession()
       localError.value = ''
       localNotice.value = ''
-      projectDocument.openDocument({
-        result,
-        fileName: file.name,
-        revision: null,
-        modified: false,
-        selectedPlacementId: result.scheme.placements[0]?.id ?? null,
-      })
+      projectDocument.openDocument(document)
       onProjectOpened()
     } catch (error) {
       if (!current()) return
@@ -91,25 +79,21 @@ export function useProjectFiles(
     }
   }
 
-  function downloadProjectJson(content: string, suffix: string): void {
-    const scheme = imported.value?.scheme
-    if (scheme) download(scheme, content, suffix)
-  }
-
   function exportCurrentProject(): void {
     if (imported.value && !editorDirty.value) {
-      downloadProjectJson(exportSchemeJson(imported.value.scheme), 'v10')
+      download(imported.value.scheme, exportSchemeJson(imported.value.scheme), 'v10')
     }
   }
 
   function exportOriginalProject(): void {
     if (imported.value?.scheme.source.kind === 'legacy-html-v1') {
-      downloadProjectJson(imported.value.scheme.source.originalJson, 'original_v1')
+      download(imported.value.scheme, imported.value.scheme.source.originalJson, 'original_v1')
     }
   }
 
   async function createProject(scheme: Scheme): Promise<void> {
-    if (scheme.crossing.source !== 'local-pu66') {
+    const document = newProjectDocument(scheme)
+    if (!document) {
       localError.value = 'Новую схему можно начать только с карточки ПУ-66 из локального реестра.'
       return
     }
@@ -124,20 +108,7 @@ export function useProjectFiles(
     if (hasUnsavedWork.value && !(await flushRecovery())) return
     if (attempt !== request || revisionDelivery(cursor, editor.cursor()) !== 'current') return
     beginSession()
-    projectDocument.openDocument({
-      result: {
-        scheme,
-        format: 'scheme-v11',
-        warnings: [
-          PU66_LINKED_WARNING,
-          'Вариант выбран по длине фронта работ, нормативная проверка и расстановка знаков не выполнены.',
-        ],
-      },
-      fileName: 'Новый проект · не сохранён',
-      revision: null,
-      modified: true,
-      selectedPlacementId: null,
-    })
+    projectDocument.openDocument(document)
     localError.value = ''
     localNotice.value = ''
     errorMessage.value = ''

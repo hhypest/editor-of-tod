@@ -11,10 +11,6 @@ import { usePu66StatusInvalidation } from './composables/usePu66Status'
 import SchemeDraftSheet from './components/SchemeDraftSheet.vue'
 import { reviewScheme } from './domain/review-scheme'
 import { useProjectSession } from './composables/useProjectSession'
-import type {
-  ProjectHubCommands,
-  EditorWorkspaceCommands,
-} from './composables/project-view-commands'
 import { useNormativeRules } from './composables/useNormativeRules'
 import { parameterDefinitions } from './domain/normative-parameters'
 import { loadSetupStatus } from './services/setup-status'
@@ -94,33 +90,14 @@ watch([setupStatus, normativeLoading], ([status, loading]) => {
     setupOpen.value = true
 })
 const setupError = ref('')
-const session = useProjectSession(() => showView('source'))
+const { saveLocally, projectHubCommands, editorWorkspaceCommands } = useProjectSession(() =>
+  showView('source'),
+)
 const { imported, modifiedSinceLocalSave, localRevision, editorDirty, placementDirty } =
   storeToRefs(useProjectDocumentStore())
 const { localBusy, localError, localNotice, recoveryStatus } = storeToRefs(
   useProjectSessionUiStore(),
 )
-const { saveLocally } = session
-const projectHubCommands: ProjectHubCommands = {
-  openRecovery: session.openRecovery,
-  discardRecovery: session.discardRecovery,
-  createProject: session.createProject,
-  openLocal: session.openLocal,
-  restoreLocal: session.restoreLocal,
-  onFileSelected: session.onFileSelected,
-}
-const editorWorkspaceCommands: EditorWorkspaceCommands = {
-  saveAsNew: session.saveAsNew,
-  exportCurrentProject: session.exportCurrentProject,
-  exportOriginalProject: session.exportOriginalProject,
-  stepBack: session.stepBack,
-  stepForward: session.stepForward,
-  onPu66Linked: session.onPu66Linked,
-  buildDraftTemplate: session.buildDraftTemplate,
-  pinCurrentSigns: session.pinCurrentSigns,
-  onProjectApplied: session.onProjectApplied,
-  onDetailsApplied: session.onDetailsApplied,
-}
 const {
   activeView,
   projectTab,

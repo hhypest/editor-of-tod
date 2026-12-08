@@ -1,8 +1,8 @@
-import { computed } from 'vue'
+import type { EditorWindowCommands } from './project-view-commands'
 import { storeToRefs } from 'pinia'
 import { useProjectDocumentStore } from '../stores/project-document'
 import { useProjectSessionUiStore } from '../stores/project-session-ui'
-import { storedFormatWarnings } from '../domain/import'
+import { storedProjectDocument, PU66_LINKED_WARNING } from '../application/project-opening'
 import type { Scheme } from '../domain/model'
 import { loadSignCatalogSnapshot } from '../services/local-signs'
 import { reportError } from '../services/diagnostics'
@@ -20,18 +20,18 @@ import { useBrowserLifecycle } from './useBrowserLifecycle'
 import { useSessionCursor } from './useSessionCursor'
 import { useProjectPersistence } from './useProjectPersistence'
 import { useEditorDraftState } from './useEditorDraftState'
-import { useProjectFiles, PU66_LINKED_WARNING } from './useProjectFiles'
+import { useProjectFiles } from './useProjectFiles'
 import { useRecoveryActions } from './useRecoveryActions'
 import { downloadProjectJson } from '../services/project-download'
 import { useTemplateActions } from './useTemplateActions'
 import { useProjectDocument } from './useProjectDocument'
 
 /** Composes one stable editor session from document, workflow and infrastructure adapters. */
-
-export function useProjectSession(onProjectOpened: () => void) {
+export function useProjectSession(onProjectOpened: () => void): EditorWindowCommands {
   const { rules: normativeRules } = useNormativeRules()
   const documentStore = useProjectDocumentStore()
   const ui = useProjectSessionUiStore()
+  const { hasUnsavedWork } = storeToRefs(documentStore)
   const sessionState = storeToRefs(ui)
   const drafts = useEditorDraftState(documentStore)
   const projectDocument = useProjectDocument(documentStore, ui)
@@ -51,31 +51,22 @@ export function useProjectSession(onProjectOpened: () => void) {
     pendingDetails,
     pendingPlacement,
     pendingRoadNode,
-    recoverySeed,
     editorDirty,
   } = drafts
-  const { history } = projectDocument
   const { localBusy, localError, localNotice, projectsRefreshKey } = sessionState
-  const {
-    templateMessage,
-    templateError,
-    signPinMessage,
-    onDetailsApplied,
-    buildDraftTemplate,
-    pinCurrentSigns,
-  } = useTemplateActions(
-    {
-      imported,
-      editorDirty,
-      localBusy,
-      selectedPlacementId,
-      normativeRules,
-      onProjectApplied: projectDocument.commitScheme,
-    },
-    { loadCatalog: loadSignCatalogSnapshot },
-    sessionState,
-  )
-  const hasUnsavedWork = computed(() => editorDirty.value || modifiedSinceLocalSave.value)
+  const { templateMessage, templateError, onDetailsApplied, buildDraftTemplate, pinCurrentSigns } =
+    useTemplateActions(
+      {
+        imported,
+        editorDirty,
+        localBusy,
+        selectedPlacementId,
+        normativeRules,
+        onProjectApplied: projectDocument.commitScheme,
+      },
+      { loadCatalog: loadSignCatalogSnapshot },
+      sessionState,
+    )
   const cursor = useSessionCursor([
     () => imported.value?.scheme,
     detailsDirty,
@@ -86,10 +77,12 @@ export function useProjectSession(onProjectOpened: () => void) {
     pendingRoadNode,
   ])
   const revisionCursor = cursor.snapshot
+  const recoveryCopyId = crypto.randomUUID()
+  const windowOwnerId = crypto.randomUUID()
   const recovery = useProjectRecovery(
     {
-      initialId: crypto.randomUUID(),
-      repository: createRecoveryRepository(crypto.randomUUID()),
+      recoveryCopyId,
+      repository: createRecoveryRepository(windowOwnerId),
       list: listRecoveryDrafts,
       hasUnsavedWork,
       changes: [
@@ -122,19 +115,13 @@ export function useProjectSession(onProjectOpened: () => void) {
     },
     sessionState,
   )
-  const {
-    recoveryCopies,
-    recoveryStatus,
-    activeRecoveryId,
-    flush: flushRecovery,
-    clear: clearRecovery,
-  } = recovery
+  const { activeRecoveryId, flush: flushRecovery, clear: clearRecovery } = recovery
 
-  function beginSession(sessionId: string = crypto.randomUUID()): void {
+  function beginSession(recoveryCopyId: string = crypto.randomUUID()): void {
     cursor.begin()
     errorMessage.value = ''
     if (!localBusy.value) ui.operation = { kind: 'idle' }
-    recovery.begin(sessionId)
+    recovery.begin(recoveryCopyId)
     drafts.clearPending()
     templateMessage.value = ''
     templateError.value = ''
@@ -199,22 +186,7 @@ export function useProjectSession(onProjectOpened: () => void) {
 
   function openProjectRecord(scheme: Scheme, revision: number, storedSchemaVersion?: number): void {
     beginSession()
-    projectDocument.openDocument({
-      result: {
-        scheme,
-        format: 'scheme-v11',
-        warnings: [
-          'Схема не прошла нормативную проверку.',
-          ...(storedSchemaVersion !== undefined
-            ? storedFormatWarnings(storedSchemaVersion, scheme)
-            : []),
-        ],
-      },
-      fileName: `Сохранённый проект · версия ${revision}`,
-      revision,
-      modified: false,
-      selectedPlacementId: scheme.placements[0]?.id ?? null,
-    })
+    projectDocument.openDocument(storedProjectDocument(scheme, revision, storedSchemaVersion))
     onProjectOpened()
   }
 
@@ -279,54 +251,26 @@ export function useProjectSession(onProjectOpened: () => void) {
   )
 
   return {
-    imported,
-    selectedFileName,
-    errorMessage,
-    loading,
-    detailsDirty,
-    placementDirty,
-    modifiedSinceLocalSave,
-    localRevision,
-    localBusy,
-    localError,
-    localNotice,
-    projectsRefreshKey,
-    history,
-    selectedPlacementId,
-    templateMessage,
-    templateError,
-    onDetailsApplied,
-    signPinMessage,
-    editorDirty,
-    hasUnsavedWork,
-    recoveryCopies,
-    activeRecoveryId,
-    recoveryStatus,
-    recoverySeed,
-    pendingDetails,
-    pendingPlacement,
-    openRecovery,
-    discardRecovery,
-    onFileSelected,
-    exportCurrentProject,
-    exportOriginalProject,
-    /** @deprecated Use exportCurrentProject. Kept during the compatible session refactoring. */
-    saveV5: exportCurrentProject,
-    /** @deprecated Use exportOriginalProject. */
-    saveOriginal: exportOriginalProject,
-    createProject,
     saveLocally,
-    saveAsNew,
-    openLocal,
-    restoreLocal,
-    onProjectApplied,
-    buildDraftTemplate,
-    pinCurrentSigns,
-    onPu66Linked,
-    stepBack,
-    stepForward,
+    projectHubCommands: {
+      openRecovery,
+      discardRecovery,
+      createProject,
+      openLocal,
+      restoreLocal,
+      onFileSelected,
+    },
+    editorWorkspaceCommands: {
+      saveAsNew,
+      exportCurrentProject,
+      exportOriginalProject,
+      stepBack,
+      stepForward,
+      onPu66Linked,
+      buildDraftTemplate,
+      pinCurrentSigns,
+      onProjectApplied,
+      onDetailsApplied,
+    },
   }
 }
-
-/** Shared refs and commands for the one editor window; child views never construct a session. */
-export type ProjectSession = ReturnType<typeof useProjectSession>
