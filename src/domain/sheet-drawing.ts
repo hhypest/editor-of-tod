@@ -453,6 +453,19 @@ const legendTexts = {
 
 /** Раскладка всего листа; одинаково используется на экране, в миниатюре и при печати. */
 export function drawSheet(sheet: DraftSheet, options: SheetOptions): SheetDrawing {
+  return sheetGeometry(sheet, options).drawing
+}
+
+/** Full object extents and fixed obstacles from the same projection used to print the sheet. */
+export function branchPackingGeometry(sheet: DraftSheet, options: SheetOptions) {
+  const { drawing, annotations, roadBoxes } = sheetGeometry(sheet, options)
+  return {
+    objectBoxes: drawing.objectBoxes,
+    obstacles: [...annotations, ...roadBoxes.flatMap((item) => [item.branch, item.caption])],
+  }
+}
+
+function sheetGeometry(sheet: DraftSheet, options: SheetOptions) {
   const available = new Set(options.signSizes.keys())
   const nodes: SheetNode[] = []
   const overflow: string[] = []
@@ -900,13 +913,14 @@ export function drawSheet(sheet: DraftSheet, options: SheetOptions): SheetDrawin
     ...roadDrawing.problems,
     ...roadObjectProblems(roadDrawing.boxes, objectBoxes, tee, annotations),
   ]
-  return {
+  const drawing: SheetDrawing = {
     nodes,
     objectBoxes,
     signCodes: [...codes],
     overflow,
     ...(roadProblems.length ? { roadProblems } : {}),
   }
+  return { drawing, annotations, roadBoxes: roadDrawing.boxes }
 }
 
 /** Пары стоек, чьи знаки перекрываются на листе. */
