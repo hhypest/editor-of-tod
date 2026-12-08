@@ -292,7 +292,7 @@ function validateDraft(value: PlacementDraft): Scheme {
       )
     }
   }
-  return savePlacement(props.scheme, value)
+  return savePlacement(props.scheme, value, compound.value ? 'object' : 'field')
 }
 
 function removeSelected(): void {

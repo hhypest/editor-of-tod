@@ -44,7 +44,7 @@ describe('editing saved placements', () => {
     const scheme = { ...original, placements: [post] }
     const draft = createPlacementDraft(post)
     draft.x = Number(draft.x).toFixed(3).replace('.', ',')
-    expect(savePlacement(scheme, draft)).toBe(scheme)
+    expect(savePlacement(scheme, draft, 'field')).toBe(scheme)
   })
 
   it('adds a sign post and text with unique IDs, then removes one without reusing it', () => {

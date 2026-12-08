@@ -291,7 +291,11 @@ function checked(candidate: Scheme): Scheme {
   return result.data
 }
 
-export function savePlacement(scheme: Scheme, draft: PlacementDraft): Scheme {
+export function savePlacement(
+  scheme: Scheme,
+  draft: PlacementDraft,
+  mode: 'object' | 'field' = 'object',
+): Scheme {
   const existing = draft.id === null ? undefined : scheme.placements.find((p) => p.id === draft.id)
   if (draft.id !== null && (!existing || existing.kind !== draft.kind)) {
     throw new PlacementEditError('Выбранный объект больше не существует или изменил тип.')
@@ -329,10 +333,13 @@ export function savePlacement(scheme: Scheme, draft: PlacementDraft): Scheme {
       : {}),
   }
   if (existing) {
-    const samePlacement = roadValuesEqual(existing, {
-      ...placement,
-      generatedByTemplate: existing.generatedByTemplate,
-    })
+    // Finishing a field with equivalent notation must not claim ownership of a template slot.
+    const samePlacement = roadValuesEqual(
+      existing,
+      mode === 'field'
+        ? { ...placement, generatedByTemplate: existing.generatedByTemplate }
+        : placement,
+    )
     const sameLink = roadValuesEqual(
       scheme.roadLayout.links.find((link) => link.placementId === id),
       links.find((link) => link.placementId === id),
