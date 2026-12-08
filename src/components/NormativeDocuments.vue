@@ -279,8 +279,8 @@ async function add(): Promise<void> {
     )
     notice.value = `${documentLabel(result.document)} добавлен в библиотеку. Резервная копия: ${result.backup}.`
     resetForm()
-    await load()
     emit('changed')
+    await load()
   } catch (cause) {
     preview.value = null
     error.value = `${cause instanceof Error ? cause.message : 'Не удалось добавить документ.'} Проверьте файл ещё раз.`
@@ -312,8 +312,8 @@ async function saveEdit(): Promise<void> {
     const updated = await updateDocument(editingId.value, { ...editForm })
     notice.value = `Сведения ${documentLabel(updated)} сохранены.`
     editingId.value = null
-    await load()
     emit('changed')
+    await load()
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Не удалось сохранить сведения.'
   } finally {
@@ -352,8 +352,8 @@ async function remove(document: DocumentRecord): Promise<void> {
   try {
     await deleteDocument(document.id)
     notice.value = `${documentLabel(document)} удалён из библиотеки.`
-    await load()
     emit('changed')
+    await load()
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Не удалось удалить документ.'
   } finally {

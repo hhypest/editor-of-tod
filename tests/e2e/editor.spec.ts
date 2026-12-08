@@ -1261,10 +1261,23 @@ test('extracts the sign catalog from the PDF of a standard in the library', asyn
   await library.getByLabel(/^Назначение/).selectOption('signs')
   await library.getByLabel('Дата введения в действие').fill('2025-01-01')
   await library.getByRole('button', { name: 'Проверить документ' }).click()
-  await library.getByRole('button', { name: /Добавить в библиотеку/ }).click()
-  await expect(library).toContainText('ГОСТ Р 99291-2025 добавлен в библиотеку')
-
-  await page.getByRole('button', { name: 'Импорт Excel и знаков' }).click()
+  // Keep the post-save lists in flight until the library has been unmounted.
+  let releaseLists!: () => void
+  const listsMayLoad = new Promise<void>((resolve) => {
+    releaseLists = resolve
+  })
+  await page.route('**/api/documents', async (route) => {
+    await listsMayLoad
+    await route.continue()
+  })
+  try {
+    await library.getByRole('button', { name: /Добавить в библиотеку/ }).click()
+    await expect(library).toContainText('ГОСТ Р 99291-2025 добавлен в библиотеку')
+    await page.getByRole('button', { name: 'Импорт Excel и знаков' }).click()
+    await expect(library).toHaveCount(0)
+  } finally {
+    releaseLists()
+  }
   const box = page.locator('.pdf-signs')
   const source = box.locator('select')
   const option = await source

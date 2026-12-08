@@ -25,6 +25,22 @@ describe('capability boundaries', () => {
     ])
   })
 
+  it('allows the public report and prevents UI and drawing from bypassing the review boundary', () => {
+    const sources = new Map([
+      ['src/App.vue', '<script setup>import "@/application/review-report"</script>'],
+      ['src/application/review-report.ts', 'import "../domain/review-scheme"'],
+      ['src/domain/review-scheme.ts', ''],
+      ['src/domain/draft-sheet.ts', ''],
+    ])
+    expect(architectureProblems(sources)).toEqual([])
+    sources.set('src/App.vue', '<script setup>import "@/domain/review-scheme"</script>')
+    sources.set('src/application/review-report.ts', 'import "../domain/draft-sheet"')
+    expect(architectureProblems(sources)).toEqual([
+      'src/App.vue: imports private review module src/domain/review-scheme.ts',
+      'src/application/review-report.ts: forbidden capability dependency review -> sheet via src/domain/draft-sheet.ts',
+    ])
+  })
+
   it('finds a capability cycle between public entries even when the file graph is acyclic', () => {
     const sources = new Map([
       ['src/domain/draft-sheet.ts', 'import "./model"'],
@@ -262,6 +278,7 @@ describe('resolved architecture checks', () => {
       ['src/domain/sheet-drawing.ts', 'export const node = {}'],
     ])
     expect(architectureProblems(sources)).toEqual([
+      'src/domain/review-scheme.ts: forbidden capability dependency review -> sheet via src/domain/sheet-drawing.ts',
       'src/domain/review-scheme.ts: review imports sheet drawing',
       'src/domain/review-scheme.ts: unresolved local import @/missing',
     ])

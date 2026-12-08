@@ -2,7 +2,7 @@ import type { Scheme } from './model'
 import type { NormativeRules } from './normative-parameters'
 import { postMetres, type Approach } from './post-distance'
 import { isPlate, postColumns } from './sign-code'
-import { branchPostIds } from './branch-post-geometry'
+import { branchPostIds } from './road-layout'
 
 /**
  * Проверки стоек по расстояниям и составу знаков. Это предупреждения для ручной сверки, а не

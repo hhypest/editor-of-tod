@@ -1,19 +1,18 @@
 // @vitest-environment vue-renderer
 
-import { nextTick, ref } from 'vue'
+import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SchemeReview from '../SchemeReview.vue'
 import DiagnosticsPanel from '../DiagnosticsPanel.vue'
 import { importSchemeJson } from '../../domain/import'
-import { reviewScheme, type ReviewFinding } from '../../domain/review-scheme'
+import { reviewProject, type ReviewFinding } from '../../application/review-report'
 import { PROTOTYPE_RULES } from '../../domain/normative-parameters'
 import { markState } from '../../domain/review-marks'
 import { loadDiagnostics, clearDiagnostics } from '../../services/diagnostics'
 import { content, dispatch, nodes, renderComponent, type HostNode } from './test-renderer'
 import raw from '../../../tests/fixtures/manual-v1.json?raw'
 
-vi.mock('../../composables/usePu66Status', () => ({ usePu66Status: () => ({ findings: ref([]) }) }))
 vi.mock('../../services/diagnostics', () => ({
   appBuild: { version: 'test', commit: 'unknown', builtAt: '' },
   loadDiagnostics: vi.fn(),
@@ -50,15 +49,15 @@ function review() {
   const scheme = importSchemeJson(raw).scheme
   const apply = vi.fn()
   const navigate = vi.fn()
+  const reviewReport = reviewProject(scheme, PROTOTYPE_RULES)
   const mounted = mount(SchemeReview, {
+    report: reviewReport,
     scheme,
     hasPendingInput: false,
     onApply: apply,
     onNavigate: navigate,
   })
-  const finding = reviewScheme(scheme, PROTOTYPE_RULES).find(
-    (f) => f.kind === 'verify' && !f.markBlocked,
-  )!
+  const finding = reviewReport.findings.find((f) => f.kind === 'verify' && !f.markBlocked)!
   const row = () => nodes(mounted.root, (node) => node.props['data-check'] === finding.id)[0]!
   const checkbox = () => nodes(row(), (node) => node.tag === 'input')[0]!
   return { ...mounted, scheme, finding, apply, navigate, row, checkbox }
@@ -73,16 +72,19 @@ describe('real SchemeReview SFC contracts', () => {
     expect(markState(changed, view.finding).status).toBe('marked')
     expect(view.scheme.reviewMarks[view.finding.id]).toBeUndefined()
     view.props.scheme = changed
+    view.props.report = reviewProject(changed, PROTOTYPE_RULES)
     await nextTick()
     expect(view.checkbox().props.checked).toBe(true)
     expect(content(view.row())).toContain('Отмечено')
-    view.props.scheme = {
+    const stale = {
       ...changed,
       reviewMarks: {
         ...changed.reviewMarks,
         [view.finding.id]: { fingerprint: 'changed', markedAt: '2026-01-01T00:00:00.000Z' },
       },
     }
+    view.props.scheme = stale
+    view.props.report = reviewProject(stale, PROTOTYPE_RULES)
     await nextTick()
     expect(view.checkbox().props.checked).toBe(false)
     expect(content(view.row())).toContain('проверьте снова')
@@ -109,7 +111,7 @@ describe('real SchemeReview SFC contracts', () => {
 
   it('renders blocked reasons and emits the precise navigation finding without changing marks', async () => {
     const view = review()
-    const blocked = reviewScheme(view.scheme, PROTOTYPE_RULES).find(
+    const blocked = reviewProject(view.scheme, PROTOTYPE_RULES).findings.find(
       (f) => f.kind === 'verify' && f.markBlocked,
     )!
     const row = nodes(view.root, (node) => node.props['data-check'] === blocked.id)[0]!

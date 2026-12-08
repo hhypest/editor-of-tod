@@ -392,3 +392,11 @@ export function checkRoadLayoutPlacements(
       })
   }
 }
+
+/** Retained main-road data of these posts are inactive until explicit detachment. */
+export function branchPostIds(layout: RoadLayout): ReadonlySet<number> {
+  return new Set([
+    ...layout.links.filter((link) => link.branchPlacement).map((link) => link.placementId),
+    ...(layout.detached ?? []).map((item) => item.placementId),
+  ])
+}

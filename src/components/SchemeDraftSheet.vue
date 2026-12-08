@@ -7,9 +7,7 @@ import {
 } from '../services/local-signs'
 import { timed } from '../services/diagnostics'
 import { useNormativeRules } from '../composables/useNormativeRules'
-import { unmarkedChecks } from '../domain/review-marks'
-import { reviewScheme } from '../domain/review-scheme'
-import { releaseProblems } from '../domain/release-readiness'
+import { reviewSheetRelease, type ReviewReport } from '../application/review-report'
 import { templateLabel } from '../domain/registry'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import type { Scheme } from '../domain/model'
@@ -33,10 +31,11 @@ import {
 } from '../domain/normative-documents'
 import { localCalendarDate } from '../domain/pu66-review'
 import SheetNodes from './SheetNodes.vue'
-import { usePu66Status } from '../composables/usePu66Status'
 
 const props = defineProps<{
   scheme: Scheme
+  report: ReviewReport
+  reloadPu66Status: () => Promise<void>
   hasPendingInput: boolean
   localRevision: number | null
   modifiedSinceLocalSave: boolean
@@ -44,9 +43,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ inspectRoadNode: [id: number] }>()
 const { rules: normativeRules } = useNormativeRules()
-const { findings: pu66Findings, reload: reloadPu66Status } = usePu66Status(
-  computed(() => props.scheme.crossing.referenceId),
-)
 const sheet = computed(() => projectDraftSheet(props.scheme, normativeRules.value))
 const paper = ref<SVGSVGElement | null>(null)
 const host = ref<HTMLElement | null>(null)
@@ -168,28 +164,22 @@ const blockers = computed(() => {
   return list
 })
 /** Пункты «Проверить вручную» без действующей отметки: выпуск листа недоступен. */
-const uncheckedItems = computed(() =>
-  unmarkedChecks(props.scheme, [
-    ...reviewScheme(props.scheme, normativeRules.value),
-    ...pu66Findings.value,
-  ]),
+const uncheckedItems = computed(() => props.report.unchecked)
+const sheetRelease = computed(() =>
+  reviewSheetRelease(
+    props.report,
+    draftDrawing.value.nodes.flatMap((node) => (node.t === 'text' ? [node.text] : [])),
+    blockers.value,
+  ),
 )
-const releaseErrors = computed(() =>
-  releaseProblems(props.scheme, draftDrawing.value.nodes, normativeRules.value),
-)
+const releaseErrors = computed(() => sheetRelease.value.errors)
 /** Повторная проверка непосредственно перед печатью/PNG и при Ctrl+P. */
 const outputBlockers = computed(() => [
   ...blockers.value,
   ...(releaseConfirmed.value ? releaseErrors.value : []),
 ])
 /** Выпускной лист только после подтверждения, отметки всех проверок и без блокирующих замечаний. */
-const release = computed(
-  () =>
-    releaseConfirmed.value &&
-    !blockers.value.length &&
-    !uncheckedItems.value.length &&
-    !releaseErrors.value.length,
-)
+const release = computed(() => releaseConfirmed.value && sheetRelease.value.ready)
 const drawing = computed(() =>
   release.value
     ? drawSheet(sheet.value, { ...drawingOptions.value, release: true })
@@ -263,7 +253,8 @@ async function prepareSheet(): Promise<boolean> {
   printError.value = ''
   const requestedRelease = releaseConfirmed.value
   const openScheme = props.scheme
-  await reloadPu66Status()
+  await props.reloadPu66Status()
+  await nextTick()
   if (props.scheme !== openScheme) {
     printError.value = 'Проект изменился во время проверки. Повторите подготовку листа.'
     return false
@@ -411,12 +402,7 @@ async function exportPng(): Promise<void> {
           <input
             v-model="releaseConfirmed"
             type="checkbox"
-            :disabled="
-              Boolean(blockers.length) ||
-              Boolean(uncheckedItems.length) ||
-              Boolean(releaseErrors.length) ||
-              exporting
-            "
+            :disabled="!sheetRelease.ready || exporting"
           />
           Я проверил лист: знаки, расстояния, реквизиты и применимость схемы к условиям работ
         </label>

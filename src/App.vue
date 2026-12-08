@@ -7,9 +7,9 @@ import { useCatalogRefreshStore } from './stores/catalog-refresh'
 import { useProjectDocumentStore } from './stores/project-document'
 import { useProjectSessionUiStore } from './stores/project-session-ui'
 import HelpPage from './components/HelpPage.vue'
-import { usePu66StatusInvalidation } from './composables/usePu66Status'
+import { usePu66Status, usePu66StatusInvalidation } from './composables/usePu66Status'
 import SchemeDraftSheet from './components/SchemeDraftSheet.vue'
-import { reviewScheme } from './domain/review-scheme'
+import { reviewProject } from './application/review-report'
 import { useProjectSession } from './composables/useProjectSession'
 import { useNormativeRules } from './composables/useNormativeRules'
 import { parameterDefinitions } from './domain/normative-parameters'
@@ -174,12 +174,13 @@ function onSignsUpdated(): void {
   void refreshSetupStatus()
 }
 
-const fillCount = computed(() =>
+const { findings: pu66Findings, reload: reloadPu66Status } = usePu66Status(
+  computed(() => imported.value?.scheme.crossing.referenceId ?? ''),
+)
+const report = computed(() =>
   imported.value
-    ? reviewScheme(imported.value.scheme, normativeRules.value).filter(
-        (finding) => finding.kind === 'fill',
-      ).length
-    : 0,
+    ? reviewProject(imported.value.scheme, normativeRules.value, pu66Findings.value)
+    : null,
 )
 </script>
 
@@ -340,7 +341,9 @@ const fillCount = computed(() =>
         />
         <HelpPage v-if="activeView === 'help'" :section="helpSection" :open-key="helpOpenKey" />
         <EditorWorkspace
-          v-if="imported"
+          v-if="imported && report"
+          :report="report"
+          :reload-pu66-status="reloadPu66Status"
           :commands="editorWorkspaceCommands"
           @show="showView"
           @navigate="navigateToFinding"
@@ -348,7 +351,7 @@ const fillCount = computed(() =>
       </div>
 
       <aside class="preview" aria-label="Предпросмотр схемы">
-        <template v-if="imported">
+        <template v-if="imported && report">
           <div class="preview-heading">
             <strong>Лист схемы</strong
             ><span class="variant-badge">{{ templateLabel(imported.scheme.template.code) }}</span>
@@ -356,6 +359,8 @@ const fillCount = computed(() =>
           <SchemeDraftSheet
             :key="`mini-${signCatalogVersion}`"
             class="mini-sheet"
+            :report="report"
+            :reload-pu66-status="reloadPu66Status"
             :scheme="imported.scheme"
             :has-pending-input="editorDirty"
             :local-revision="localRevision"
@@ -371,7 +376,9 @@ const fillCount = computed(() =>
           <div class="preview-check">
             <strong>Проверка заполнения</strong
             ><span>{{
-              fillCount ? `Нужно уточнить: ${fillCount}` : 'Поля из списка заполнены'
+              report.toFill.length
+                ? `Нужно уточнить: ${report.toFill.length}`
+                : 'Поля из списка заполнены'
             }}</span
             ><small>Нормативная проверка выполняется отдельно.</small>
           </div>

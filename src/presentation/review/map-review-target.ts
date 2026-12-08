@@ -1,4 +1,4 @@
-import type { ReviewFinding } from '../../domain/review-scheme'
+import type { ReviewFinding } from '../../application/review-report'
 
 export type ReviewTarget = {
   view: 'source' | 'geometry' | 'objects' | 'review' | 'registries'

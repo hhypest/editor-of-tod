@@ -12,6 +12,8 @@ import { useEditorNavigationStore } from '../../../stores/editor-navigation'
 import { useCatalogRefreshStore } from '../../../stores/catalog-refresh'
 import { useProjectSession } from '../../../composables/useProjectSession'
 import { createRecoveryRepository } from '../../../services/local-projects'
+import { reviewProject } from '../../../application/review-report'
+import { PROTOTYPE_RULES } from '../../../domain/normative-parameters'
 import { importSchemeJson } from '../../../domain/import'
 import { createSchemeDetailsDraft } from '../../../domain/edit-details'
 import { newRoadNodeDraft } from '../../../domain/edit-road-nodes'
@@ -32,6 +34,7 @@ const leaves = vi.hoisted(() => {
         name,
         props: [
           'scheme',
+          'report',
           'active',
           'locked',
           'refreshKey',
@@ -236,8 +239,19 @@ it('keeps pending form objects in the shared document and delegates applied edit
   const { pinia, document, ui, navigation, refresh } = state()
   const commands = editorCommands()
   navigation.activeView = 'geometry'
-  mount(EditorWorkspace, { commands }, pinia)
+  const report = reviewProject(document.imported!.scheme, PROTOTYPE_RULES)
+  mount(
+    EditorWorkspace,
+    {
+      commands,
+      report,
+      reloadPu66Status: vi.fn(),
+    },
+    pinia,
+  )
   const details = leaves.last('SchemeDetailsEditor')
+  expect(leaves.last('SchemeReview').props.report).toBe(report)
+  expect(leaves.last('SchemeDraftSheet').props.report).toBe(report)
   expect(details.props.scheme).toBe(document.imported!.scheme)
   expect(details.props.mode).toBe('geometry')
   const draft = createSchemeDetailsDraft(document.imported!.scheme)
@@ -287,7 +301,15 @@ it('owns road input separately and locks the other editors without merging node 
   const { pinia, document, navigation } = state()
   const commands = editorCommands()
   navigation.activeView = 'objects'
-  mount(EditorWorkspace, { commands }, pinia)
+  mount(
+    EditorWorkspace,
+    {
+      commands,
+      report: reviewProject(document.imported!.scheme, PROTOTYPE_RULES),
+      reloadPu66Status: vi.fn(),
+    },
+    pinia,
+  )
   const road = leaves.last('RoadNodeEditor')
   const draft = newRoadNodeDraft('junction')
   draft.metres = '-'
