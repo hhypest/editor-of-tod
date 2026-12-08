@@ -116,7 +116,7 @@ for (const kind of ['junction', 'terminal-tee'] as const)
       )!.placementId
       await page.getByRole('button', { name: new RegExp('^Стойка № ' + id + ':') }).click()
       await page.getByLabel('Коды знаков через запятую').fill('1.25,8.1.1_77')
-      await page.getByRole('button', { name: 'Применить объект', exact: true }).click()
+      await page.keyboard.press('Tab')
       await prepare()
       await expect(
         panel.getByRole('combobox', {

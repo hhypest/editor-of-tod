@@ -45,7 +45,7 @@ export const useProjectSessionUiStore = defineStore('projectSessionUi', () => {
     if (recoveryStatus.value === 'error') return 'Копия восстановления не записана'
     if (recoveryStatus.value === 'pending' || recoveryStatus.value === 'saving')
       return 'Записываем копию восстановления…'
-    if (document.editorDirty)
+    if (document.hasPendingInput)
       return recoveryStatus.value === 'saved'
         ? 'Неприменённый ввод · копия восстановления записана'
         : 'Есть неприменённый ввод'

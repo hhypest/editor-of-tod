@@ -27,15 +27,15 @@ export function useTaperSuggestion(
       normativeRules.value,
     ),
   )
+  let justApplied = false
   function applyTaperOffer(): void {
     const zone = draft.value.parameters.workZones.b34
     if (props.locked || !zone || !taperOffer.value) return
     const applied = String(taperOffer.value.metres)
     taperUndo.value = { previous: zone.taperMetres, applied }
     zone.taperMetres = applied
-    edited(
-      `Отвод Б.34: подставлено ${decimalComma(applied)} м. Примените правки: собранный шаблон перестроится по новому отводу.`,
-    )
+    justApplied = true
+    edited(`Отвод Б.34: подставлено ${decimalComma(applied)} м.`)
   }
   function undoTaperOffer(): void {
     const zone = draft.value.parameters.workZones.b34
@@ -49,7 +49,8 @@ export function useTaperSuggestion(
    * значение поля относится к выброшенному вводу, «Вернуть» его не возвращает.
    */
   watch(draft, () => {
-    taperUndo.value = null
+    if (!justApplied) taperUndo.value = null
+    justApplied = false
   })
   /** Ручная правка поля после подстановки делает «Вернуть» неактуальным. */
   watch(

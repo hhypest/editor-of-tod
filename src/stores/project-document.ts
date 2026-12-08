@@ -34,6 +34,17 @@ export const useProjectDocumentStore = defineStore('projectDocument', () => {
     })
   }
   const editorDirty = computed(() => hasDraft(document.value.drafts))
+  const editingField = form('editingField')
+  const hasPendingInput = computed(() => editorDirty.value || editingField.value !== null)
+  function fieldState(form: 'details' | 'placement', blocked: boolean, editing = false) {
+    dispatch({
+      type: 'forms',
+      patch: {
+        [form === 'details' ? 'detailsDirty' : 'placementDirty']: blocked,
+        editingField: editing ? form : editingField.value === form ? null : editingField.value,
+      },
+    })
+  }
   const modifiedSinceLocalSave = computed(() => open.value?.modified ?? false)
   return {
     document,
@@ -55,7 +66,10 @@ export const useProjectDocumentStore = defineStore('projectDocument', () => {
     pendingRoadNode: form('pendingRoadNode'),
     recoverySeed: form('recoverySeed'),
     editorDirty,
-    hasUnsavedWork: computed(() => editorDirty.value || modifiedSinceLocalSave.value),
+    hasPendingInput,
+    editingField,
+    fieldState,
+    hasUnsavedWork: computed(() => hasPendingInput.value || modifiedSinceLocalSave.value),
   }
 })
 export type ProjectDocumentRefs = ReturnType<

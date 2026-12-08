@@ -22,6 +22,7 @@ export interface OpenProjectDocument {
 }
 
 type Drafts = {
+  editingField: 'details' | 'placement' | null
   detailsDirty: boolean
   placementDirty: boolean
   roadNodeDirty: boolean
@@ -34,7 +35,12 @@ type Drafts = {
     roadNode?: RoadNodeDraft | null
   } | null
 }
-const cleanForms = { detailsDirty: false, placementDirty: false, roadNodeDirty: false }
+const cleanForms = {
+  editingField: null,
+  detailsDirty: false,
+  placementDirty: false,
+  roadNodeDirty: false,
+}
 export const noPendingInput = {
   pendingDetails: null,
   pendingPlacement: null,
@@ -101,7 +107,9 @@ export function transitionDocument(
       return { kind: 'empty', fileName: event.fileName, drafts: { ...state.drafts, ...cleanForms } }
     case 'forms': {
       const drafts = { ...state.drafts, ...event.patch }
-      return state.kind === 'empty' && hasDraft(drafts) ? state : { ...state, drafts }
+      return state.kind === 'empty' && (hasDraft(drafts) || drafts.editingField)
+        ? state
+        : { ...state, drafts }
     }
   }
   if (state.kind === 'empty') return state
@@ -119,7 +127,7 @@ export function transitionDocument(
     }
     case 'back':
     case 'forward': {
-      if (hasDraft(state.drafts)) return state
+      if (hasDraft(state.drafts) || state.drafts.editingField) return state
       const history = event.type === 'back' ? undoEdit(state.history) : redoEdit(state.history)
       return history === state.history
         ? state

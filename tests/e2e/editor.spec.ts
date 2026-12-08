@@ -161,24 +161,23 @@ test('recalculates the variant from the front and permits explicitly staffed sig
     .locator('..')
     .getByLabel('Фронт работ, м', { exact: true })
   await front.fill('31')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
   await expect(page.getByRole('heading', { name: 'Зона Б.33', exact: true })).toBeVisible()
   await page
     .getByRole('heading', { name: 'Зона Б.33', exact: true })
     .locator('..')
     .getByLabel('Фронт работ, м', { exact: true })
     .fill('21,5')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
   await expect(page.getByRole('heading', { name: 'Зона Б.34', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Взять фронт из п. 8 ПУ-66' }).click()
   await expect(
     page
-      .getByRole('heading', { name: 'Зона Б.34', exact: true })
+      .getByRole('heading', { name: 'Зона Б.33', exact: true })
       .locator('..')
       .getByLabel('Фронт работ, м', { exact: true }),
   ).toHaveValue('40')
   await expect(page.getByLabel('Вид фронта работ')).toHaveValue('solid')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
   await expect(page.getByRole('heading', { name: 'Зона Б.33', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Выбрать Б.34 с частичным фронтом' }).click()
   await expect(page.getByRole('heading', { name: 'Зона Б.34', exact: true })).toBeVisible()
@@ -190,14 +189,13 @@ test('recalculates the variant from the front and permits explicitly staffed sig
     .getByRole('heading', { name: 'Условия и решение составителя' })
     .scrollIntoViewIfNeeded()
   await page.screenshot({ path: test.info().outputPath('partial-b34.png') })
-  // Ручная смена вида после подстановки той же длины отменяет её неприменённое действие.
+  // Повторная подстановка сразу возвращает сплошной фронт. Частичный выбирается явно.
   await page.getByRole('button', { name: 'Взять фронт из п. 8 ПУ-66' }).click()
-  await page.getByLabel('Вид фронта работ').selectOption('part')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.getByRole('button', { name: 'Выбрать Б.34 с частичным фронтом' }).click()
   await expect(page.getByRole('heading', { name: 'Зона Б.34', exact: true })).toBeVisible()
   await expect(page.getByLabel('Вид фронта работ')).toHaveValue('part')
   await page.getByLabel('Интенсивность, авт./ч (по данным составителя)').fill('320')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
   await expect(page.getByRole('heading', { name: 'Зона Б.34', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Выбрать Б.33 со сплошным фронтом' }).click()
   await expect(page.getByRole('heading', { name: 'Зона Б.33', exact: true })).toBeVisible()
@@ -217,7 +215,7 @@ test('new project: form edits apply, review opens, and console stays clean', asy
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   await expect(page.getByRole('heading', { name: 'Размеры и параметры схемы' })).toBeVisible()
   await page.locator('[data-field="parameters.signDistancesMetres.d250"]').fill('240')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
   await page.getByRole('button', { name: /Проверка и лист.*A4 для сверки/ }).click()
   await expect(page.getByRole('heading', { name: 'Реквизиты листа и согласования' })).toBeVisible()
   await expect(page.locator('.print-host .dimension-label').nth(2)).toHaveText('18')
@@ -268,7 +266,6 @@ test('settlement road-name hint changes location only after explicit confirmatio
   await expect(page.locator('[data-field="parameters.location"]')).toHaveValue('out')
   await editHint.getByRole('button', { name: 'Подтвердить: в населённом пункте' }).click()
   await expect(page.locator('[data-field="parameters.location"]')).toHaveValue('in')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
   await expect(page.locator('[data-field="parameters.location"]')).toHaveValue('in')
 })
 
@@ -351,7 +348,6 @@ test('B.34 regulation hint with unconfirmed parameters explains the rules but ca
   await expect(advice.getByRole('heading')).toContainText('два регулировщика')
   await page.getByLabel('Интенсивность, авт./ч (по данным составителя)').fill('915')
   await page.getByLabel('Регулирование Б.34').selectOption('one')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
   await page.getByRole('button', { name: /Проверка и лист.*A4 для сверки/ }).click()
   await expect(
     page.locator('li', { hasText: 'Условия движения для Б.34' }).getByLabel('Проверено'),
@@ -370,8 +366,8 @@ test('restores applied edits and unapplied fields after the window closes', asyn
   const n100 = page.locator('[data-field="parameters.signDistancesMetres.n100"]')
   const n50 = page.locator('[data-field="parameters.signDistancesMetres.n50"]')
   await n100.fill('90')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
-  await n50.fill('45')
+  await page.keyboard.press('Tab')
+  await n50.fill('45,')
   await expect(page.locator('.save-state')).toContainText('копия восстановления записана')
 
   const recovery = await (await request.get(`${api}/api/recovery`)).json()
@@ -393,9 +389,10 @@ test('restores applied edits and unapplied fields after the window closes', asyn
     .click()
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   await expect(n100).toHaveValue('90')
-  await expect(n50).toHaveValue('45')
+  await expect(n50).toHaveValue('45,')
   await expect(page.locator('.save-state')).toContainText('Неприменённый ввод')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await n50.fill('45')
+  await n50.press('Enter')
   await page.getByRole('button', { name: 'Сохранить проект' }).click()
   await expect(page.locator('.save-state')).toHaveText('Сохранён')
   expect(
@@ -413,7 +410,7 @@ test('restores applied edits and unapplied fields after the window closes', asyn
   ).toMatchObject({ n100: 90, n50: 45 })
 })
 
-test('title fields keep invalid input across stages and apply both responsible persons in one history step', async ({
+test('title fields keep invalid input across stages and undo only the completed phone edit', async ({
   page,
   request,
 }) => {
@@ -429,8 +426,7 @@ test('title fields keep invalid input across stages and apply both responsible p
   const name = page.locator('[data-field="titleBlock.responsible.1.name"]')
   await name.fill('Учебный ответственный')
   await phone.fill('900')
-  const apply = page.getByRole('button', { name: 'Применить правки' })
-  await apply.click()
+  await phone.press('Tab')
   await expect(
     page.getByRole('alert').filter({ hasText: 'Телефон ответственного № 2' }),
   ).toBeVisible()
@@ -438,16 +434,17 @@ test('title fields keep invalid input across stages and apply both responsible p
   await review.click()
   await expect(phone).toHaveValue('+7 (900')
   await phone.fill('9000000000')
-  await apply.click()
-  await expect(apply).toBeDisabled()
+  await phone.press('Enter')
   await page.getByText('Действия с проектом', { exact: true }).click()
   await page.getByRole('button', { name: 'Отменить действие', exact: true }).click()
-  await expect(add).toBeVisible()
+  await expect(phone).toHaveValue('')
+  await expect(name).toHaveValue('Учебный ответственный')
   await page.getByRole('button', { name: 'Повторить действие', exact: true }).click()
   await expect(name).toHaveValue('Учебный ответственный')
   await expect(phone).toHaveValue('+7 (900) 000-00-00')
   await page.getByRole('button', { name: 'Убрать второго ответственного' }).click()
-  await page.getByRole('button', { name: 'Отменить ввод' }).click()
+  await expect(add).toBeVisible()
+  await page.getByRole('button', { name: 'Отменить действие', exact: true }).click()
   await expect(phone).toHaveValue('+7 (900) 000-00-00')
 })
 
@@ -515,10 +512,10 @@ test('two windows protect a live copy, transfer it after closing and send the le
   })
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   const field = page.locator('[data-field="parameters.approachSpeedKmh"]')
-  await field.fill('45')
+  await field.fill('45,')
   await field.blur()
   await expect(page.locator('.save-state')).toContainText('копия восстановления записана')
-  await field.fill('46')
+  await field.fill('46,')
   await field.blur()
   await expect.poll(() => writes.length).toBe(2)
   await expect(page.locator('.save-state')).toContainText('копия восстановления записана')
@@ -574,7 +571,7 @@ test('two windows protect a live copy, transfer it after closing and send the le
     ownerId: secondOwner,
   })
   await second.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
-  await expect(second.locator('[data-field="parameters.approachSpeedKmh"]')).toHaveValue('46')
+  await expect(second.locator('[data-field="parameters.approachSpeedKmh"]')).toHaveValue('46,')
   await expect(second.locator('.save-state')).toContainText('копия восстановления записана')
   await page.reload()
   const transferred = page.locator('li', { hasText: fileName })
@@ -605,7 +602,7 @@ test('cancelled JSON download retains the recovery copy and unsaved state', asyn
   await page.route('**/api/recovery/**', (route) => route.abort())
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   await page.locator('[data-field="parameters.signDistancesMetres.d50"]').fill('45')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
   await expect(page.locator('.save-state')).toContainText('Копия восстановления не записана')
   const secondDownload = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Скачать файл проекта' }).click()
@@ -633,7 +630,7 @@ test('returning online retries failed recovery with unapplied input and no proje
   )
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   const distance = page.locator('[data-field="parameters.signDistancesMetres.d50"]')
-  await distance.fill('43')
+  await distance.fill('43,')
   await expect(page.locator('.save-state')).toContainText('Копия восстановления не записана')
   await page.unroute('**/api/recovery/*')
   const requests: { sessionId: string; ownerId: string }[] = []
@@ -645,7 +642,7 @@ test('returning online retries failed recovery with unapplied input and no proje
   await expect(page.locator('.save-state')).toContainText(
     'Неприменённый ввод · копия восстановления записана',
   )
-  await expect(distance).toHaveValue('43')
+  await expect(distance).toHaveValue('43,')
   await expect(page.getByRole('button', { name: 'Сохранить проект', exact: true })).toBeDisabled()
   // The actual PUT, including pending input, has reached SQLite; a status-only change is insufficient.
   const copies = await (await request.get(`${api}/api/recovery`)).json()
@@ -655,7 +652,7 @@ test('returning online retries failed recovery with unapplied input and no proje
   const snapshot = await (
     await request.get(`${api}/api/recovery/${sessionId}?ownerId=${ownerId}`)
   ).json()
-  expect(snapshot.detailsDraft.parameters.signDistancesMetres.d50).toBe('43')
+  expect(snapshot.detailsDraft.parameters.signDistancesMetres.d50).toBe('43,')
   expect(snapshot.scheme.parameters.signDistancesMetres.d50).not.toBe(43)
 })
 
@@ -867,7 +864,7 @@ test('release sheet drops the draft mark and downloads a PNG', async ({ page, re
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   await page.getByLabel('Регулирование Б.34').selectOption('two')
   await page.getByLabel('Интенсивность, авт./ч (по данным составителя)').fill('300')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
   await page.getByRole('button', { name: /Проверка и лист.*A4 для сверки/ }).click()
   const host = page.locator('.print-host')
   await expect(host.locator('.draft-mark')).toHaveCount(1)
@@ -880,7 +877,6 @@ test('release sheet drops the draft mark and downloads a PNG', async ({ page, re
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   await page.getByLabel('Регулирование Б.34').selectOption('one')
   await page.getByLabel('Прямой участок; регулировщик виден с обоих концов рабочей зоны').check()
-  await page.getByRole('button', { name: 'Применить правки' }).click()
   await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()
   await page.getByRole('button', { name: 'Добавить регулировщика' }).click()
   await page.getByRole('button', { name: 'Применить объект' }).click()
@@ -1135,7 +1131,7 @@ test('sign pin reset is visible across stages, undo, redo and a different projec
   await expect(page.locator('[data-check="signs"]').getByRole('checkbox')).toBeChecked()
   await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()
   await page.getByLabel('Коды знаков через запятую').fill('1.25, 3.24_40')
-  await page.getByRole('button', { name: 'Применить объект', exact: true }).click()
+  await page.keyboard.press('Tab')
   const notice = page.getByRole('status').filter({ hasText: 'Закрепление версий PNG снято' })
   await expect(notice).toBeVisible()
   await page.getByRole('button', { name: /Проверка и лист.*A4 для сверки/ }).click()
@@ -1651,7 +1647,7 @@ test('distances and speeds follow normative values but stay editable; saved proj
 
   // Отличие от норматива попадает в «Проверить вручную», «Перейти» ведёт к полю на этапе 2.
   await d300.fill('280')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
   await page.getByRole('button', { name: /Проверка и лист.*A4 для сверки/ }).click()
   await page
     .locator('li', { hasText: 'Расстояния и скорости не по нормативным значениям' })
@@ -1659,7 +1655,6 @@ test('distances and speeds follow normative values but stay editable; saved proj
     .click()
   await expect(d300).toBeFocused()
   await d300Label.getByRole('button', { name: 'Вернуть' }).click()
-  await page.getByRole('button', { name: 'Применить правки' }).click()
   await page.getByRole('button', { name: 'Сохранить проект' }).click()
   await expect(page.locator('.save-state')).toHaveText('Сохранён')
 
@@ -1691,7 +1686,7 @@ test('template plate 8.2.1 shows the dangerous section length and the sign size 
   await expect(page.locator('label', { has: size })).toContainText('Изменено · норматив II')
   await page.getByLabel('Регулирование Б.34').selectOption('two')
   await page.getByLabel('Интенсивность, авт./ч (по данным составителя)').fill('300')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
   await page.getByRole('button', { name: /Проверка и лист.*A4 для сверки/ }).click()
   await expect(page.locator('li', { hasText: 'Типоразмер знаков не по таблице 1' })).toBeVisible()
 
@@ -1747,7 +1742,7 @@ test('revision save locks input, restore creates history and a conflict preserve
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   const field = page.locator('[data-field="parameters.signDistancesMetres.d300"]')
   await field.fill('280')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
 
   let release!: () => void
   const delivery = new Promise<void>((resolve) => {
@@ -1792,7 +1787,7 @@ test('revision save locks input, restore creates history and a conflict preserve
   await expect(field).toHaveValue(String(scheme.parameters.signDistancesMetres.d300))
   await expect(page.getByRole('button', { name: 'Отменить действие', exact: true })).toBeDisabled()
   await field.fill('270')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
   // Another local client advances the database while this editor keeps revision 3.
   const concurrent = await request.put(`${api}/api/projects/${id}`, {
     headers: { Origin: origin },
@@ -1859,13 +1854,11 @@ test('editor shell keeps one recovery session, form input and history across scr
   }
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   await expect(d300).toHaveValue('280')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
   const d250 = page.locator('[data-field="parameters.signDistancesMetres.d250"]')
   await d250.fill('260')
   await page.getByRole('button', { name: 'Справка', exact: true }).first().click()
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   await expect(d250).toHaveValue('260')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
   await page.getByText('Действия с проектом', { exact: true }).click()
   await page.getByRole('button', { name: 'Отменить действие', exact: true }).click()
   await expect(d300).toHaveValue('280')
@@ -1884,7 +1877,47 @@ test('editor shell keeps one recovery session, form input and history across scr
   expect(snapshot.scheme.parameters.signDistancesMetres).toMatchObject({ d300: 280, d250: 260 })
 })
 
-test('editor shell keeps a selected object and unapplied object input across screens', async ({
+test('an invalid buffer survives an independent edit; correcting a number creates one undo step', async ({
+  page,
+  request,
+}) => {
+  await importSampleCards(request)
+  await page.goto('/')
+  await fillNewProject(page, '12 км 3 пк', '90001:12:3')
+  await page.getByRole('button', { name: 'Создать проект без сборки' }).click()
+  const geometry = page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ })
+  await geometry.click()
+  const buffer = page.locator('[data-field="parameters.workZones.b34.bufferMetres"]')
+  const previous = await buffer.inputValue()
+  await buffer.fill('-5')
+  await buffer.press('Tab')
+  await expect(buffer).toHaveAttribute('aria-invalid', 'true')
+  await expect(buffer.locator('..').getByRole('alert')).toContainText('буфер')
+  const traffic = page.getByLabel('Интенсивность, авт./ч (по данным составителя)')
+  await traffic.fill('277')
+  await traffic.press('Enter')
+  await expect(buffer).toHaveValue('-5')
+  await expect(page.getByRole('button', { name: 'Сохранить проект', exact: true })).toBeDisabled()
+  await buffer.fill('')
+  await buffer.pressSequentially('18,5')
+  await buffer.press('Enter')
+  await expect(buffer).not.toHaveAttribute('aria-invalid', 'true')
+  await page.keyboard.press('Control+z')
+  await expect(buffer).toHaveValue(previous)
+  await expect(traffic).toHaveValue('277')
+  await page.keyboard.press('Control+y')
+  await expect(buffer).toHaveValue('18.5')
+  const yellow = page.getByLabel('Жёлтый фон временных знаков')
+  const wasYellow = await yellow.isChecked()
+  await yellow.setChecked(!wasYellow)
+  await yellow.press('Control+z')
+  await expect(yellow).toBeChecked({ checked: wasYellow })
+  await traffic.fill('278')
+  await page.getByRole('button', { name: 'Сохранить проект', exact: true }).click()
+  await expect(page.locator('.save-state')).toHaveText('Сохранён')
+})
+
+test('editor shell keeps a selected object and its completed text edit across screens', async ({
   page,
   request,
 }) => {
@@ -1903,7 +1936,7 @@ test('editor shell keeps a selected object and unapplied object input across scr
     .getByRole('button', { name: /^№ 2/ })
   await selected.click()
   const text = page.getByLabel('Текст надписи', { exact: true })
-  await text.fill('Неприменённая правка объекта')
+  await text.fill('Исправленная надпись')
   await expect(page.locator('.save-state')).toContainText(
     'Неприменённый ввод · копия восстановления записана',
   )
@@ -1912,19 +1945,39 @@ test('editor shell keeps a selected object and unapplied object input across scr
   }
   await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()
   await expect(selected).toHaveAttribute('aria-pressed', 'true')
-  await expect(text).toHaveValue('Неприменённая правка объекта')
-  await expect(page.getByRole('button', { name: 'Сохранить проект', exact: true })).toBeDisabled()
-  await page.getByRole('button', { name: 'Применить объект', exact: true }).click()
+  await expect(text).toHaveValue('Исправленная надпись')
+  await expect(page.getByRole('button', { name: 'Сохранить проект', exact: true })).toBeEnabled()
   await page.getByText('Действия с проектом', { exact: true }).click()
   await page.getByRole('button', { name: 'Отменить действие', exact: true }).click()
   await expect(text).toHaveValue('Ручная правка')
   await page.getByRole('button', { name: 'Повторить действие', exact: true }).click()
-  await expect(text).toHaveValue('Неприменённая правка объекта')
+  await expect(text).toHaveValue('Исправленная надпись')
   await expect(page.locator('.save-state')).toContainText('Копия восстановления записана')
   const copies = (await (await request.get(`${api}/api/recovery`)).json()).filter(
     (copy: { fileName: string }) => copy.fileName === filename,
   )
   expect(copies).toHaveLength(1)
+  await text.fill('')
+  await text.press('Tab')
+  await expect(text).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.locator('.save-state')).toContainText(
+    'Неприменённый ввод · копия восстановления записана',
+  )
+  await page.reload()
+  await page
+    .locator('li', { hasText: filename })
+    .getByRole('button', { name: 'Восстановить', exact: true })
+    .click()
+  await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()
+  await expect(text).toHaveValue('')
+  await expect(text).toHaveAttribute('aria-invalid', 'true')
+  await text.fill('Исправлено после восстановления')
+  await page.getByRole('button', { name: 'Сохранить проект', exact: true }).click()
+  await expect(page.locator('.save-state')).toHaveText('Сохранён')
+  const saved = await (await request.get(`${api}/api/projects/${scheme.id}`)).json()
+  expect(saved.scheme.placements.find((item: { id: number }) => item.id === 2).text).toBe(
+    'Исправлено после восстановления',
+  )
 })
 
 test('post distance in metres drives the place on the sheet, the caption and the stage 2 link', async ({
@@ -1942,7 +1995,7 @@ test('post distance in metres drives the place on the sheet, the caption and the
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   await page.getByLabel('Регулирование Б.34').selectOption('two')
   await page.getByLabel('Интенсивность, авт./ч (по данным составителя)').fill('300')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
   await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()
   await page.getByRole('button', { name: 'Собрать черновой шаблон' }).click()
 
@@ -1965,7 +2018,7 @@ test('post distance in metres drives the place on the sheet, the caption and the
   // Поле этапа 2 меняет подписи связанных стоек обоих подходов; место в ряду прежнее.
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   await page.locator('[data-field="parameters.signDistancesMetres.d150"]').fill('180')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
   await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()
   await expect(captions.filter({ hasText: /^\s*180 м\s*$/ })).toHaveCount(2)
   expect((await narrowing.boundingBox())!.x).toBeCloseTo(before!.x, 0)
@@ -2028,16 +2081,6 @@ test('switching the B.34 mode offers the taper length, applied and undone only b
   const offer = page.locator('.taper-offer')
   await expect(taper).toHaveValue('10')
   await expect(offer).toHaveCount(0)
-  // «Отменить ввод» выбрасывает подстановки вместе с «Вернуть», даже если после сброса в поле то
-  // же число, что подставлено последним (10 → 15 → 10): прежний ввод 15 м не воскресает.
-  await page.getByLabel('Регулирование Б.34').selectOption('signs')
-  await offer.getByRole('button', { name: 'Подставить отвод 15 м' }).click()
-  await page.getByLabel('Регулирование Б.34').selectOption('two')
-  await offer.getByRole('button', { name: 'Подставить отвод 10 м' }).click()
-  await expect(offer.getByRole('button', { name: 'Вернуть прежний отвод' })).toBeVisible()
-  await page.getByRole('button', { name: 'Отменить ввод' }).click()
-  await expect(taper).toHaveValue('10')
-  await expect(offer).toHaveCount(0)
   // Знаки 2.6/2.7: предлагается 15 м по табл. И.1, введённое значение не меняется само.
   await page.getByLabel('Регулирование Б.34').selectOption('signs')
   await expect(offer).toContainText('Для знаков приоритета 2.6/2.7 отвод — 15 м')
@@ -2049,8 +2092,7 @@ test('switching the B.34 mode offers the taper length, applied and undone only b
   await offer.getByRole('button', { name: 'Вернуть прежний отвод' }).click()
   await expect(taper).toHaveValue('10')
   await offer.getByRole('button', { name: 'Подставить отвод 15 м' }).click()
-  await page.getByRole('button', { name: 'Применить правки' }).click()
-  await expect(offer).toHaveCount(0)
+  await expect(offer.getByRole('button', { name: 'Вернуть прежний отвод' })).toBeVisible()
   // Обратно к регулировщикам: 15 м осталось от знаков — предлагается отвод рисунка Б.34.
   await page.getByLabel('Регулирование Б.34').selectOption('two')
   await expect(offer).toContainText('В поле остался отвод для знаков 2.6/2.7 — 15 м')
@@ -2073,7 +2115,7 @@ test('stage 2 edits rebuild a built template in one undoable step and report the
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   await page.getByLabel('Регулирование Б.34').selectOption('two')
   await page.getByLabel('Интенсивность, авт./ч (по данным составителя)').fill('300')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
+  await page.keyboard.press('Tab')
   await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()
   await page.getByRole('button', { name: 'Собрать черновой шаблон' }).click()
   const meta = page.locator('.project-meta')
@@ -2081,11 +2123,10 @@ test('stage 2 edits rebuild a built template in one undoable step and report the
   const built = await count()
   expect(built).toBeGreaterThan(10)
 
-  // Этап 2: в населённом пункте — шаблон перестраивается сразу после «Применить правки».
+  // Этап 2: в населённом пункте — выбор в списке сразу перестраивает шаблон.
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   const location = page.locator('[data-field="parameters.location"]:visible')
   await location.selectOption('in')
-  await page.getByRole('button', { name: 'Применить правки' }).click()
   const notice = page.locator('[data-test="template-notice"]')
   await expect(notice).toContainText('Типовые объекты перестроены по новым параметрам')
   await expect(notice).toContainText('скорость в зоне слева')
@@ -2109,7 +2150,6 @@ test('stage 2 edits rebuild a built template in one undoable step and report the
 
   // Правка, не влияющая на раскладку, объекты не трогает и сообщения не даёт.
   await page.getByLabel('Видимость встречного автомобиля ограничена').check()
-  await page.getByRole('button', { name: 'Применить правки' }).click()
   await expect(notice).toHaveCount(0)
   expect(await count()).toBe(built)
 })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectDocumentStore } from '../../stores/project-document'
 import { useProjectSessionUiStore } from '../../stores/project-session-ui'
@@ -22,11 +22,13 @@ import SchemeDetailsEditor from '../SchemeDetailsEditor.vue'
 import SchemeDraftSheet from '../SchemeDraftSheet.vue'
 import ProjectDataInspector from '../ProjectDataInspector.vue'
 const props = defineProps<{
+  setupOpen?: boolean
   report: ReviewReport
   reloadPu66Status: () => Promise<void>
   commands: EditorWorkspaceCommands
 }>()
 const emit = defineEmits<{ show: [view: EditorView]; navigate: [finding: ReviewFinding] }>()
+const documentStore = useProjectDocumentStore()
 const {
   imported,
   selectedFileName,
@@ -43,7 +45,7 @@ const {
   pendingRoadNode,
   pendingDetails,
   modifiedSinceLocalSave,
-} = storeToRefs(useProjectDocumentStore())
+} = storeToRefs(documentStore)
 const { localBusy, signPinMessage, templateMessage, templateError } = storeToRefs(
   useProjectSessionUiStore(),
 )
@@ -71,6 +73,35 @@ const detailsMode = computed<'source' | 'geometry' | 'title'>(() =>
 const inProject = computed(() =>
   ['source', 'geometry', 'objects', 'review'].includes(activeView.value),
 )
+function historyKey(event: KeyboardEvent) {
+  if (
+    props.setupOpen ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.altKey ||
+    !(event.ctrlKey || event.metaKey) ||
+    !imported.value ||
+    !inProject.value ||
+    editorDirty.value ||
+    localBusy.value
+  )
+    return
+  if (
+    event.target instanceof Element &&
+    event.target.closest(
+      'input:not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"], dialog, [role="dialog"]',
+    )
+  )
+    return
+  const redo = event.code === 'KeyY' || (event.code === 'KeyZ' && event.shiftKey)
+  if (redo ? !history.value?.future.length : event.code !== 'KeyZ' || !history.value?.past.length)
+    return
+  event.preventDefault()
+  if (redo) stepForward()
+  else stepBack()
+}
+onMounted(() => globalThis.window?.addEventListener?.('keydown', historyKey))
+onBeforeUnmount(() => globalThis.window?.removeEventListener?.('keydown', historyKey))
 function inspectRoadNode(id: number) {
   if (editorDirty.value || localBusy.value) return
   selectedRoadNodeId.value = id
@@ -110,6 +141,7 @@ function inspectRoadNode(id: number) {
           <button
             type="button"
             :disabled="editorDirty || localBusy || !history?.past.length"
+            aria-keyshortcuts="Control+Z Meta+Z"
             @click="stepBack"
           >
             Отменить действие
@@ -117,6 +149,7 @@ function inspectRoadNode(id: number) {
           <button
             type="button"
             :disabled="editorDirty || localBusy || !history?.future.length"
+            aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z"
             @click="stepForward"
           >
             Повторить действие
@@ -128,8 +161,8 @@ function inspectRoadNode(id: number) {
       {{ signPinMessage }}
     </p>
     <p v-show="inProject && editorDirty" class="feedback pending" role="status">
-      Есть неприменённый ввод. Вернитесь к изменённой форме и нажмите «Применить правки» или
-      «Отменить ввод» перед сохранением и печатью.
+      Есть неприменённый ввод. Завершите или отмените ввод в изменённой форме перед сохранением и
+      печатью.
     </p>
 
     <section
@@ -170,7 +203,7 @@ function inspectRoadNode(id: number) {
         <h1>Схема движения</h1>
         <p>
           Размеры и параметры выбранного рисунка ОДМ. Если черновой шаблон уже собран, после
-          «Применить правки» его типовые объекты перестраиваются по новым параметрам; ручные объекты
+          изменения поля его типовые объекты перестраиваются по новым параметрам; ручные объекты
           остаются на месте.
         </p>
       </div>
@@ -262,7 +295,7 @@ function inspectRoadNode(id: number) {
         :selected-placement-id="selectedPlacementId"
         :recovery="recoverySeed"
         @apply="onProjectApplied"
-        @dirty="placementDirty = $event"
+        @dirty="(blocked, editing) => documentStore.fieldState('placement', blocked, editing)"
         @draft="pendingPlacement = $event"
         @select="selectedPlacementId = $event"
       />
@@ -302,7 +335,7 @@ function inspectRoadNode(id: number) {
       :template-notice="templateError || templateMessage"
       :template-notice-error="Boolean(templateError)"
       @apply="onDetailsApplied"
-      @dirty="detailsDirty = $event"
+      @dirty="(blocked, editing) => documentStore.fieldState('details', blocked, editing)"
       @draft="pendingDetails = $event"
     />
     <SchemeDraftSheet

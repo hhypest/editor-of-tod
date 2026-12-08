@@ -155,7 +155,7 @@ test('manual warning and exclusion survive repeat proposals until explicit decis
   await apply(page)
   await select(page)
   await page.getByLabel('Коды знаков через запятую').fill('1.25,8.1.4_77')
-  await page.getByRole('button', { name: 'Применить объект', exact: true }).click()
+  await page.getByLabel('Коды знаков через запятую').blur()
   await expect(page.locator('[data-calculation-state="modified"]')).toBeVisible()
   let panel = await prepare(page)
   await expect(panel.getByLabel('Решение для узла № 1')).toHaveValue('keep')
