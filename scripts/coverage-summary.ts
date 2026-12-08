@@ -1,25 +1,81 @@
-/** Publish measured coverage, without changing thresholds or hiding untested source files. */
-import { appendFileSync, existsSync, readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { baselineSha, coverageBaseline } from './coverage-baseline.ts'
 
-const file = 'coverage/coverage-summary.json'
-if (!existsSync(file)) {
-  console.log('Coverage report unavailable: the validation job may have failed before tests.')
-} else {
-  type Metric = { covered: number; total: number; pct: number }
-  const report = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Record<string, Metric>>
-  const total = report.total!
-  // Mocked SFCs can otherwise appear as zero-line files and inflate the aggregate.
-  // The real-SFC import contract makes their executable code visible to V8.
-  const unmeasured = Object.entries(report).filter(
-    ([path, metrics]) => path.endsWith('.vue') && metrics.lines?.total === 0,
+type Metric = { covered: number; total: number }
+type FileMetrics = Record<'lines' | 'statements' | 'functions' | 'branches', Metric>
+
+function measured(metric?: Metric): metric is Metric {
+  return (
+    !!metric &&
+    Number.isSafeInteger(metric.covered) &&
+    Number.isSafeInteger(metric.total) &&
+    metric.total > 0 &&
+    metric.covered >= 0 &&
+    metric.covered <= metric.total
   )
-  if (unmeasured.length) throw new Error(`Coverage omitted executable SFCs: ${unmeasured.length}`)
-  const lines = ['### Test coverage', '', '| Metric | Covered / total | % |', '| --- | --- | --- |']
-  for (const key of ['lines', 'statements', 'functions', 'branches']) {
-    const value = total[key]!
-    lines.push(`| ${key} | ${value.covered} / ${value.total} | ${value.pct} |`)
-  }
-  const text = `${lines.join('\n')}\n`
-  console.log(text)
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text)
 }
+
+function ratio(covered: number, total: number) {
+  return `${covered}/${total} (${((100 * covered) / total).toFixed(2)}%)`
+}
+
+const sha =
+  process.env.GITHUB_SHA || execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+const summary = ['### Test coverage', '', `Checkout: \`${sha}\` · baseline: \`${baselineSha}\``, '']
+const problems: string[] = []
+const reportFile = 'coverage/coverage-summary.json'
+const outcome = process.env.VALIDATION_OUTCOME ?? 'success'
+if (outcome !== 'success') {
+  summary.push(
+    `Validation: ${outcome}. Gate skipped. ${existsSync(reportFile) ? 'Available coverage is diagnostic only.' : 'No coverage report was produced.'}`,
+  )
+} else if (!existsSync(reportFile)) {
+  problems.push('Successful validation did not produce coverage/coverage-summary.json.')
+} else {
+  const report: Record<string, FileMetrics> = JSON.parse(readFileSync(reportFile, 'utf8'))
+  const files = new Map(
+    Object.entries(report)
+      .filter(([key]) => key !== 'total')
+      .map(([key, value]) => [resolve(key), value]),
+  )
+  const components = [...files].filter(([path]) => path.endsWith('.vue'))
+  if (!components.length) problems.push('No Vue components measured.')
+  for (const [path, metrics] of components) {
+    if (!measured(metrics.lines)) problems.push(`Unmeasured Vue component: ${path}`)
+  }
+  summary.push('| Metric | Overall coverage |', '| --- | --- |')
+  for (const key of ['lines', 'statements', 'functions', 'branches'] as const) {
+    const metric = report.total?.[key]
+    if (measured(metric)) summary.push(`| ${key} | ${ratio(metric.covered, metric.total)} |`)
+    else problems.push(`Invalid or missing overall metric: ${key}`)
+  }
+  summary.push(
+    '',
+    '| Protected file | Metric | Measured | Minimum | Result |',
+    '| --- | --- | --- | --- | --- |',
+  )
+  for (const [path, minimum] of Object.entries(coverageBaseline)) {
+    const metrics = files.get(resolve(path))
+    for (const key of ['lines', 'branches'] as const) {
+      const metric = metrics?.[key]
+      const [covered, total] = minimum[key]
+      const valid = measured(metric)
+      const passes = valid && metric.covered * total >= covered * metric.total
+      summary.push(
+        `| \`${path}\` | ${key} | ${valid ? ratio(metric.covered, metric.total) : 'unmeasured'} | ${ratio(covered, total)} | ${passes ? 'pass' : 'FAIL'} |`,
+      )
+      if (!passes) problems.push(`${path}: ${key} ${valid ? 'below baseline' : 'not measured'}`)
+    }
+  }
+}
+if (problems.length) {
+  summary.push('', ...problems.map((problem) => `- ${problem}`))
+  process.exitCode = 1
+}
+const markdown = summary.join('\n') + '\n'
+console.log(markdown)
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown)
+mkdirSync('coverage', { recursive: true })
+writeFileSync('coverage/gate.md', markdown)

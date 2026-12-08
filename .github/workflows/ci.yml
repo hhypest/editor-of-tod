@@ -27,10 +27,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+        id: validation
         env:
           TOD_TEST_COVERAGE: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
-      - name: Coverage summary
+      - name: Coverage summary and critical module thresholds
         if: always() && matrix.os == 'ubuntu-latest'
+        env:
+          VALIDATION_OUTCOME: ${{ steps.validation.outcome }}
         run: node scripts/coverage-summary.ts
       - uses: actions/upload-artifact@v7
         if: always() && matrix.os == 'ubuntu-latest'
