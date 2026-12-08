@@ -26,6 +26,7 @@ export type NewSchemeInput = {
   speedStagesKmh: [string, string, string]
   yellowTemporarySigns: boolean
   workConditions?: Scheme['parameters']['workConditions']
+  regulation?: Pick<Scheme['parameters']['regulation'], 'mode' | 'hourly' | 'straight' | 'vis'>
   frontFromPu66?: boolean
   speedConditions?: Scheme['parameters']['speedConditions']
 }
@@ -66,6 +67,33 @@ function positiveNumber(value: string, label: string): number {
   return result
 }
 
+function checkCardFront(workMetres: number, card: Pu66SchemeRecord) {
+  const maximum = cellNumber(card.crossingRoadLengthMetres)
+  if (maximum !== null && maximum > 0 && workMetres > maximum)
+    throw new SchemeCreationError(
+      `Фронт работ превышает ${maximum} м — длину в границах переезда из п. 8 выбранной карточки ПУ-66. Отгон и буфер учитываются отдельно.`,
+    )
+  return maximum
+}
+
+export function newSchemeDimensions(
+  input: NewSchemeInput,
+  rules: NormativeRules,
+  card?: Pu66SchemeRecord | null,
+) {
+  const workMetres = positiveNumber(input.frontMetres, 'фронт работ')
+  if (card) checkCardFront(workMetres, card)
+  if (workMetres > rules.frontLimitMetres)
+    throw new SchemeCreationError(
+      `Фронт работ превышает наибольший фронт работ на переезде ${rules.frontLimitMetres} м (${rules.sources['project-front-limit']}).`,
+    )
+  return {
+    workMetres,
+    taperMetres: positiveNumber(input.taperMetres, 'отвод'),
+    bufferMetres: positiveNumber(input.bufferMetres, 'буфер'),
+  }
+}
+
 /**
  * Проект без закреплённой карточки — такими были проекты до 30.09.2026 и импортированные v1.
  * Интерфейс так новые схемы не создаёт (см. {@link createSchemeFromPu66}); функция нужна
@@ -79,13 +107,7 @@ export function createUnlinkedScheme(
     throw new SchemeCreationError('Укажите локальный идентификатор переезда.')
   }
   const rules = options.rules ?? PROTOTYPE_RULES
-  const workMetres = positiveNumber(input.frontMetres, 'фронт работ')
-  if (workMetres > rules.frontLimitMetres)
-    throw new SchemeCreationError(
-      `Фронт работ превышает наибольший фронт работ на переезде ${rules.frontLimitMetres} м (${rules.sources['project-front-limit']}).`,
-    )
-  const taperMetres = positiveNumber(input.taperMetres, 'отвод')
-  const bufferMetres = positiveNumber(input.bufferMetres, 'буфер')
+  const { workMetres, taperMetres, bufferMetres } = newSchemeDimensions(input, rules)
   if (input.location !== 'in' && input.location !== 'out') {
     throw new SchemeCreationError(
       'Укажите, находится ли место работ в населённом пункте: от этого зависят расстояния до знаков и скорости.',
@@ -128,6 +150,7 @@ export function createUnlinkedScheme(
         options.rules ?? PROTOTYPE_RULES,
       ),
       ...legacyParameters,
+      regulation: { ...legacyParameters.regulation, ...input.regulation },
       frontFromPu66: input.frontFromPu66 ?? false,
       frontStyle: input.frontFromPu66 || code === 'b33' ? 'solid' : legacyParameters.frontStyle,
       location: input.location,
@@ -176,18 +199,14 @@ export function createSchemeFromPu66(
       'Новую схему можно начать только с карточки ПУ-66 из локального реестра. Выберите карточку.',
     )
   }
-  const maximum = cellNumber(card.crossingRoadLengthMetres)
-  if (maximum !== null && maximum > 0 && positiveNumber(input.frontMetres, 'фронт работ') > maximum)
-    throw new SchemeCreationError(
-      `Фронт работ превышает ${maximum} м — длину в границах переезда из п. 8 выбранной карточки ПУ-66. Отгон и буфер учитываются отдельно.`,
-    )
+  const workMetres = positiveNumber(input.frontMetres, 'фронт работ')
+  const maximum = checkCardFront(workMetres, card)
   return linkPu66Card(
     createUnlinkedScheme(
       {
         ...input,
         referenceId: card.referenceId,
-        frontFromPu66:
-          !!input.frontFromPu66 && positiveNumber(input.frontMetres, 'фронт работ') === maximum,
+        frontFromPu66: !!input.frontFromPu66 && workMetres === maximum,
       },
       options,
     ),

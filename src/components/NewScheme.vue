@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import {
   createSchemeFromPu66,
   createUnlinkedScheme,
+  newSchemeDimensions,
   newSchemeDefaults,
   type NewSchemeInput,
 } from '../domain/create-scheme'
@@ -10,6 +11,8 @@ import { defaultSpeedStages, type SchemeLocation } from '../domain/normative-def
 import { useNormativeRules } from '../composables/useNormativeRules'
 import type { Scheme } from '../domain/model'
 import { selectTemplateByWorkFront, templateLabel } from '../domain/registry'
+import { rebuildTemplatePlacements } from '../domain/template-placements'
+import UiButton from './UiButton.vue'
 import NewSchemeCardFields from './NewSchemeCardFields.vue'
 import { useNewSchemeCard } from '../composables/useNewSchemeCard'
 import WorkConditionsFields from './WorkConditionsFields.vue'
@@ -35,6 +38,15 @@ const input = reactive<NewSchemeInput>({
   speedStagesKmh: ['', '', ''],
   yellowTemporarySigns: false,
   speedConditions: { road: '', vehicle: '' },
+})
+const steps = ['Карточка', 'Место и размеры', 'Условия и значения'] as const
+const step = ref(0)
+const stepHeading = ref<HTMLElement | null>(null)
+const regulation = reactive<NonNullable<NewSchemeInput['regulation']>>({
+  mode: 'auto',
+  hourly: '',
+  straight: false,
+  vis: false,
 })
 const recordChosenSpeed = ref(false)
 function selectSpeedConditions(conditions: SpeedConditions) {
@@ -142,10 +154,40 @@ const choice = computed(() => {
     : null
 })
 
-function create() {
+const placeProblem = computed(() => {
+  try {
+    newSchemeDimensions(input, rules.value, card.value)
+  } catch (cause) {
+    return cause instanceof Error ? cause.message : 'Проверьте размеры зоны работ.'
+  }
+  return input.location ? '' : 'Укажите, где проходят работы.'
+})
+
+function goToStep(index: number) {
+  error.value = ''
+  step.value = index
+  void nextTick(() => stepHeading.value?.focus())
+}
+
+watch(card, (current, previous) => {
+  // A removed or revised card must be reviewed again before creating the project.
+  if (previous && current !== previous && step.value !== 0) step.value = 0
+})
+
+function advance() {
+  if (!card.value || busy.value || props.locked) return
+  if (step.value === 2) return create(true)
+  if (step.value === 0 || !placeProblem.value) goToStep(step.value + 1)
+}
+
+function create(build: boolean) {
   return createWithCard(
     (selected) => {
       input.workConditions = conditionsInput()
+      input.regulation = {
+        ...regulation,
+        mode: choice.value?.code === 'b34' ? regulation.mode : 'auto',
+      }
       createUnlinkedScheme({ ...input, referenceId: selected.referenceId }, { rules: rules.value })
     },
     (latest) => {
@@ -156,6 +198,7 @@ function create() {
           rules.value,
           'Выбран справочник скорости по указанному виду дороги и ТС; состав потока и действующие знаки требуют отдельной сверки.',
         )
+      if (build) created = rebuildTemplatePlacements(created, rules.value).scheme
       emit('create', created)
     },
   )
@@ -165,13 +208,7 @@ function create() {
 <template>
   <section aria-labelledby="new-scheme-title">
     <h2 id="new-scheme-title">Новый проект по карточке ПУ-66</h2>
-    <p class="hint">
-      Новая схема начинается только с карточки переезда из локального реестра ПУ-66: идентификатор,
-      местоположение, подпись оси, дорога и ширина проезжей части попадут в проект из выбранной
-      версии карточки. Измеренные размеры заполните сами; скорости и расстояния до знаков
-      подставятся по нормативным значениям после выбора местоположения. Выбор карточки не считается
-      её сверкой. После ввода условий на этапе 2 можно собрать условную расстановку на этапе 3.
-    </p>
+
     <div v-if="registry === 'empty' || registry === 'unavailable'" class="blocked" role="alert">
       <p v-if="registry === 'empty'">
         <strong>В локальном реестре нет карточек ПУ-66 — начать новый проект невозможно.</strong>
@@ -197,146 +234,203 @@ function create() {
         «Открыть файл».
       </p>
     </div>
-    <form v-else @submit.prevent="create">
+    <form v-else novalidate @submit.prevent="advance">
+      <ol class="wizard-progress" aria-label="Шаги создания проекта">
+        <li
+          v-for="(label, index) in steps"
+          :key="label"
+          :aria-current="index === step ? 'step' : undefined"
+        >
+          {{ label }}
+        </li>
+      </ol>
+      <h3 ref="stepHeading" tabindex="-1">Шаг {{ step + 1 }} из 3. {{ steps[step] }}</h3>
+      <p v-if="step && card" class="hint">
+        {{ card.referenceId }} · {{ card.location }} · версия № {{ card.revision }}
+      </p>
       <fieldset :disabled="locked || busy || registry === 'loading'">
         <NewSchemeCardFields
+          v-show="step === 0"
           :cards="cards"
           :card="card"
           :card-key="cardKey"
           :loading="registry === 'loading'"
           @choose="chooseCard"
         />
-        <div class="fields">
-          <label
-            >Участок
-            <input v-model="input.locationText" type="text" maxlength="5000" />
-          </label>
-          <label
-            >Направление слева
-            <input v-model="input.directionLeft" type="text" maxlength="5000" />
-          </label>
-          <label
-            >Направление справа
-            <input v-model="input.directionRight" type="text" maxlength="5000" />
-          </label>
-          <label
-            >Фронт работ, м
-            <input
-              v-model="input.frontMetres"
-              type="text"
-              inputmode="decimal"
-              required
-              @input="input.frontFromPu66 = false"
-            />
-          </label>
-          <label
-            >Отвод, м
-            <input v-model="input.taperMetres" type="text" inputmode="decimal" required />
-          </label>
-          <label
-            >Буфер, м
-            <input v-model="input.bufferMetres" type="text" inputmode="decimal" required />
-          </label>
-        </div>
-        <button
-          v-if="card && (cellNumber(card.crossingRoadLengthMetres) ?? 0) > 0"
-          type="button"
-          @click="usePu66Front"
-        >
-          Взять фронт из п. 8 ПУ-66
-        </button>
-        <p class="hint">
-          Наибольший фронт работ на переезде: {{ rules.frontLimitMetres }} м ({{
-            rules.sources['project-front-limit']
-          }}). Длина п. 8 выбранной ПУ-66 дополнительно ограничивает фронт; отгон и буфер
-          учитываются отдельно. Подстановка из п. 8 выбирает сплошной фронт; при длине свыше
-          {{ rules.b34MaxFrontMetres }} м — Б.33. После создания можно явно выбрать Б.34 с частичным
-          фронтом. Пункт 8 задаёт полную длину ответственности за текущий ремонт, по половине от оси
-          переезда в каждую сторону.
-        </p>
-        <WorkConditionsFields v-model="workConditions" />
-        <p v-if="choice" class="hint" role="status">
-          По длине фронта предварительно выбран вариант
-          <strong>{{ templateLabel(choice.code) }}</strong>. Фронт до
-          {{ rules.b34MaxFrontMetres }} м включительно — Б.34, больше — Б.33 ({{
-            rules.sources['project-b34-max-front']
-          }}).
-        </p>
-        <fieldset class="location" :disabled="locked || busy">
-          <legend>Где проходят работы</legend>
-          <div v-if="settlementHint" class="hint" data-test="settlement-suggestion">
-            <p>
-              В названии дороги из ПУ-66 есть «{{ settlementHint.marker }}». Возможно, место работ
-              находится в населённом пункте. Это только предположение: проверьте границы, название
-              дороги само по себе их не определяет.
-            </p>
-            <button type="button" @click="chooseLocation('in')">
-              Подтвердить: в населённом пункте
-            </button>
-          </div>
-          <label class="radio">
-            <input
-              type="radio"
-              name="new-scheme-location"
-              value="out"
-              :checked="input.location === 'out'"
-              required
-              @change="chooseLocation('out')"
-            />
-            Вне населённого пункта
-          </label>
-          <label class="radio">
-            <input
-              type="radio"
-              name="new-scheme-location"
-              value="in"
-              :checked="input.location === 'in'"
-              @change="chooseLocation('in')"
-            />
-            В населённом пункте
-          </label>
-        </fieldset>
-        <template v-if="input.location">
-          <p class="hint">
-            Скорости подставлены предварительно: применимость по виду дороги, ТС и знакам нужно
-            сверить. Расстояния до знаков подставятся при создании проекта. Всё можно исправить под
-            местные условия — здесь или на этапе 2.
-          </p>
-          <div class="fields compact">
+        <template v-if="step === 1">
+          <div class="fields">
             <label
-              >Разрешённая скорость на подходе, км/ч
-              <input v-model.lazy="approachSpeed" type="text" inputmode="decimal" required />
+              >Участок
+              <input v-model="input.locationText" type="text" maxlength="5000" />
             </label>
-            <label v-if="input.location === 'out'"
-              >Первая ступень 3.24
-              <input v-model="input.speedStagesKmh[0]" type="text" inputmode="decimal" required
-            /></label>
-            <label v-if="input.location === 'out'"
-              >Вторая ступень 3.24
-              <input v-model="input.speedStagesKmh[1]" type="text" inputmode="decimal" required
-            /></label>
             <label
-              >Скорость в зоне работ, км/ч
-              <input v-model="input.speedStagesKmh[2]" type="text" inputmode="decimal" required
-            /></label>
+              >Направление слева
+              <input v-model="input.directionLeft" type="text" maxlength="5000" />
+            </label>
+            <label
+              >Направление справа
+              <input v-model="input.directionRight" type="text" maxlength="5000" />
+            </label>
+            <label
+              >Фронт работ, м
+              <input
+                v-model="input.frontMetres"
+                type="text"
+                inputmode="decimal"
+                required
+                @input="input.frontFromPu66 = false"
+              />
+            </label>
+            <label
+              >Отвод, м
+              <input v-model="input.taperMetres" type="text" inputmode="decimal" required />
+            </label>
+            <label
+              >Буфер, м
+              <input v-model="input.bufferMetres" type="text" inputmode="decimal" required />
+            </label>
           </div>
-          <PddSpeedReference
-            :location="input.location"
-            :rules="rules"
-            :locked="locked"
-            :selection="input.speedConditions ?? { road: '', vehicle: '' }"
-            @select="selectSpeedConditions"
-            @apply="applySpeedReference"
-          />
+          <button
+            v-if="card && (cellNumber(card.crossingRoadLengthMetres) ?? 0) > 0"
+            type="button"
+            @click="usePu66Front"
+          >
+            Взять фронт из п. 8 ПУ-66
+          </button>
+          <p class="hint">
+            Наибольший фронт работ на переезде: {{ rules.frontLimitMetres }} м ({{
+              rules.sources['project-front-limit']
+            }}). Длина п. 8 выбранной ПУ-66 дополнительно ограничивает фронт; отгон и буфер
+            учитываются отдельно. Подстановка из п. 8 выбирает сплошной фронт; при длине свыше
+            {{ rules.b34MaxFrontMetres }} м — Б.33. После создания можно явно выбрать Б.34 с
+            частичным фронтом. Пункт 8 задаёт полную длину ответственности за текущий ремонт, по
+            половине от оси переезда в каждую сторону.
+          </p>
+
+          <p v-if="choice" class="hint" role="status">
+            По длине фронта предварительно выбран вариант
+            <strong>{{ templateLabel(choice.code) }}</strong>. Фронт до
+            {{ rules.b34MaxFrontMetres }} м включительно — Б.34, больше — Б.33 ({{
+              rules.sources['project-b34-max-front']
+            }}).
+          </p>
+          <fieldset class="location" :disabled="locked || busy">
+            <legend>Где проходят работы</legend>
+            <div v-if="settlementHint" class="hint" data-test="settlement-suggestion">
+              <p>
+                В названии дороги из ПУ-66 есть «{{ settlementHint.marker }}». Возможно, место работ
+                находится в населённом пункте. Это только предположение: проверьте границы, название
+                дороги само по себе их не определяет.
+              </p>
+              <button type="button" @click="chooseLocation('in')">
+                Подтвердить: в населённом пункте
+              </button>
+            </div>
+            <label class="radio">
+              <input
+                type="radio"
+                name="new-scheme-location"
+                value="out"
+                :checked="input.location === 'out'"
+                required
+                @change="chooseLocation('out')"
+              />
+              Вне населённого пункта
+            </label>
+            <label class="radio">
+              <input
+                type="radio"
+                name="new-scheme-location"
+                value="in"
+                :checked="input.location === 'in'"
+                @change="chooseLocation('in')"
+              />
+              В населённом пункте
+            </label>
+          </fieldset>
         </template>
-        <label class="checkbox">
-          <input v-model="input.yellowTemporarySigns" type="checkbox" />
-          Жёлтый фон временных знаков
-        </label>
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <button type="submit" class="primary" :disabled="!card || !input.location">
-          Создать проект
-        </button>
+        <template v-if="step === 2">
+          <WorkConditionsFields v-model="workConditions" />
+          <div class="fields">
+            <label
+              >Интенсивность в двух направлениях, авт./ч
+              <input v-model="regulation.hourly" type="text" inputmode="decimal" />
+            </label>
+            <label v-if="choice?.code === 'b34'"
+              >Способ пропуска для Б.34
+              <select v-model="regulation.mode">
+                <option value="auto">Решение не принято</option>
+                <option value="signs">Знаки приоритета</option>
+                <option value="one">Один регулировщик</option>
+                <option value="two">Два регулировщика</option>
+              </select>
+            </label>
+          </div>
+          <template v-if="choice?.code === 'b34'">
+            <label class="checkbox"
+              ><input type="checkbox" v-model="regulation.vis" /> Видимость встречного автомобиля
+              ограничена</label
+            >
+            <label class="checkbox"
+              ><input type="checkbox" v-model="regulation.straight" /> Прямой участок; регулировщик
+              виден с обоих концов рабочей зоны</label
+            >
+          </template>
+          <p v-else class="hint">Для Б.33 предусмотрены два регулировщика.</p>
+          <p class="hint">
+            Скорость на подходе — {{ input.approachSpeedKmh }} км/ч, в зоне работ —
+            {{ input.speedStagesKmh[2] }} км/ч.
+          </p>
+          <details>
+            <summary>Скорости и оформление знаков</summary>
+            <p class="hint">
+              Скорости подставлены предварительно: применимость по виду дороги, ТС и знакам нужно
+              сверить. Расстояния до знаков подставятся при создании проекта. Всё можно исправить
+              под местные условия — здесь или на этапе 2.
+            </p>
+            <div class="fields compact">
+              <label
+                >Разрешённая скорость на подходе, км/ч
+                <input v-model.lazy="approachSpeed" type="text" inputmode="decimal" required />
+              </label>
+              <label v-if="input.location === 'out'"
+                >Первая ступень 3.24
+                <input v-model="input.speedStagesKmh[0]" type="text" inputmode="decimal" required
+              /></label>
+              <label v-if="input.location === 'out'"
+                >Вторая ступень 3.24
+                <input v-model="input.speedStagesKmh[1]" type="text" inputmode="decimal" required
+              /></label>
+              <label
+                >Скорость в зоне работ, км/ч
+                <input v-model="input.speedStagesKmh[2]" type="text" inputmode="decimal" required
+              /></label>
+            </div>
+            <PddSpeedReference
+              :location="input.location"
+              :rules="rules"
+              :locked="locked"
+              :selection="input.speedConditions ?? { road: '', vehicle: '' }"
+              @select="selectSpeedConditions"
+              @apply="applySpeedReference"
+            />
+            <label class="checkbox">
+              <input v-model="input.yellowTemporarySigns" type="checkbox" />
+              Жёлтый фон временных знаков
+            </label>
+          </details>
+        </template>
+        <div class="wizard-footer">
+          <p v-if="step === 1 && placeProblem" class="hint">{{ placeProblem }}</p>
+          <p v-if="error" class="error" role="alert">{{ error }}</p>
+          <div class="wizard-actions">
+            <UiButton v-if="step > 0" @click="goToStep(step - 1)">Назад</UiButton>
+            <UiButton v-if="step === 2" @click="create(false)">Создать проект без сборки</UiButton>
+            <UiButton primary type="submit" :disabled="!card || (step === 1 && !!placeProblem)">
+              {{ step === 2 ? 'Создать и собрать схему' : 'Далее' }}
+            </UiButton>
+          </div>
+        </div>
       </fieldset>
     </form>
   </section>
@@ -344,6 +438,44 @@ function create() {
 
 <style scoped src="../styles/new-scheme-controls.css" />
 <style scoped>
+.wizard-progress,
+.wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.6rem;
+}
+.wizard-progress {
+  padding-inline-start: 1.5rem;
+  color: var(--color-text-muted);
+}
+.wizard-progress [aria-current] {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+.wizard-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  margin-top: 1rem;
+}
+.wizard-footer p {
+  margin: 0 0 0.6rem;
+}
+.wizard-actions {
+  align-items: center;
+}
+summary {
+  cursor: pointer;
+  padding-block: 0.6rem;
+}
+select {
+  font: inherit;
+  padding: 0.5rem;
+  width: 100%;
+}
 h2 {
   margin-top: 0;
 }
