@@ -22,7 +22,7 @@ import { roadSheetNotes } from '../road-notes'
 import { createSchemeDetailsDraft, applySchemeDetails } from '../edit-details'
 import { recordEdit, startHistory, undoEdit, redoEdit } from '../edit-history'
 import { projectDraftSheet } from '../draft-sheet'
-import { drawSheet } from '../sheet-drawing'
+import { drawSheet, objectsOutside } from '../sheet-drawing'
 import { releaseProblems } from '../release-readiness'
 
 function example(
@@ -337,6 +337,7 @@ it.each(['left', 'right'] as const)(
       catalogLabel: '',
       revisionLabel: '',
     })
+    expect(objectsOutside(drawing)).toEqual([])
     expect(
       drawing.roadProblems ?? [],
       JSON.stringify({
