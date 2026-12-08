@@ -158,6 +158,7 @@ export const diagnosticProgramFiles = [
   'src/components/editor/RegistryHub.vue',
   'src/composables/project-view-commands.ts',
   'src/composables/useBrowserLifecycle.ts',
+  'src/composables/useEditorBootstrap.ts',
   'src/composables/useEditorDraftState.ts',
   'src/composables/useEditorNavigation.ts',
   'src/composables/useNormativeRules.ts',

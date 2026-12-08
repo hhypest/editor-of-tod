@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import {
   parameterDefinitions,
   valueInForce,
@@ -9,13 +10,15 @@ import {
   type ParameterValue,
   type ParameterRejectionField,
 } from '../domain/normative-parameters'
-import { useNormativeRules } from '../composables/useNormativeRules'
+import { useNormativeRulesStore } from '../stores/normative-rules'
 import { confirmParameter, ParameterRequestError } from '../services/local-normatives'
 import { documentPdfUrl } from '../services/local-documents'
 
 const props = defineProps<{ refreshKey?: number; guided?: boolean }>()
 const emit = defineEmits<{ busy: [value: boolean] }>()
-const { states, loading, error: loadError, reload } = useNormativeRules()
+const normative = useNormativeRulesStore()
+const { states, loading, error: loadError } = storeToRefs(normative)
+const { reload } = normative
 
 const openId = ref<string | null>(null)
 const WHO_KEY = 'tod.parameters.confirmedBy'
@@ -210,7 +213,7 @@ async function confirm(
       note: form.note.trim(),
       expectedDocumentId: state?.document?.id ?? null,
     })
-    await reload()
+    await normative.invalidate()
     notice.value = `«${definition.title}»: подтверждено значение ${valueText(definition, value)}.`
     openId.value = null
     if (props.guided) {

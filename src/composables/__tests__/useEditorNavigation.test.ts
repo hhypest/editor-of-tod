@@ -5,10 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { importSchemeJson, type ImportResult } from '../../domain/import'
 import type { ProjectSummary } from '../../domain/local-projects'
 import raw from '../../../tests/fixtures/manual-v1.json?raw'
+import { useEditorBootstrap } from '../useEditorBootstrap'
 import { useEditorNavigation } from '../useEditorNavigation'
 
 const local = vi.hoisted(() => ({ listLocalProjects: vi.fn<() => Promise<ProjectSummary[]>>() }))
-vi.mock('../../services/local-projects', () => local)
+vi.mock('../../services/local-normatives', () => ({ listParameterStates: async () => [] }))
 
 type Host = { children: Host[] }
 const renderer = createRenderer<Host, Host>({
@@ -37,6 +38,15 @@ function mount(pinia: Pinia = createPinia()) {
     defineComponent({
       setup() {
         const state = storeToRefs(useEditorNavigationStore())
+        useEditorBootstrap({
+          async loadStatus(onProjects) {
+            const projects = await local.listLocalProjects()
+            onProjects?.(projects.length > 0)
+            return { projects: projects.length, cards: 0, signs: 0 }
+          },
+          isDeferred: () => true,
+          defer: () => {},
+        })
         navigation = useEditorNavigation({ imported, placementDirty }, state)
         return () => null
       },

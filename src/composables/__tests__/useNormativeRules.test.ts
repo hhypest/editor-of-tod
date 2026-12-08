@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
+import { useNormativeRulesStore } from '../../stores/normative-rules'
 import { useNormativeRules } from '../useNormativeRules'
 import { PROTOTYPE_RULES, type ParameterState } from '../../domain/normative-parameters'
 
@@ -81,6 +82,24 @@ describe('shared normative state across the Pinia migration (#191)', () => {
     expect(second.rules.value.frontLimitMetres).toBe(42)
     expect(second.rules.value.confirmed['project-front-limit']).toBe(true)
     expect(second.loading.value).toBe(false)
+  })
+
+  it('rereads changed sources once and discards an outdated response', async () => {
+    const store = useNormativeRulesStore()
+    const old = deferred<ParameterState[]>()
+    const fresh = deferred<ParameterState[]>()
+    api.list.mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise)
+    const loading = store.reload()
+    const pending = [store.invalidate(), store.invalidate(), store.reload()]
+    old.resolve([confirmedState(42)])
+    await Promise.resolve()
+    expect(store.states).toEqual([])
+    expect(store.loading).toBe(true)
+    expect(api.list).toHaveBeenCalledTimes(2)
+    fresh.resolve([confirmedState(43)])
+    await Promise.all([loading, ...pending])
+    expect(store.rules.frontLimitMetres).toBe(43)
+    expect(store.loading).toBe(false)
   })
 
   it('retains the previous response and exposes a shared error after a failed reload', async () => {

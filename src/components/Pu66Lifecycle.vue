@@ -13,9 +13,7 @@ import {
   previewPu66Lifecycle,
   applyPu66Lifecycle,
 } from '../services/local-pu66'
-import { usePu66StatusInvalidation } from '../composables/usePu66Status'
 
-const invalidatePu66Status = usePu66StatusInvalidation()
 const props = defineProps<{ locked?: boolean; refreshKey?: number }>()
 const emit = defineEmits<{ changed: [] }>()
 const cards = ref<Awaited<ReturnType<typeof listPu66LifecycleCards>>>([])
@@ -123,12 +121,11 @@ async function apply(): Promise<void> {
   const action = plannedInput.value.action
   try {
     const result = await applyPu66Lifecycle(plannedInput.value, plan.value.fingerprint)
-    invalidatePu66Status()
-    await load()
+    emit('changed')
+    if (props.refreshKey === undefined) await load()
     historyKey.value = ''
     history.value = []
     historyRequest++
-    emit('changed')
     notice.value =
       `${action === 'exclude' ? 'Исключено' : 'Возвращено'} карточек: ${result.changed}. ` +
       (result.backup ? `Резервная копия: ${result.backup}.` : '')

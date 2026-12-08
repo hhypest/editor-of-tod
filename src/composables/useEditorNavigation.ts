@@ -1,4 +1,4 @@
-import { nextTick, onMounted, watch, type Ref } from 'vue'
+import { nextTick, watch, type Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useEditorNavigationStore, type EditorNavigationRefs } from '../stores/editor-navigation'
 import type { ImportResult } from '../domain/import'
@@ -11,7 +11,6 @@ import {
   type SetupImportTarget,
 } from '../presentation/editor-navigation'
 import { helpSectionFor } from '../help/help-content'
-import { listLocalProjects } from '../services/local-projects'
 
 /** Navigation changes visibility; it never opens or disposes a project session. */
 export function useEditorNavigation(
@@ -42,16 +41,6 @@ export function useEditorNavigation(
   function openMyProjects(): void {
     chooseProjectTab('local')
     showView('projects')
-  }
-
-  /** При запуске открываем «Мои проекты», если на компьютере уже есть сохранённые проекты. */
-  async function chooseStartTab(): Promise<void> {
-    try {
-      const projects = await listLocalProjects()
-      if (projects.length && !projectTabChosen.value) projectTab.value = 'local'
-    } catch {
-      // Без локальной базы остаётся «Новый проект»: там показана причина.
-    }
   }
 
   /** Справка по экрану, с которого её открыли. */
@@ -132,7 +121,6 @@ export function useEditorNavigation(
       document.getElementById(target)?.scrollIntoView({ block: 'start' })
   }
 
-  onMounted(() => void chooseStartTab())
   return {
     activeView,
     projectTab,
