@@ -4,7 +4,11 @@ import { expect, test, type APIRequestContext, type Page } from './workspace-tes
 import { zipSync } from 'fflate'
 import { PNG } from 'pngjs'
 import { createSampleWorkbook, sampleCards } from '../../scripts/generate-pu66-samples'
-import { fictionalMethodology, fictionalSignStandard } from '../../server/__tests__/pdf-fixture'
+import {
+  fictionalMethodology,
+  fictionalSignStandard,
+  textPdf,
+} from '../../server/__tests__/pdf-fixture'
 import { createUnlinkedScheme } from '../../src/domain/create-scheme'
 import { exportSchemeJson, importSchemeJson } from '../../src/domain/import'
 import { reviewScheme } from '../../src/domain/review-scheme'
@@ -1283,6 +1287,85 @@ test('attaches standards, switches the sign catalog to a new edition and flags t
       .click(),
   ])
   await popup.close()
+})
+
+test('a late ZIP preview is discarded when its library source is removed', async ({
+  page,
+  request,
+}) => {
+  const headers = { Origin: origin }
+  const upload = {
+    file: { name: 'training.pdf', data: textPdf([['Учебный источник ZIP']]).toString('base64') },
+    meta: {
+      code: 'ГОСТ Р 99993',
+      edition: '2025',
+      title: 'Учебный источник ZIP',
+      kind: 'signs',
+      effectiveFrom: '2025-01-01',
+      amendsId: null,
+      note: '',
+      actualCheckedAt: '',
+    },
+  }
+  const checked = await request.post(`${api}/api/documents/preview`, { headers, data: upload })
+  expect(checked.ok()).toBe(true)
+  const added = await request.post(`${api}/api/documents/apply`, {
+    headers,
+    data: { ...upload, expectedFingerprint: (await checked.json()).fingerprint },
+  })
+  expect(added.ok()).toBe(true)
+  const id = (await added.json()).document.id
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Реестры', exact: true }).click()
+  await page.getByRole('button', { name: 'Импорт Excel и знаков' }).click()
+  const archive = page.locator('.zip-import')
+  await archive.locator('summary').first().click()
+  const source = archive.getByLabel('Документ из библиотеки')
+  await source.selectOption(String(id))
+  const image = new PNG({ width: 8, height: 8 })
+  image.data.fill(140)
+  const png = PNG.sync.write(image)
+  await archive.locator('input[accept=".zip"]').setInputFiles({
+    name: 'training.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(zipSync({ 'PNG с номером/1.25.png': png, 'PNG без номера/1.25.png': png })),
+  })
+  let release!: () => void
+  let started!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const ready = new Promise<void>((resolve) => {
+    started = resolve
+  })
+  await page.route(
+    '**/api/signs/import/preview',
+    async (route) => {
+      const response = await route.fetch()
+      started()
+      await gate
+      await route.fulfill({ response })
+    },
+    { times: 1 },
+  )
+  const check = archive.getByRole('button', { name: 'Просмотреть изменения знаков' })
+  const delayedPreview = page.waitForResponse((response) =>
+    response.url().endsWith('/api/signs/import/preview'),
+  )
+  await check.click()
+  try {
+    await ready
+    expect((await request.delete(`${api}/api/documents/${id}`, { headers })).ok()).toBe(true)
+    await page.getByRole('button', { name: 'Обновить каталоги' }).click()
+    await expect(source).toHaveValue('')
+  } finally {
+    release()
+  }
+  expect((await delayedPreview).ok()).toBe(true)
+  await expect(check).toBeEnabled()
+  await expect(archive.locator('.import-plan')).toHaveCount(0)
+  await check.click()
+  await expect(archive.locator('.import-plan')).toContainText('ГОСТ Р 52290')
 })
 
 test('extracts the sign catalog from the PDF of a standard in the library', async ({ page }) => {
