@@ -646,21 +646,17 @@ export function drawSheet(sheet: DraftSheet, options: SheetOptions): SheetDrawin
     )
 
   // Ось переезда, подписи и ширина проезжей части из закреплённой карточки.
-  nodes.push(
-    { t: 'rect', x: AX - 1.5, y: 370, w: 3, h: 180, fill: '#111' },
-    {
-      t: 'text',
-      x: AX - 10,
-      y: 368,
-      text: 'ось ж/д переезда',
-      size: 12.5,
-      anchor: 'start',
-      rotate: -90,
-    },
-  )
+  const annotations: Box[] = [[AX - 1.5, 370, 3, 180]]
+  nodes.push({ t: 'rect', x: AX - 1.5, y: 370, w: 3, h: 180, fill: '#111' })
+  const addAxisLabel = (x: number, text: string) => {
+    const length = textWidth(text, 12.5)
+    nodes.push({ t: 'text', x, y: 368, text, size: 12.5, anchor: 'start', rotate: -90 })
+    annotations.push([x - 13, 368 - length, 17, length])
+  }
+  addAxisLabel(AX - 10, 'ось ж/д переезда')
   const axisLabel = sheet.crossingFromPu66?.axisLabel
   if (axisLabel) {
-    nodes.push({ t: 'text', x: AX + 5, y: 368, text: axisLabel, size: 12.5, rotate: -90 })
+    addAxisLabel(AX + 5, axisLabel)
     if (textWidth(axisLabel, 12.5) > 100) overflow.push('Подпись оси переезда')
   }
   // Ширина выводится так, как записана в карточке; ширина полосы не вычисляется.
@@ -679,10 +675,12 @@ export function drawSheet(sheet: DraftSheet, options: SheetOptions): SheetDrawin
     sheet.dimensionChain[0]?.startX ?? L0,
     ...sheet.dimensionChain.map((part) => part.endX),
   ]
-  edges.forEach((x) =>
-    nodes.push({ t: 'line', x1: x, y1: CARRIAGEWAY_BOTTOM, x2: x, y2: 735, sw: 1.3 }),
-  )
+  edges.forEach((x) => {
+    nodes.push({ t: 'line', x1: x, y1: CARRIAGEWAY_BOTTOM, x2: x, y2: 735, sw: 1.3 })
+    annotations.push([x - 1, CARRIAGEWAY_BOTTOM, 2, 735 - CARRIAGEWAY_BOTTOM])
+  })
   sheet.dimensionChain.forEach((part) => {
+    annotations.push([part.startX, DIMENSION_Y - 24, part.endX - part.startX, 26])
     nodes.push(
       {
         t: 'line',
@@ -900,7 +898,7 @@ export function drawSheet(sheet: DraftSheet, options: SheetOptions): SheetDrawin
 
   const roadProblems = [
     ...roadDrawing.problems,
-    ...roadObjectProblems(roadDrawing.boxes, objectBoxes, tee),
+    ...roadObjectProblems(roadDrawing.boxes, objectBoxes, tee, annotations),
   ]
   return {
     nodes,
