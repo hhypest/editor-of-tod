@@ -10,7 +10,9 @@ export function roadAutomationBasis(
   profile: readonly ParameterBasis[],
 ): string {
   return roadCalculationBasis({
-    version: 'road-layout-v1',
+    version: scheme.roadLayout.nodes.some((node) => node.kind === 'terminal-tee')
+      ? 'road-layout-v2'
+      : 'road-layout-v1',
     source: scheme.source,
     parameters: scheme.parameters,
     template: scheme.template?.code,

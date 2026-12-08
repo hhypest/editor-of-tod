@@ -80,8 +80,7 @@ function inspectRoadNode(id: number) {
   <template v-if="imported">
     <div v-show="inProject" class="project-bar">
       <div>
-        <span class="eyebrow">{{ selectedFileName }}</span
-        ><strong
+        <span class="eyebrow">{{ selectedFileName }}</span><strong
           >Переезд {{ imported.scheme.crossing.referenceId }} ·
           {{ templateLabel(imported.scheme.template.code) }}</strong
         ><span class="project-meta"

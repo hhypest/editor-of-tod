@@ -303,8 +303,7 @@ function statusLabel(status: string): string {
         <p v-if="retiredOther.length" class="codes">{{ retiredOther.join(', ') }}</p>
         <p v-if="retiredDrawn.length" class="hint">
           Рисуются программой без PNG (скорость 3.24, расстояние 8.1.1, протяжённость 8.2.1):
-          <span class="codes">{{ retiredDrawn.join(', ') }}</span
-          >.
+          <span class="codes">{{ retiredDrawn.join(', ') }}</span>.
         </p>
         <p class="hint">
           Проекты с закреплёнными версиями продолжат показывать прежние PNG из истории; новые стойки

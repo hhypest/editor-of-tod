@@ -373,8 +373,8 @@ watch(
         <WorkConditionsFields v-model="workConditions" />
         <p v-if="choice" class="hint" role="status">
           По длине фронта предварительно выбран вариант
-          <strong>{{ templateLabel(choice.code) }}</strong
-          >. Фронт до {{ rules.b34MaxFrontMetres }} м включительно — Б.34, больше — Б.33 ({{
+          <strong>{{ templateLabel(choice.code) }}</strong>. Фронт до
+          {{ rules.b34MaxFrontMetres }} м включительно — Б.34, больше — Б.33 ({{
             rules.sources['project-b34-max-front']
           }}).
         </p>

@@ -79,8 +79,8 @@ function valueText(value: number | Record<string, string> | null) {
         </template>
         <ul>
           <li v-for="parameter in entry.saved.parameters" :key="parameter.id">
-            <strong>{{ parameter.title }}</strong
-            >: {{ valueText(parameter.value) }}. {{ parameter.source }} —
+            <strong>{{ parameter.title }}</strong>: {{ valueText(parameter.value) }}.
+            {{ parameter.source }} —
             {{ parameter.confirmed ? 'подтверждено при записи' : 'предварительное значение' }}.
             <span v-if="parameter.document"
               >Источник значения: {{ parameter.document.label }}.</span

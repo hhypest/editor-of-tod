@@ -144,8 +144,7 @@ onMounted(async () => {
           >
             <span class="setup-number">{{ stageReady[index] ? '✓' : index + 1 }}</span>
             <div>
-              <strong>{{ title }}</strong
-              ><small>{{
+              <strong>{{ title }}</strong><small>{{
                 stageReady[index] ? 'Готово' : step === index ? 'Текущий шаг' : 'Предстоит'
               }}</small>
             </div>

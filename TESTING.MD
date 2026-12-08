@@ -10,7 +10,7 @@
 | Проверить проект, формы, объекты, review, A4/PNG                       | [Редактор и лист](docs/verification/checklists/editor-and-sheet.md)                          |
 | Проверить настройку, ПУ-66, документы, знаки и параметры               | [Реестры и источники](docs/verification/checklists/registries-and-sources.md)                |
 | Проверить прежние форматы, версии, два окна, сон и backup              | [Совместимость и восстановление](docs/verification/checklists/compatibility-and-recovery.md) |
-| Найти принятые #110/#108 и открытые #103/#107/#109                     | [Индекс 0.3.0](docs/verification/0.3.0/README.md)                                            |
+| Найти результаты #110/#108 и #103/#107/#109                            | [Индекс 0.3.0](docs/verification/0.3.0/README.md)                                            |
 | Проверить регрессию принятого исправления фронта #103                  | [Контракт и сценарии](docs/verification/0.3.0/front-fix.md)                                  |
 | Подготовить тег, комплект и передачу                                   | [Процесс выпуска](docs/verification/release.md)                                              |
 | Найти факт проверки конкретной сборки                                  | [Протоколы](docs/catalog.md#протоколы-конкретных-проверок)                                   |

@@ -316,7 +316,7 @@ function derive(s: Scheme, rules: NormativeRules, choices: RoadChoices) {
   }
   const yellow = (code: string) => (s.parameters.yellowTemporarySigns ? code + '_ж' : code)
   const speed = (value: number) => yellow(value === 50 ? '3.24' : `3.24_${value}`)
-  const roundDown = (value: number) => Math.max(p.round, Math.floor(value / p.round) * p.round)
+  const roundDown = (value: number) => Math.floor(value / p.round) * p.round
   const limitBasis =
     rules.parameterBasis[
       s.parameters.location === 'in' ? 'project-junction-range-in' : 'project-junction-range-out'
@@ -364,7 +364,7 @@ function derive(s: Scheme, rules: NormativeRules, choices: RoadChoices) {
         continue
       }
       if (d >= p.minimum && d <= (s.parameters.location === 'in' ? p.maxIn : p.maxOut))
-        codes.push('1.25', `8.1.1_${roundDown(distance)}`)
+        codes.push('1.25', `8.1.1_${Math.max(p.round, roundDown(distance))}`)
       const prior = previousSpeed(node)
       codes.push(yellow('3.20'))
       if (prior !== undefined) codes.push(speed(prior))
@@ -449,9 +449,10 @@ function derive(s: Scheme, rules: NormativeRules, choices: RoadChoices) {
         p.installation,
         'down',
       )
-      if (d >= p.minimum)
-        propose(node, 'main-warning', ['1.25', `8.1.1_${d - p.teeOffset}`], d - p.teeOffset)
-      else
+      if (d >= p.minimum) {
+        const metres = d - p.teeOffset
+        propose(node, 'main-warning', ['1.25', `8.1.1_${roundDown(metres)}`], metres)
+      } else
         warnings.push(
           `Узел № ${node.id}: tee близко к работам; повторный 1.25 перед поворотом не создаётся.`,
         )
@@ -466,7 +467,7 @@ function derive(s: Scheme, rules: NormativeRules, choices: RoadChoices) {
           yellow(node.position.approach === 'left' ? '1.20.2' : '1.20.3'),
         ]
       if (s.template.code === 'b34' && s.parameters.regulation.mode === 'signs')
-        codes.push(yellow('2.6'), `8.1.1_${metres}`)
+        codes.push(yellow('2.6'), `8.1.1_${roundDown(metres)}`)
       propose(node, 'main-restrict', codes, metres)
     }
   }
