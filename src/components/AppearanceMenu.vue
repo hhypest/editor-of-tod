@@ -23,6 +23,11 @@ const modes = [
 </template>
 
 <style scoped>
+/* Keep the return point visible when the browser restores focus after Escape. */
+[popovertarget]:focus {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
 [popover] {
   inset: 3.8rem clamp(0.7rem, 2vw, 2rem) auto auto;
   margin: 0;
