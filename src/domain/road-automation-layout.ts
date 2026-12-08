@@ -6,6 +6,8 @@ import { roadAutomationBasis } from './road-automation-state'
 import { postMetres } from './post-distance'
 type Box = [number, number, number, number]
 const GAP = 8
+const BRANCH_SCALE = 0.6
+const SHEET_MARGIN = 10
 const sheetOptions = { signSizes: new Map(), catalogLabel: '', revisionLabel: '' }
 
 /** Between obstacle edges the same horizontal obstacles constrain the free height. */
@@ -18,8 +20,8 @@ function fitBranchBox(
 ): Box | undefined {
   const top = up ? 215 : 542
   const bottom = up ? 378 : 780
-  const left = 10
-  const right = SHEET_WIDTH - 10 - width
+  const left = SHEET_MARGIN
+  const right = SHEET_WIDTH - SHEET_MARGIN - width
   const obstacles = occupied
     .filter(([, y, , h]) => y + h + GAP > top && y - GAP < bottom)
     .sort((a, b) => (up ? b[1] + b[3] - a[1] - a[3] : a[1] - b[1]))
@@ -41,6 +43,42 @@ function fitBranchBox(
   }
 }
 
+/** Estimate the space needed beside each node using the same two bands and scaled extents
+ * as the final drawing. The incoming row can use any width the branches do not need. */
+function branchClearances(s: Scheme, boxes: ReturnType<typeof drawSheet>['objectBoxes']) {
+  const extents = new Map(boxes.map((box) => [box.id, box.extent]))
+  const occupied = new Map<number, Box[]>()
+  const clearances = new Map<number, number>()
+  for (const link of s.roadLayout.links) {
+    const branch = link.branchPlacement
+    const extent = extents.get(link.placementId)
+    if (
+      !extent ||
+      !branch ||
+      link.calculation?.ruleId !== 'project-road-layout-v1' ||
+      link.calculation.state !== 'automatic'
+    )
+      continue
+    const columns = occupied.get(link.nodeId) ?? []
+    const ratio = BRANCH_SCALE / (branch.scale ?? 1)
+    const fit = fitBranchBox(
+      extent[2] * ratio,
+      extent[3] * ratio,
+      SHEET_MARGIN,
+      branch.branch === 'up',
+      columns,
+    )
+    if (!fit) continue
+    columns.push(fit)
+    occupied.set(link.nodeId, columns)
+    clearances.set(
+      link.nodeId,
+      Math.max(clearances.get(link.nodeId) ?? 0, fit[0] - SHEET_MARGIN + fit[2] + GAP),
+    )
+  }
+  return clearances
+}
+
 /** Conditional packing only: physical distances, codes, manual geometry and sources remain untouched. */
 export function packRoadAutomation(s: Scheme): Scheme {
   const oldOffsets = s.roadLayout.automation!.nodeOffsets ?? []
@@ -48,6 +86,7 @@ export function packRoadAutomation(s: Scheme): Scheme {
   const initialLayout = schemeLayout(s)
   const anchors = initialLayout.anchors
   const initial = drawSheet(projectDraftSheet(s), sheetOptions)
+  const clearances = branchClearances(s, initial.objectBoxes)
   const positions = [...oldPositions]
   const offsets = [...oldOffsets]
   for (const approach of ['left', 'right'] as const) {
@@ -88,6 +127,9 @@ export function packRoadAutomation(s: Scheme): Scheme {
     ].sort((a, b) => a.d - b.d)
     const near = approach === 'left' ? anchors.L0 : anchors.E
     const available = approach === 'left' ? near - 5 : SHEET_WIDTH - 5 - near
+    const gutter = (id: number) => clearances.get(id) ?? 0
+    const wanted = nodes.reduce((sum, node) => sum + gutter(node.id), 0)
+    let gutterFraction = 1
     let gap = GAP
     let chosen = 1
     for (const scale of [1, 0.85, 0.72, 0.6, 0.55, 0.5]) {
@@ -103,7 +145,10 @@ export function packRoadAutomation(s: Scheme): Scheme {
       )
       chosen = scale
       gap = Math.min(GAP, Math.max(0, (available - width) / tokens.length))
-      if (gap === GAP) break
+      gutterFraction = wanted
+        ? Math.min(1, Math.max(0, available - width - gap * tokens.length) / wanted)
+        : 1
+      if (gap === GAP && gutterFraction === 1) break
     }
     let cursor = near
     for (const token of tokens) {
@@ -117,7 +162,8 @@ export function packRoadAutomation(s: Scheme): Scheme {
         const value = { nodeId: token.node.id, offset }
         if (index < 0) offsets.push(value)
         else offsets[index] = value
-        cursor += (approach === 'left' ? -1 : 1) * (160 + gap)
+        cursor +=
+          (approach === 'left' ? -1 : 1) * (160 + gap + gutter(token.node.id) * gutterFraction)
         continue
       }
       const post = token.post!,
@@ -138,13 +184,24 @@ export function packRoadAutomation(s: Scheme): Scheme {
   s.roadLayout.automation!.layoutPositions = positions
   s.roadLayout.automation!.nodeOffsets = offsets
   for (const post of s.placements) {
+    if (post.kind !== 'sign-post') continue
+    const derivedEnd = s.roadLayout.links.find((link) => link.placementId === post.id)?.calculation
+    const templateEnd = post.generatedByTemplate && /^post2:[LR]:end$/.test(post.templateSlot ?? '')
     if (
-      post.kind !== 'sign-post' ||
-      !post.generatedByTemplate ||
-      !/^post2:[LR]:end$/.test(post.templateSlot ?? '')
+      !templateEnd &&
+      !(
+        derivedEnd?.ruleId === 'project-road-layout-v1' &&
+        derivedEnd.slot === 'end' &&
+        derivedEnd.state === 'automatic'
+      )
     )
       continue
-    const approach = post.templateSlot!.startsWith('post2:L:') ? 'left' : 'right'
+    const approach = templateEnd
+      ? post.templateSlot!.startsWith('post2:L:')
+        ? 'left'
+        : 'right'
+      : post.distance?.approach
+    if (!approach) continue
     if (!s.roadLayout.nodes.some((node) => node.position.approach === approach)) continue
     const value = {
       placementId: post.id,
@@ -205,7 +262,7 @@ function packBranchPosts(s: Scheme) {
     const node = nodes.get(link.nodeId)!
     const extent = extents.get(link.placementId)!
     const up = branch.branch === 'up'
-    const scale = 0.6
+    const scale = BRANCH_SCALE
     const ratio = scale / (branch.scale ?? 1)
     const dx = (extent[0] - post.x) * ratio
     const dy = (extent[1] - post.y) * ratio

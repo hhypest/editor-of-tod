@@ -71,6 +71,9 @@ for (const kind of ['junction', 'terminal-tee'] as const)
             (item) => item.roadBranchNodeId !== undefined,
           )) {
             const [x, y, w, h] = post.extent
+            const axis = sheet.roadSheet.anchors.AX
+            if (approach === 'left') expect(x + w).toBeLessThan(axis)
+            else expect(x).toBeGreaterThan(axis)
             expect(
               drawing.objectBoxes
                 .filter((other) => {
