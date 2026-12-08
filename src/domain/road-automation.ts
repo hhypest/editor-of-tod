@@ -279,9 +279,7 @@ function derive(s: Scheme, rules: NormativeRules, choices: RoadChoices) {
           ? 'modified'
           : !current.link.calculation
             ? 'manual'
-            : roadValuesEqual({ post, link }, { post: current.post, link: current.link })
-              ? 'unchanged'
-              : 'update'
+            : 'update'
     const key = `${node.id}:${slot}`
     rows.push({
       key,
@@ -294,13 +292,7 @@ function derive(s: Scheme, rules: NormativeRules, choices: RoadChoices) {
       ...(current ? { current } : {}),
     })
     const choice = choices[key]
-    if (
-      !current ||
-      kind === 'update' ||
-      kind === 'unchanged' ||
-      choice === 'accept' ||
-      choice === 'restore'
-    ) {
+    if (!current || kind === 'update' || choice === 'accept' || choice === 'restore') {
       excluded.delete(id)
       posts.set(id, post)
       links.set(id, link)
