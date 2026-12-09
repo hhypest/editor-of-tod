@@ -68,6 +68,7 @@ const draft = ref(createSchemeDetailsDraft(props.scheme))
 const dirty = ref(false)
 const blocked = ref(false)
 const recovered = ref(false)
+const advancedOpen = ref(false)
 const edits = useFieldEdits({
   read: () => draft.value,
   base: () => createSchemeDetailsDraft(props.scheme),
@@ -101,6 +102,7 @@ watch(
       regulation: draft.value.decisionEvidence?.regulation?.note ?? '',
     }
     recovered.value = true
+    advancedOpen.value = true
     edits.remember()
     edits.preview()
     blocked.value = true
@@ -377,7 +379,7 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
         </div>
       </fieldset>
       <fieldset v-if="!mode || mode === 'geometry'" :disabled="locked">
-        <legend>Параметры схемы</legend>
+        <legend>Основное</legend>
         <p class="hint">
           Расстояния вводятся в метрах, скорости — в км/ч. Автоматический выбор по длине фронта:
           {{ front.preview }}. Отгон и буфер не меняют вариант. При смене варианта объекты
@@ -474,103 +476,6 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
             <NormativeMark :mark="marks['parameters.signSize']" @restore="restore" />
           </label>
         </div>
-        <PddSpeedReference
-          :location="draft.parameters.location"
-          :rules="normativeRules"
-          :locked="locked"
-          :selection="draft.parameters.speedConditions ?? { road: '', vehicle: '' }"
-          @select="selectSpeedConditions"
-          @apply="applySpeedReference"
-        />
-        <details class="decision-evidence">
-          <summary>Обоснование решений и источники</summary>
-          <p>
-            Запись сохраняет текущие условия и нормативные основания. Для ручного решения укажите
-            фактические ограничения и причину выбора. Запишите основания и сохраните проект.
-          </p>
-          <label
-            >Обоснование скорости
-            <textarea
-              v-model="decisionNotes.speed"
-              data-field="decisionEvidence.speed"
-              maxlength="5000"
-              :disabled="locked"
-            />
-          </label>
-          <button type="button" :disabled="locked" @click="recordDecision('speed')">
-            Записать основания скорости
-          </button>
-          <label
-            >Обоснование регулирования
-            <textarea
-              v-model="decisionNotes.regulation"
-              data-field="decisionEvidence.regulation"
-              maxlength="5000"
-              :disabled="locked"
-            />
-          </label>
-          <button type="button" :disabled="locked" @click="recordDecision('regulation')">
-            Записать основания регулирования
-          </button>
-          <DecisionEvidencePanel :scheme="evidencePreview" :rules="normativeRules" />
-        </details>
-        <p class="hint">
-          Расстояния и ступени скорости подставляются по нормативным значениям: при выборе
-          местоположения и при смене разрешённой скорости. Любое значение можно исправить под
-          местные условия — оно сохранится и будет помечено как изменённое.
-        </p>
-        <p v-if="draft.parameters.location === 'auto'" class="hint warning">
-          Выберите местоположение — от него зависят расстояния до знаков и ступени скорости.
-        </p>
-        <template v-else>
-          <h3>Расстояния от стоек до начала работ, м</h3>
-          <div class="fields with-marks pairs">
-            <label v-for="field in distanceFields[draft.parameters.location]" :key="field"
-              ><span class="caption">{{ distanceTitles[field] }}</span>
-              <input
-                v-model="draft.parameters.signDistancesMetres[field]"
-                :data-field="`parameters.signDistancesMetres.${field}`"
-                type="text"
-                inputmode="decimal"
-              />
-              <NormativeMark
-                :mark="marks[`parameters.signDistancesMetres.${field}`]"
-                @restore="restore"
-              />
-            </label>
-          </div>
-        </template>
-        <h3>Ступени скорости 3.24, км/ч</h3>
-        <div class="fields compact with-marks">
-          <label v-for="index in draft.parameters.location === 'in' ? [2] : [0, 1, 2]" :key="index"
-            ><span class="caption">{{ speedTitles[index] }}</span>
-            <input
-              v-model="draft.parameters.speedStagesKmh[index]"
-              :data-field="`parameters.speedStagesKmh.${index}`"
-              type="text"
-              inputmode="decimal"
-            />
-            <NormativeMark :mark="marks[`parameters.speedStagesKmh.${index}`]" @restore="restore" />
-          </label>
-        </div>
-        <p v-if="settlementStepsText" class="hint">{{ settlementStepsText }}</p>
-        <div v-if="Object.keys(marks).length || unconfirmedDefaults.length" class="normative">
-          <button v-if="hasDeviations" type="button" :disabled="locked" @click="restoreAll">
-            Вернуть все нормативные значения
-          </button>
-          <p v-if="unconfirmedDefaults.length" class="hint">
-            Не подтверждены: {{ unconfirmedDefaults.join('; ') }}. Пока действуют значения
-            прототипа; подтвердите их в «Реестры» → «Нормативные параметры».
-          </p>
-        </div>
-        <label class="checkbox">
-          <input
-            v-model="draft.parameters.yellowTemporarySigns"
-            data-field="parameters.yellowTemporarySigns"
-            type="checkbox"
-          />
-          Жёлтый фон временных знаков
-        </label>
         <h3>Условия и решение составителя</h3>
         <div class="fields">
           <label
@@ -588,18 +493,7 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
             При фронте свыше {{ normativeRules.b34MaxFrontMetres }} м для Б.34 доступен только
             частичный фронт. Для сплошного выберите Б.33.
           </p>
-          <label
-            >Регулирование Б.34
-            <select
-              v-model="draft.parameters.regulation.mode"
-              data-field="parameters.regulation.mode"
-            >
-              <option value="auto">Решение не принято</option>
-              <option value="signs">Знаки приоритета</option>
-              <option value="one">Один регулировщик</option>
-              <option value="two">Два регулировщика</option>
-            </select>
-          </label>
+
           <label
             >Интенсивность, авт./ч (по данным составителя)
             <input
@@ -627,15 +521,23 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
             Прямой участок; регулировщик виден с обоих концов рабочей зоны
           </label>
         </div>
-        <Pu66NormsPanel
-          v-if="scheme.crossing.source === 'local-pu66'"
-          :reference-id="scheme.crossing.referenceId"
-          :pinned-revision="scheme.crossing.snapshot.revision"
-          :location="draft.parameters.location"
-          :locked="locked"
-          @hourly="useHourly"
-          @typesize="useTypesize"
-        />
+        <div class="fields">
+          <label
+            >Регулирование Б.34
+            <select
+              v-model="draft.parameters.regulation.mode"
+              data-field="parameters.regulation.mode"
+              :aria-describedby="
+                scheme.template.code === 'b34' ? 'regulation-advice-title' : undefined
+              "
+            >
+              <option value="auto">Решение не принято</option>
+              <option value="signs">Знаки приоритета</option>
+              <option value="one">Один регулировщик</option>
+              <option value="two">Два регулировщика</option>
+            </select>
+          </label>
+        </div>
         <section
           v-if="scheme.template.code === 'b34'"
           class="advice"
@@ -671,6 +573,15 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
             }}
           </p>
         </section>
+        <Pu66NormsPanel
+          v-if="scheme.crossing.source === 'local-pu66'"
+          :reference-id="scheme.crossing.referenceId"
+          :pinned-revision="scheme.crossing.snapshot.revision"
+          :location="draft.parameters.location"
+          :locked="locked"
+          @hourly="useHourly"
+          @typesize="useTypesize"
+        />
         <WorkZoneFields
           v-for="code in zoneCodes"
           :key="code"
@@ -701,6 +612,119 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
           </p>
         </WorkZoneFields>
       </fieldset>
+      <details
+        v-if="!mode || mode === 'geometry'"
+        class="advanced-geometry"
+        :open="advancedOpen"
+        @toggle="advancedOpen = ($event.currentTarget as HTMLDetailsElement).open"
+      >
+        <summary>Дополнительно</summary>
+        <fieldset :disabled="locked">
+          <legend>Скорость, расстояния и основания решений</legend>
+          <PddSpeedReference
+            :location="draft.parameters.location"
+            :rules="normativeRules"
+            :locked="locked"
+            :selection="draft.parameters.speedConditions ?? { road: '', vehicle: '' }"
+            @select="selectSpeedConditions"
+            @apply="applySpeedReference"
+          />
+          <details class="decision-evidence">
+            <summary>Обоснование решений и источники</summary>
+            <p>
+              Запись сохраняет текущие условия и нормативные основания. Для ручного решения укажите
+              фактические ограничения и причину выбора. Запишите основания и сохраните проект.
+            </p>
+            <label
+              >Обоснование скорости
+              <textarea
+                v-model="decisionNotes.speed"
+                data-field="decisionEvidence.speed"
+                maxlength="5000"
+                :disabled="locked"
+              />
+            </label>
+            <button type="button" :disabled="locked" @click="recordDecision('speed')">
+              Записать основания скорости
+            </button>
+            <label
+              >Обоснование регулирования
+              <textarea
+                v-model="decisionNotes.regulation"
+                data-field="decisionEvidence.regulation"
+                maxlength="5000"
+                :disabled="locked"
+              />
+            </label>
+            <button type="button" :disabled="locked" @click="recordDecision('regulation')">
+              Записать основания регулирования
+            </button>
+            <DecisionEvidencePanel :scheme="evidencePreview" :rules="normativeRules" />
+          </details>
+          <p class="hint">
+            Расстояния и ступени скорости подставляются по нормативным значениям: при выборе
+            местоположения и при смене разрешённой скорости. Любое значение можно исправить под
+            местные условия — оно сохранится и будет помечено как изменённое.
+          </p>
+          <p v-if="draft.parameters.location === 'auto'" class="hint warning">
+            Выберите местоположение — от него зависят расстояния до знаков и ступени скорости.
+          </p>
+          <template v-else>
+            <h3>Расстояния от стоек до начала работ, м</h3>
+            <div class="fields with-marks pairs">
+              <label v-for="field in distanceFields[draft.parameters.location]" :key="field"
+                ><span class="caption">{{ distanceTitles[field] }}</span>
+                <input
+                  v-model="draft.parameters.signDistancesMetres[field]"
+                  :data-field="`parameters.signDistancesMetres.${field}`"
+                  type="text"
+                  inputmode="decimal"
+                />
+                <NormativeMark
+                  :mark="marks[`parameters.signDistancesMetres.${field}`]"
+                  @restore="restore"
+                />
+              </label>
+            </div>
+          </template>
+          <h3>Ступени скорости 3.24, км/ч</h3>
+          <div class="fields compact with-marks">
+            <label
+              v-for="index in draft.parameters.location === 'in' ? [2] : [0, 1, 2]"
+              :key="index"
+              ><span class="caption">{{ speedTitles[index] }}</span>
+              <input
+                v-model="draft.parameters.speedStagesKmh[index]"
+                :data-field="`parameters.speedStagesKmh.${index}`"
+                type="text"
+                inputmode="decimal"
+              />
+              <NormativeMark
+                :mark="marks[`parameters.speedStagesKmh.${index}`]"
+                @restore="restore"
+              />
+            </label>
+          </div>
+          <p v-if="settlementStepsText" class="hint">{{ settlementStepsText }}</p>
+          <div v-if="Object.keys(marks).length || unconfirmedDefaults.length" class="normative">
+            <button v-if="hasDeviations" type="button" :disabled="locked" @click="restoreAll">
+              Вернуть все нормативные значения
+            </button>
+            <p v-if="unconfirmedDefaults.length" class="hint">
+              Не подтверждены: {{ unconfirmedDefaults.join('; ') }}. Пока действуют значения
+              прототипа; подтвердите их в «Реестры» → «Нормативные параметры».
+            </p>
+          </div>
+          <label class="checkbox">
+            <input
+              v-model="draft.parameters.yellowTemporarySigns"
+              data-field="parameters.yellowTemporarySigns"
+              type="checkbox"
+            />
+            Жёлтый фон временных знаков
+          </label>
+        </fieldset>
+      </details>
 
       <fieldset v-if="!mode || mode === 'title'" :disabled="locked">
         <legend>Редакция примечаний примыканий</legend>
@@ -837,5 +861,10 @@ h2 {
 }
 .checks .checkbox {
   margin: 0.8rem 0;
+}
+.advanced-geometry > summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding-block: 0.6rem;
 }
 </style>

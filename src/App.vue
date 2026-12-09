@@ -4,7 +4,8 @@ import { computed, nextTick, watch } from 'vue'
 import AppearanceMenu from './components/AppearanceMenu.vue'
 import UiButton from './components/UiButton.vue'
 import { useAppearanceStore } from './stores/appearance'
-import { editorStages } from './presentation/editor-navigation'
+import { stageReadiness } from './presentation/review/stage-readiness'
+import { editorStages, stageLabels } from './presentation/editor-navigation'
 import { storeToRefs } from 'pinia'
 import { useEditorNavigationStore } from './stores/editor-navigation'
 import { useCatalogRefreshStore } from './stores/catalog-refresh'
@@ -72,6 +73,7 @@ const report = computed(() =>
     ? reviewProject(imported.value.scheme, normativeRules.value, pu66Findings.value)
     : null,
 )
+const readiness = computed(() => report.value && stageReadiness(report.value))
 </script>
 
 <template>
@@ -141,48 +143,24 @@ const report = computed(() =>
         <p class="sidebar-caption">{{ imported ? 'Схема · 4 этапа' : 'Начало работы' }}</p>
         <nav class="steps" aria-label="Подготовка схемы">
           <button
+            v-for="(stage, index) in editorStages"
+            :key="stage"
             type="button"
             class="step"
-            :class="{ selected: activeView === 'source' }"
+            :data-stage="stage"
+            :class="{ selected: activeView === stage }"
             :disabled="!imported"
-            :aria-current="activeView === 'source' ? 'step' : undefined"
-            @click="showView('source')"
+            :aria-current="activeView === stage ? 'step' : undefined"
+            @click="showView(stage)"
           >
-            <span class="step-number">1</span
-            ><span><strong>Исходные данные</strong><small>Переезд и ПУ-66</small></span>
-          </button>
-          <button
-            type="button"
-            class="step"
-            :class="{ selected: activeView === 'geometry' }"
-            :disabled="!imported"
-            :aria-current="activeView === 'geometry' ? 'step' : undefined"
-            @click="showView('geometry')"
-          >
-            <span class="step-number">2</span
-            ><span><strong>Схема движения</strong><small>Размеры и вариант</small></span>
-          </button>
-          <button
-            type="button"
-            class="step"
-            :class="{ selected: activeView === 'objects' }"
-            :disabled="!imported"
-            :aria-current="activeView === 'objects' ? 'step' : undefined"
-            @click="showView('objects')"
-          >
-            <span class="step-number">3</span
-            ><span><strong>Знаки и объекты</strong><small>Поле и свойства</small></span>
-          </button>
-          <button
-            type="button"
-            class="step"
-            :class="{ selected: activeView === 'review' }"
-            :disabled="!imported"
-            :aria-current="activeView === 'review' ? 'step' : undefined"
-            @click="showView('review')"
-          >
-            <span class="step-number">4</span
-            ><span><strong>Проверка и лист</strong><small>A4 для сверки</small></span>
+            <span class="step-number">{{ index + 1 }}</span><span
+              ><strong>{{ stageLabels[stage][0] }}</strong
+              ><small>{{ stageLabels[stage][1] }}</small
+              ><small v-if="readiness" class="step-count"
+                >Заполнить: {{ readiness[stage].fill.length }} · Проверить:
+                {{ readiness[stage].verify.length }}</small
+              ></span
+            >
           </button>
         </nav>
         <div class="sidebar-bottom">
@@ -234,7 +212,8 @@ const report = computed(() =>
         />
         <HelpPage v-if="activeView === 'help'" :section="helpSection" :open-key="helpOpenKey" />
         <EditorWorkspace
-          v-if="imported && report"
+          v-if="imported && report && readiness"
+          :readiness="readiness"
           :setup-open="setupOpen"
           :report="report"
           :reload-pu66-status="reloadPu66Status"

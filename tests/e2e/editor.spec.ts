@@ -213,6 +213,7 @@ test('new project: form edits apply, review opens, and console stays clean', asy
   await fillNewProject(page, '12 км 3 пк', '90001:12:3')
   await page.getByRole('button', { name: 'Создать проект без сборки' }).click()
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
+  await page.getByText('Дополнительно', { exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Размеры и параметры схемы' })).toBeVisible()
   await page.locator('[data-field="parameters.signDistancesMetres.d250"]').fill('240')
   await page.keyboard.press('Tab')
@@ -363,6 +364,7 @@ test('restores applied edits and unapplied fields after the window closes', asyn
   await fillNewProject(page, '48 км 5 пк', '90004:48:5', undefined, 'В населённом пункте')
   await page.getByRole('button', { name: 'Создать проект без сборки' }).click()
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
+  await page.getByText('Дополнительно', { exact: true }).click()
   const n100 = page.locator('[data-field="parameters.signDistancesMetres.n100"]')
   const n50 = page.locator('[data-field="parameters.signDistancesMetres.n50"]')
   await n100.fill('90')
@@ -601,6 +603,7 @@ test('cancelled JSON download retains the recovery copy and unsaved state', asyn
   // Пока копия не записана, даже после экспорта сохраняется предупреждение при закрытии.
   await page.route('**/api/recovery/**', (route) => route.abort())
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
+  await page.getByText('Дополнительно', { exact: true }).click()
   await page.locator('[data-field="parameters.signDistancesMetres.d50"]').fill('45')
   await page.keyboard.press('Tab')
   await expect(page.locator('.save-state')).toContainText('Копия восстановления не записана')
@@ -629,6 +632,7 @@ test('returning online retries failed recovery with unapplied input and no proje
     route.request().method() === 'PUT' ? route.abort() : route.continue(),
   )
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
+  await page.getByText('Дополнительно', { exact: true }).click()
   const distance = page.locator('[data-field="parameters.signDistancesMetres.d50"]')
   await distance.fill('43,')
   await expect(page.locator('.save-state')).toContainText('Копия восстановления не записана')
@@ -1611,6 +1615,7 @@ test('distances and speeds follow normative values but stay editable; saved proj
   await fillNewProject(page, '36 км 1 пк', '90003:36:1')
   await page.getByRole('button', { name: 'Создать проект без сборки' }).click()
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
+  await page.getByText('Дополнительно', { exact: true }).click()
 
   const d300 = page.locator('[data-field="parameters.signDistancesMetres.d300"]')
   const approach = page.locator('[data-field="parameters.approachSpeedKmh"]')
@@ -1740,6 +1745,7 @@ test('revision save locks input, restore creates history and a conflict preserve
   await expect(page.locator('.feedback.error')).toHaveCount(0)
   expect((await (await request.get(`${api}/api/projects/${id}`)).json()).revision).toBe(1)
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
+  await page.getByText('Дополнительно', { exact: true }).click()
   const field = page.locator('[data-field="parameters.signDistancesMetres.d300"]')
   await field.fill('280')
   await page.keyboard.press('Tab')
@@ -1833,6 +1839,7 @@ test('editor shell keeps one recovery session, form input and history across scr
     buffer: Buffer.from(JSON.stringify(scheme)),
   })
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
+  await page.getByText('Дополнительно', { exact: true }).click()
   const d300 = page.locator('[data-field="parameters.signDistancesMetres.d300"]')
   await d300.fill('280')
   await expect(page.locator('.save-state')).toContainText(
@@ -1907,6 +1914,7 @@ test('an invalid buffer survives an independent edit; correcting a number create
   await expect(traffic).toHaveValue('277')
   await page.keyboard.press('Control+y')
   await expect(buffer).toHaveValue('18.5')
+  await page.getByText('Дополнительно', { exact: true }).click()
   const yellow = page.getByLabel('Жёлтый фон временных знаков')
   const wasYellow = await yellow.isChecked()
   await yellow.setChecked(!wasYellow)
@@ -2017,6 +2025,7 @@ test('post distance in metres drives the place on the sheet, the caption and the
 
   // Поле этапа 2 меняет подписи связанных стоек обоих подходов; место в ряду прежнее.
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
+  await page.getByText('Дополнительно', { exact: true }).click()
   await page.locator('[data-field="parameters.signDistancesMetres.d150"]').fill('180')
   await page.keyboard.press('Tab')
   await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()

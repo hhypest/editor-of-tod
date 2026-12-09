@@ -8,7 +8,13 @@ import { useCatalogRefreshStore } from '../../stores/catalog-refresh'
 import { templateLabel } from '../../domain/registry'
 import type { ReviewFinding, ReviewReport } from '../../application/review-report'
 import type { EditorWorkspaceCommands } from '../../composables/project-view-commands'
-import type { EditorView } from '../../presentation/editor-navigation'
+import StageNavigation from './StageNavigation.vue'
+import type { StageReadiness } from '../../presentation/review/stage-readiness'
+import {
+  editorStages,
+  type EditorStage,
+  type EditorView,
+} from '../../presentation/editor-navigation'
 import Pu66Linker from '../Pu66Linker.vue'
 import TemplateChoice from '../TemplateChoice.vue'
 import SchemeWorkspace from '../SchemeWorkspace.vue'
@@ -23,6 +29,7 @@ import SchemeDraftSheet from '../SchemeDraftSheet.vue'
 import ProjectDataInspector from '../ProjectDataInspector.vue'
 const props = defineProps<{
   setupOpen?: boolean
+  readiness: Record<EditorStage, StageReadiness>
   report: ReviewReport
   reloadPu66Status: () => Promise<void>
   commands: EditorWorkspaceCommands
@@ -70,9 +77,8 @@ const frontMetres = computed(
 const detailsMode = computed<'source' | 'geometry' | 'title'>(() =>
   activeView.value === 'source' ? 'source' : activeView.value === 'geometry' ? 'geometry' : 'title',
 )
-const inProject = computed(() =>
-  ['source', 'geometry', 'objects', 'review'].includes(activeView.value),
-)
+const activeStage = computed(() => editorStages.find((stage) => stage === activeView.value))
+const inProject = computed(() => !!activeStage.value)
 function historyKey(event: KeyboardEvent) {
   if (
     props.setupOpen ||
@@ -356,44 +362,13 @@ function inspectRoadNode(id: number) {
       :scheme="imported.scheme"
     />
 
-    <nav v-show="inProject" class="stage-controls" aria-label="Переход между этапами">
-      <button v-if="activeView === 'source'" type="button" @click="emit('show', 'projects')">
-        ← К проектам
-      </button>
-      <button v-if="activeView === 'geometry'" type="button" @click="emit('show', 'source')">
-        ← Исходные данные
-      </button>
-      <button v-if="activeView === 'objects'" type="button" @click="emit('show', 'geometry')">
-        ← Схема движения
-      </button>
-      <button v-if="activeView === 'review'" type="button" @click="emit('show', 'objects')">
-        ← Знаки и объекты
-      </button>
-      <button
-        v-if="activeView === 'source'"
-        type="button"
-        class="primary"
-        @click="emit('show', 'geometry')"
-      >
-        К схеме движения →
-      </button>
-      <button
-        v-if="activeView === 'geometry'"
-        type="button"
-        class="primary"
-        @click="emit('show', 'objects')"
-      >
-        К знакам и объектам →
-      </button>
-      <button
-        v-if="activeView === 'objects'"
-        type="button"
-        class="primary"
-        @click="emit('show', 'review')"
-      >
-        К проверке и листу →
-      </button>
-    </nav>
+    <StageNavigation
+      v-if="activeStage"
+      :stage="activeStage"
+      :remaining="readiness[activeStage]"
+      :pending="editorDirty"
+      @show="emit('show', $event)"
+    />
   </template>
 </template>
 
