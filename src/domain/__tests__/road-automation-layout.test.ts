@@ -3,8 +3,7 @@ import fixture from '../../../tests/fixtures/frozen/projects/project-v17-road-au
 import { importSchemeJson, exportSchemeJson } from '../import'
 import { prepareRoadAutomation, applyRoadAutomation } from '../../application/road-sheet-plan'
 import { roadAutomationCurrent } from '../road-automation-state'
-import { projectDraftSheet } from '../draft-sheet'
-import { drawSheet, objectsOutside, overlappingPosts } from '../sheet-drawing'
+import { projectDraftSheet, drawSheet, objectsOutside, overlappingPosts } from '../sheet'
 
 const distances = [15, 29, 30, 80, 83, 99, 100, 101, 120, 199, 200, 299, 300, 301]
 const sheetOptions = { signSizes: new Map(), catalogLabel: '', revisionLabel: '' }
