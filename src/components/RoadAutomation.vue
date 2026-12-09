@@ -3,12 +3,8 @@ import HelpLink from './HelpLink.vue'
 import { computed, ref, watch } from 'vue'
 import type { Scheme } from '../domain/model'
 import { useNormativeRules } from '../composables/useNormativeRules'
-import {
-  prepareRoadAutomation,
-  applyRoadAutomation,
-  type RoadPlan,
-  type RoadChoices,
-} from '../domain/road-automation'
+import { prepareRoadAutomation, applyRoadAutomation } from '../application/road-sheet-plan'
+import type { RoadPlan, RoadChoices } from '../domain/road-automation'
 import { hasLegacyRoadLayout, roadAutomationCurrentForRules } from '../domain/road-layout-readiness'
 const props = defineProps<{ scheme: Scheme; locked: boolean }>()
 const emit = defineEmits<{ apply: [scheme: Scheme] }>()

@@ -15,7 +15,12 @@ function register(
   }
 }
 
-register('shared', 'src/domain', 'public', 'number-format evidence-fingerprint zone-geometry')
+register(
+  'shared',
+  'src/domain',
+  'public',
+  'number-format evidence-fingerprint zone-geometry sheet-space',
+)
 register('shared', 'src/shared', 'public', 'diagnostic-data review-finding')
 register('shared', 'src/shared', 'private', 'diagnostic-files.generated')
 register('shared', 'server', 'public', 'transaction-runner storage-errors pdfjs')
@@ -24,7 +29,7 @@ register(
   'src/domain',
   'public',
   `
-  figure-dimensions road-layout-readiness model project-schema project-codec import create-scheme edit-details edit-history edit-placements edit-road-nodes
+  project-road-geometry figure-dimensions road-layout-readiness model project-schema project-codec import create-scheme edit-details edit-history edit-placements edit-road-nodes
   local-projects similar-project recovery placement-workspace placement-labels post-distance
   road-automation road-layout road-node-draft road-object-link-draft road-notes
   tee-proposals junction-warning-proposals template-rebuild template-profile work-conditions
@@ -46,8 +51,14 @@ register(
   'public',
   'project-document project-opening project-template-edit project-revisions recovery-contract recovery-session sign-pinning',
 )
-register('sheet', 'src/domain', 'public', 'draft-sheet sheet-drawing sheet-nodes road-sheet')
-register('sheet', 'src/domain', 'private', 'branch-post-geometry sheet-text')
+register('sheet', 'src/domain', 'public', 'sheet')
+register(
+  'sheet',
+  'src/domain',
+  'private',
+  'branch-post-geometry sheet-text draft-sheet sheet-drawing sheet-nodes road-sheet',
+)
+register('sheet', 'src/application', 'public', 'road-sheet-plan')
 register('review', 'src/application', 'public', 'review-report')
 register('review', 'src/domain', 'public', 'review-marks')
 register(

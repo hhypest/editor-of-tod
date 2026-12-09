@@ -7,7 +7,7 @@ import { renderComponent, content, nodes, dispatch } from './test-renderer'
 import { PROTOTYPE_RULES } from '../../domain/normative-rules'
 import { removePlacement } from '../../domain/edit-placements'
 import { importSchemeJson } from '../../domain/import'
-import { applyRoadAutomation, prepareRoadAutomation } from '../../domain/road-automation'
+import { applyRoadAutomation, prepareRoadAutomation } from '../../application/road-sheet-plan'
 const ruleRef = ref(structuredClone(PROTOTYPE_RULES))
 vi.mock('../../composables/useNormativeRules', () => ({
   useNormativeRules: () => ({ rules: ruleRef, loading: ref(false), error: ref(null) }),

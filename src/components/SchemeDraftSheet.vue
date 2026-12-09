@@ -16,17 +16,16 @@ import {
 import { templateLabel } from '../domain/registry'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import type { Scheme } from '../domain/model'
-import { projectDraftSheet } from '../domain/draft-sheet'
+import { drawableWithoutImage, drawnSignBase } from '../domain/sign-code'
 import {
-  drawableWithoutImage,
-  drawnSignBase,
+  projectDraftSheet,
   drawSheet,
   objectsOutside,
   overlappingPosts,
   SHEET_HEIGHT,
   SHEET_WIDTH,
   type SignSize,
-} from '../domain/sheet-drawing'
+} from '../domain/sheet'
 import { downloadBlob, sheetFileName, sheetToPng } from '../services/sheet-png'
 import { listDocuments } from '../services/local-documents'
 import {

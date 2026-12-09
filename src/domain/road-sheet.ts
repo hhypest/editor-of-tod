@@ -1,13 +1,10 @@
-import type { RoadNode } from './road-layout'
-import type { PostScale } from './post-distance'
-import type { ZoneAnchors } from './zone-geometry'
+import type { RoadSheet, RoadSheetNode } from './project-road-geometry'
+import { SHEET_WIDTH as WIDTH, SHEET_HEIGHT } from './sheet-space'
 import type { SheetNode } from './sheet-nodes'
 import { decimalComma } from './number-format'
 import { textWidth, wrapText } from './sheet-text'
 
 type Box = [number, number, number, number]
-export type RoadSheetNode = RoadNode & { x: number; coordinateOverflow: boolean }
-export type RoadSheet = { nodes: RoadSheetNode[]; anchors: ZoneAnchors }
 export type RoadSheetProblem = {
   code: string
   nodeIds: number[]
@@ -17,38 +14,10 @@ export type RoadSheetProblem = {
 export type RoadNodeBox = { id: number; branch: Box; caption: Box }
 
 // Conditional drawing units only. These widths/lengths are not physical dimensions or rules.
-const WIDTH = 1680
 const TOP = 380
 const BOTTOM = 540
 const BRANCH_TOP = 276
 const BRANCH_BOTTOM = 650
-
-/** D2: use the L0/E origin, never a work-front anchor or an inverted pixel-to-metre value. */
-export function projectRoadSheet(
-  nodes: readonly RoadNode[],
-  anchors: ZoneAnchors,
-  scale: Pick<PostScale, 'x'>,
-): RoadSheet {
-  return {
-    anchors: { ...anchors },
-    nodes: nodes.map((node) => {
-      const x =
-        node.sheetOffsetXSvg === null
-          ? anchors[node.position.from] +
-            scale.x(node.position.approach, node.position.metres) -
-            scale.x(node.position.approach, 0)
-          : anchors[node.position.from] + node.sheetOffsetXSvg
-      return {
-        ...node,
-        position: { ...node.position },
-        ...(node.kind === 'terminal-tee' ? { branchNames: { ...node.branchNames } } : {}),
-        // Non-finite extrapolation cannot be sent to SVG. Keep it visibly outside, with a blocker.
-        x: Number.isFinite(x) ? x : node.position.approach === 'left' ? -WIDTH : WIDTH * 2,
-        coordinateOverflow: !Number.isFinite(x),
-      }
-    }),
-  }
-}
 
 function intersects(a: Box, b: Box): boolean {
   return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
@@ -275,7 +244,7 @@ export function drawRoadSheet(sheet: RoadSheet): {
   for (const box of boxes) {
     if (
       [box.branch, box.caption].some(
-        ([x, y, w, h]) => x < 0 || y < 0 || x + w > WIDTH || y + h > 1188,
+        ([x, y, w, h]) => x < 0 || y < 0 || x + w > WIDTH || y + h > SHEET_HEIGHT,
       )
     )
       problem(

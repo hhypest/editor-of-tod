@@ -1,14 +1,16 @@
 import type { Scheme } from './model'
 import { schemeLayout } from './placement-workspace'
-import { projectDraftSheet } from './draft-sheet'
-import { branchPackingGeometry, drawSheet, SHEET_WIDTH } from './sheet-drawing'
+import { SHEET_WIDTH } from './sheet-space'
 import { roadAutomationBasis } from './road-automation-state'
 import { postMetres } from './post-distance'
 type Box = [number, number, number, number]
 const GAP = 8
 const BRANCH_SCALE = 0.6
 const SHEET_MARGIN = 10
-const sheetOptions = { signSizes: new Map(), catalogLabel: '', revisionLabel: '' }
+export type MeasureRoadLayout = (scheme: Scheme) => {
+  objectBoxes: ReadonlyArray<{ id: number; extent: Box }>
+  obstacles: Box[]
+}
 
 /** Between obstacle edges the same horizontal obstacles constrain the free height. */
 function fitBranchBox(
@@ -45,7 +47,7 @@ function fitBranchBox(
 
 /** Estimate the space needed beside each node using the same two bands and scaled extents
  * as the final drawing. The incoming row can use any width the branches do not need. */
-function branchClearances(s: Scheme, boxes: ReturnType<typeof drawSheet>['objectBoxes']) {
+function branchClearances(s: Scheme, boxes: ReturnType<MeasureRoadLayout>['objectBoxes']) {
   const extents = new Map(boxes.map((box) => [box.id, box.extent]))
   const occupied = new Map<number, Box[]>()
   const clearances = new Map<number, number>()
@@ -80,12 +82,12 @@ function branchClearances(s: Scheme, boxes: ReturnType<typeof drawSheet>['object
 }
 
 /** Conditional packing only: physical distances, codes, manual geometry and sources remain untouched. */
-export function packRoadAutomation(s: Scheme): Scheme {
+export function packRoadAutomation(s: Scheme, measure: MeasureRoadLayout): Scheme {
   const oldOffsets = s.roadLayout.automation!.nodeOffsets ?? []
   const oldPositions = s.roadLayout.automation!.layoutPositions ?? []
   const initialLayout = schemeLayout(s)
   const anchors = initialLayout.anchors
-  const initial = drawSheet(projectDraftSheet(s), sheetOptions)
+  const initial = measure(s)
   const clearances = branchClearances(s, initial.objectBoxes)
   const positions = [...oldPositions]
   const offsets = [...oldOffsets]
@@ -229,13 +231,13 @@ export function packRoadAutomation(s: Scheme): Scheme {
     },
   }
   s.roadLayout.automation!.basis = roadAutomationBasis(s, s.roadLayout.automation!.profile)
-  packBranchPosts(s)
+  packBranchPosts(s, measure)
   return s
 }
 
-function packBranchPosts(s: Scheme) {
-  const sheet = projectDraftSheet(s)
-  const nodes = new Map(sheet.roadSheet.nodes.map((node) => [node.id, node]))
+function packBranchPosts(s: Scheme, measure: MeasureRoadLayout) {
+  const layout = schemeLayout(s)
+  const nodes = new Map(layout.roadSheet.nodes.map((node) => [node.id, node]))
   const targets = new Set(
     s.roadLayout.links
       .filter(
@@ -248,9 +250,9 @@ function packBranchPosts(s: Scheme) {
       .map((link) => link.placementId),
   )
   if (!targets.size) return
-  const drawing = branchPackingGeometry(sheet, sheetOptions)
+  const drawing = measure(s)
   const extents = new Map(drawing.objectBoxes.map((item) => [item.id, item.extent]))
-  const posts = new Map(sheet.placements.map((post) => [post.id, post]))
+  const posts = new Map(s.placements.map((post) => [post.id, layout.coordinates(post)]))
   const occupied = [
     ...drawing.obstacles,
     ...drawing.objectBoxes.filter((item) => !targets.has(item.id)).map((item) => item.extent),

@@ -376,4 +376,14 @@ describe('vector A4 sheet', () => {
     expect(release).toContain('Утверждаю:')
     expect(release).toContain('Условные обозначения:')
   })
+  it('prints the single-regulator note and its source for B.34 in both output modes', () => {
+    const project = scheme()
+    project.parameters.regulation.mode = 'one'
+    const sheet = projectDraftSheet(project)
+    for (const release of [false, true]) {
+      const printed = texts(drawSheet(sheet, { ...options, release }).nodes).join(' ')
+      expect(printed).toContain('Пропуск транспорта регулирует один регулировщик')
+      expect(printed).toContain('13.7.5')
+    }
+  })
 })

@@ -31,30 +31,27 @@ describe('capability boundaries', () => {
       ['src/App.vue', '<script setup>import "@/application/review-report"</script>'],
       ['src/application/review-report.ts', 'import "../domain/review-scheme"'],
       ['src/domain/review-scheme.ts', ''],
-      ['src/domain/draft-sheet.ts', ''],
+      ['src/domain/sheet.ts', ''],
     ])
     expect(architectureProblems(sources)).toEqual([])
     sources.set('src/App.vue', '<script setup>import "@/domain/review-scheme"</script>')
-    sources.set('src/application/review-report.ts', 'import "../domain/draft-sheet"')
+    sources.set('src/application/review-report.ts', 'import "../domain/sheet"')
     expect(architectureProblems(sources)).toEqual([
       'src/App.vue: imports private review module src/domain/review-scheme.ts',
-      'src/application/review-report.ts: forbidden capability dependency review -> sheet via src/domain/draft-sheet.ts',
+      'src/application/review-report.ts: forbidden capability dependency review -> sheet via src/domain/sheet.ts',
     ])
   })
 
   it('finds a capability cycle between public entries even when the file graph is acyclic', () => {
     const sources = new Map([
-      ['src/domain/draft-sheet.ts', 'import "./model"'],
+      ['src/domain/sheet.ts', 'import "./model"'],
       ['src/domain/model.ts', ''],
       ['src/domain/create-scheme.ts', 'export * from "./sheet-nodes"'],
       ['src/domain/sheet-nodes.ts', ''],
     ])
     expect(architectureProblems(sources)).toContain('Capability cycle: project -> sheet -> project')
     sources.set('src/domain/create-scheme.ts', '')
-    sources.set(
-      'src/components/Drawing.vue',
-      '<script setup>import "@/domain/draft-sheet"</script>',
-    )
+    sources.set('src/components/Drawing.vue', '<script setup>import "@/domain/sheet"</script>')
     expect(architectureProblems(sources)).toEqual([])
   })
 
@@ -70,7 +67,7 @@ describe('capability boundaries', () => {
       'src/domain/model.ts: project imports a module outside the capability map: src/bridge.ts',
     )
     expect(problems).toContain(
-      'Unused capability exception (#258): src/components/SchemeWorkspace.vue -> src/domain/branch-post-geometry.ts',
+      'Unused capability exception (#259): server/composition-root.ts -> server/projects/project-repository.ts',
     )
   })
 })
@@ -273,13 +270,31 @@ describe('resolved architecture checks', () => {
     ])
   })
 
+  it('keeps sheet projection public to adapters and private drawing out of project and review', () => {
+    const sources = new Map([
+      [
+        'src/components/SheetPreview.vue',
+        '<script setup lang="ts">import "../domain/sheet"; import "../domain/draft-sheet"</script>',
+      ],
+      ['src/domain/road-automation-layout.ts', 'import "./sheet"'],
+      ['src/domain/review-scheme.ts', 'import "./sheet"'],
+      ['src/domain/sheet.ts', 'export {}'],
+      ['src/domain/draft-sheet.ts', 'export {}'],
+    ])
+    expect(architectureProblems(sources)).toEqual([
+      'src/components/SheetPreview.vue: imports private sheet module src/domain/draft-sheet.ts',
+      'src/domain/review-scheme.ts: forbidden capability dependency review -> sheet via src/domain/sheet.ts',
+      'src/domain/road-automation-layout.ts: forbidden capability dependency project -> sheet via src/domain/sheet.ts',
+    ])
+  })
+
   it('rejects an unresolved internal dependency and review-to-drawing import', () => {
     const sources = new Map([
       ['src/domain/review-scheme.ts', 'import "./sheet-drawing"; import "@/missing"'],
       ['src/domain/sheet-drawing.ts', 'export const node = {}'],
     ])
     expect(architectureProblems(sources)).toEqual([
-      'src/domain/review-scheme.ts: forbidden capability dependency review -> sheet via src/domain/sheet-drawing.ts',
+      'src/domain/review-scheme.ts: imports private sheet module src/domain/sheet-drawing.ts',
       'src/domain/review-scheme.ts: review imports sheet drawing',
       'src/domain/review-scheme.ts: unresolved local import @/missing',
     ])

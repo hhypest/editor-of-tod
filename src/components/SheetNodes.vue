@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { drawnSignBase, type SheetNode } from '../domain/sheet-drawing'
+import { drawnSignBase } from '../domain/sign-code'
+import type { SheetNode } from '../domain/sheet'
 import SheetSign from './SheetSign.vue'
 
 const props = defineProps<{

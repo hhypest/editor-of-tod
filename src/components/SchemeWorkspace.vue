@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import TermHint from './TermHint.vue'
 import HelpLink from './HelpLink.vue'
-import { roadDrawingNodes } from '../domain/road-automation-state'
 import SignPalette from './SignPalette.vue'
 import { useWorkspaceSignPalette } from '../composables/useWorkspaceSignPalette'
 import { listSigns, type SignSummary } from '../services/local-signs'
@@ -20,8 +19,8 @@ import type { Scheme } from '../domain/model'
 import { figureDimensions } from '../domain/figure-dimensions'
 import { templateLabel } from '../domain/registry'
 import { useNormativeRules } from '../composables/useNormativeRules'
-import { projectRoadSheet, drawRoadSheet } from '../domain/road-sheet'
-import { branchInstallationCaption } from '../domain/branch-post-geometry'
+import { drawRoadSheet } from '../domain/sheet'
+import { branchInstallationCaption } from '../domain/project-road-geometry'
 import SheetNodes from './SheetNodes.vue'
 import RoadworkSymbol from './RoadworkSymbol.vue'
 import SignPreview from './SignPreview.vue'
@@ -66,11 +65,7 @@ const {
   drop,
 } = useWorkspaceSignPalette(props, activeSigns, (scheme) => emit('apply', scheme))
 const layout = computed(() => schemeLayout(props.scheme))
-const roadDrawing = computed(() =>
-  drawRoadSheet(
-    projectRoadSheet(roadDrawingNodes(props.scheme), layout.value.anchors, layout.value.scale),
-  ),
-)
+const roadDrawing = computed(() => drawRoadSheet(layout.value.roadSheet))
 const anchors = computed(() => layout.value.anchors)
 const { rules } = useNormativeRules()
 const dimensions = computed(() => figureDimensions(props.scheme, rules.value))
