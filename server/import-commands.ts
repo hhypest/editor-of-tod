@@ -1,12 +1,8 @@
-import type { Pu66ImportService } from './pu66/import-service.ts'
-import type { SignCatalogRepository } from './signs/catalog-repository.ts'
+import type { Pu66CliCommands } from './pu66/storage.ts'
+import type { SignImportCommands } from './signs/import-commands.ts'
 
-/** Commands used by the existing CLI; no HTTP or storage lifecycle. */
-export interface ImportCliStorage {
+/** Only the commands needed by the file import CLI. */
+export interface ImportCliStorage
+  extends Pu66CliCommands, Pick<SignImportCommands, 'planSigns' | 'importSigns' | 'createBackup'> {
   readonly backupDirectory: string
-  planPu66: Pu66ImportService['plan']
-  importPu66: Pu66ImportService['record']
-  planSigns: SignCatalogRepository['plan']
-  importSigns: SignCatalogRepository['import']
-  createBackup(): Promise<string>
 }

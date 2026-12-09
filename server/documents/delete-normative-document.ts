@@ -1,22 +1,25 @@
 import type { NormativeDocumentRepository } from './normative-document-repository.ts'
 import type { DocumentTextRepository } from './document-text-repository.ts'
 import type { ParameterConfirmationRepository } from '../parameters/confirmation-repository.ts'
-import type { SignCatalogDocumentReferences } from '../signs/document-references.ts'
 import type { TransactionRunner } from '../transaction-runner.ts'
 import { DocumentInUse } from './errors.ts'
+
+export interface SignDocumentUsage {
+  countBatches(documentId: number): number
+}
 
 export class DeleteNormativeDocument {
   private readonly documents: Pick<NormativeDocumentRepository, 'get' | 'list' | 'delete'>
   private readonly text: Pick<DocumentTextRepository, 'delete'>
   private readonly confirmations: Pick<ParameterConfirmationRepository, 'countForDocument'>
-  private readonly signs: Pick<SignCatalogDocumentReferences, 'countBatches'>
+  private readonly signs: SignDocumentUsage
   private readonly transactions: TransactionRunner
 
   constructor(
     documents: Pick<NormativeDocumentRepository, 'get' | 'list' | 'delete'>,
     text: Pick<DocumentTextRepository, 'delete'>,
     confirmations: Pick<ParameterConfirmationRepository, 'countForDocument'>,
-    signs: Pick<SignCatalogDocumentReferences, 'countBatches'>,
+    signs: SignDocumentUsage,
     transactions: TransactionRunner,
   ) {
     this.documents = documents

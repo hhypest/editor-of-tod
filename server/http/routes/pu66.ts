@@ -1,4 +1,4 @@
-import type { Pu66Summary, Pu66Scheme, Pu66Norms } from '../../pu66/repository.ts'
+import type { Pu66CardReader } from '../../pu66/storage.ts'
 import { pu66LifecycleWriteSchema, type Pu66Status } from '../../../src/domain/pu66-lifecycle.ts'
 import {
   pu66VerificationWriteSchema,
@@ -19,11 +19,7 @@ import { decodeKey } from '../path.ts'
 import type { RouteHandler } from '../route.ts'
 
 export interface Pu66RouteDependencies {
-  cards: {
-    list(includeExcluded?: boolean): Pu66Summary[]
-    getNorms(key: string): Pu66Norms | null
-    getScheme(key: string): Pu66Scheme | null
-  }
+  cards: Pu66CardReader
   lifecycle: {
     getStatus(key: string): Pu66Status | null
     list(key: string): Array<NonNullable<Pu66Status['event']>> | null

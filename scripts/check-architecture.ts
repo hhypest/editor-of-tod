@@ -5,7 +5,6 @@ import ts from 'typescript'
 import { parse as parseSfc } from '@vue/compiler-sfc'
 import { externalImportRules, localImportRules, moduleLayers } from './architecture-policy.ts'
 import { capabilityFile, dependencies, capabilityInventoryProblems } from './capability-policy.ts'
-import { capabilityExceptions } from './capability-exceptions.ts'
 
 const moduleExtensions = ['.ts', '.tsx', '.mts', '.cts', '.vue', '.js', '.jsx', '.mjs', '.cjs']
 const isModule = (path: string) => moduleExtensions.some((extension) => path.endsWith(extension))
@@ -124,11 +123,6 @@ export function architectureProblems(
 function capabilityProblems(graph: ReadonlyMap<string, string[]>, completeTree: boolean) {
   const problems: string[] = []
   const capabilityGraph = new Map<string, Set<string>>()
-  const exceptions = new Map<string, number>(
-    capabilityExceptions.flatMap(([issue, from, targets]) =>
-      targets.map((to) => [`${from} -> ${to}`, issue] as const),
-    ),
-  )
   for (const [path, edges] of graph) {
     const from = capabilityFile(path)?.owner
     for (const edge of edges) {
@@ -141,16 +135,11 @@ function capabilityProblems(graph: ReadonlyMap<string, string[]>, completeTree: 
       if (target.owner === from) continue
       const forbiddenDirection = from && !dependencies[from].includes(target.owner)
       if (!target.public || forbiddenDirection) {
-        const key = `${path} -> ${edge}`
-        const grandfathered = exceptions.delete(key)
-        if (!grandfathered)
-          problems.push(
-            !target.public
-              ? `${path}: imports private ${target.owner} module ${edge}`
-              : `${path}: forbidden capability dependency ${from} -> ${target.owner} via ${edge}`,
-          )
-        // Only the recorded reverse edge is exempt from the module cycle graph.
-        if (grandfathered && forbiddenDirection) continue
+        problems.push(
+          !target.public
+            ? `${path}: imports private ${target.owner} module ${edge}`
+            : `${path}: forbidden capability dependency ${from} -> ${target.owner} via ${edge}`,
+        )
       }
       if (from) {
         const targets = capabilityGraph.get(from) ?? new Set<string>()
@@ -159,11 +148,7 @@ function capabilityProblems(graph: ReadonlyMap<string, string[]>, completeTree: 
       }
     }
   }
-  if (completeTree) {
-    problems.push(...capabilityInventoryProblems(graph))
-    for (const [edge, issue] of exceptions)
-      problems.push(`Unused capability exception (#${issue}): ${edge}`)
-  }
+  if (completeTree) problems.push(...capabilityInventoryProblems(graph))
   return [...problems, ...cycles(capabilityGraph, 'Capability cycle')]
 }
 

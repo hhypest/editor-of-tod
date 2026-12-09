@@ -55,7 +55,7 @@ describe('capability boundaries', () => {
     expect(architectureProblems(sources)).toEqual([])
   })
 
-  it('checks ownership, outgoing imports and obsolete exceptions on a complete tree', () => {
+  it('checks ownership, outgoing imports and missing inventory entries on a complete tree', () => {
     const sources = new Map([
       ['src/domain/new-feature.ts', ''],
       ['src/domain/model.ts', 'import "../bridge"'],
@@ -66,9 +66,7 @@ describe('capability boundaries', () => {
     expect(problems).toContain(
       'src/domain/model.ts: project imports a module outside the capability map: src/bridge.ts',
     )
-    expect(problems).toContain(
-      'Unused capability exception (#259): server/composition-root.ts -> server/projects/project-repository.ts',
-    )
+    expect(problems).toContain('server/projects/storage.ts: capability policy names a missing file')
   })
 })
 

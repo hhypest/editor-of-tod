@@ -1,36 +1,19 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { MAX_LOCAL_PROJECT_BYTES } from '../../../src/domain/local-projects.ts'
-import {
-  recoveryDeleteSchema,
-  type RecoveryRecord,
-  type RecoverySummary,
-} from '../../../src/domain/recovery.ts'
+import { recoveryDeleteSchema } from '../../../src/domain/recovery.ts'
 import {
   recoveryClaimSchema,
   recoveryOwnerSchema,
   recoveryTransferSchema,
 } from '../../../src/application/recovery-contract.ts'
-import type {
-  ClaimRecovery,
-  OwnedRecovery,
-  SaveRecovery,
-  DeleteRecovery,
-} from '../../recovery/recovery-repository.ts'
+import type { RecoveryStorage } from '../../projects/storage.ts'
 import { RequestError } from '../request-error.ts'
 import { json, readJson } from '../json.ts'
 import { projectId } from '../path.ts'
 import type { RouteHandler } from '../route.ts'
 
-export interface RecoveryRouteStorage {
-  list(): RecoverySummary[]
-  get(sessionId: string, access?: { ownerId?: string }): RecoveryRecord | null
-  claim(command: ClaimRecovery): RecoveryRecord
-  renew(command: OwnedRecovery): void
-  release(command: OwnedRecovery): void
-  save(command: SaveRecovery): RecoveryRecord
-  delete(command: DeleteRecovery): void
-}
+export type RecoveryRouteStorage = RecoveryStorage
 
 export function createRecoveryRoutes(recovery: RecoveryRouteStorage): RouteHandler {
   return async (req, res, url) => {

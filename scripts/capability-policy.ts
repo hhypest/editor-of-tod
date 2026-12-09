@@ -88,9 +88,10 @@ register(
 register('signs', 'src/domain', 'public', 'sign-code')
 register('pu66', 'server', 'public', 'pu66 pu66-lifecycle pu66-web-import')
 register('signs', 'server', 'public', 'signs sign-pdf sign-pdf-import sign-web-import')
+register('project', 'server/projects', 'public', 'storage')
 register('project', 'server/projects', 'private', 'project-repository project-source-store')
 register('project', 'server/recovery', 'private', 'recovery-repository')
-register('normative', 'server/documents', 'public', 'errors')
+register('normative', 'server/documents', 'public', 'errors storage')
 register(
   'normative',
   'server/documents',
@@ -98,19 +99,16 @@ register(
   'delete-normative-document document-text-repository normative-document-repository normative-document-service',
 )
 register('normative', 'server/parameters', 'private', 'confirmation-repository')
-register('pu66', 'server/pu66', 'public', 'errors')
+register('pu66', 'server/pu66', 'public', 'errors storage')
 register(
   'pu66',
   'server/pu66',
   'private',
   'import-repository import-service key-resolver lifecycle-repository lifecycle-service repository verification-repository',
 )
-register(
-  'signs',
-  'server/signs',
-  'private',
-  'catalog-repository document-references import-commands',
-)
+register('signs', 'server/signs', 'private', 'catalog-repository document-references')
+
+register('signs', 'server/signs', 'public', 'storage import-commands')
 
 const protectedDirectories =
   /^(?:src\/(?:domain|application|shared)\/|server\/(?:projects|recovery|documents|parameters|pu66|signs)\/)/

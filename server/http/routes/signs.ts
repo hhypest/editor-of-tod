@@ -1,4 +1,4 @@
-import type { SignCatalogRepository } from '../../signs/catalog-repository.ts'
+import type { SignCatalogRead } from '../../signs/storage.ts'
 import type { SignImportCommands } from '../../signs/import-commands.ts'
 import {
   applySignUpload,
@@ -12,7 +12,7 @@ import { sendCachedPng } from '../binary.ts'
 import type { RouteHandler } from '../route.ts'
 
 export interface SignRouteDependencies {
-  catalog: Pick<SignCatalogRepository, 'list' | 'latest' | 'getMetadata' | 'getPng'>
+  catalog: SignCatalogRead
   importCommands: Omit<SignImportCommands, 'getDocumentPdf'>
 }
 
