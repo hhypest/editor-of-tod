@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { openTestApplication } from './test-application'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
@@ -179,7 +180,7 @@ describe('recovery ownership', () => {
     raw.close()
     const migrated = openTestApplication(path)
     try {
-      expect(migrated.runtime.schemaVersion()).toBe(13)
+      expect(migrated.runtime.schemaVersion()).toBe(SCHEMA_VERSION)
       expect(migrated.recovery.list()).toMatchObject([{ active: false, version: 1 }])
       expect(
         migrated.recovery.claim({

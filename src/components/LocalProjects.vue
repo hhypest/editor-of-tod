@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { templateLabel } from '../domain/registry'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import type { ProjectRevision, ProjectSummary } from '../domain/local-projects'
 import { exportSchemeJson } from '../domain/import'
-import { getLocalRevision, listLocalProjects, listLocalRevisions } from '../services/local-projects'
+import { similarProjectSettings, type SimilarProjectSettings } from '../domain/similar-project'
+import {
+  getLocalProject,
+  manageLocalProject,
+  getLocalRevision,
+  listLocalProjects,
+  listLocalRevisions,
+} from '../services/local-projects'
 
 const props = defineProps<{
   activeId: string | null
@@ -14,6 +21,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   open: [id: string]
   restore: [id: string, sourceRevision: number, expectedRevision: number]
+  similar: [settings: SimilarProjectSettings]
   create: []
 }>()
 
@@ -24,6 +32,73 @@ const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 const query = ref('')
+const archive = ref(false)
+const sort = ref<'recent' | 'oldest' | 'variant'>('recent')
+const variant = ref('')
+const editing = ref<ProjectSummary | null>(null)
+const note = ref('')
+let generation = 0
+onScopeDispose(() => {
+  generation++
+})
+function selectArchive(value: boolean) {
+  if (archive.value === value) return
+  archive.value = value
+  editing.value = null
+  historyId.value = null
+}
+function editNote(project: ProjectSummary) {
+  editing.value = project
+  note.value = project.note
+}
+async function changeProject(
+  project: ProjectSummary,
+  change: Parameters<typeof manageLocalProject>[1],
+) {
+  if (busy.value || props.locked) return
+  if (
+    change.action === 'archive' &&
+    !window.confirm(
+      'Перенести проект «' +
+        project.referenceId +
+        '» в архив? Программа сначала сохранит резервную копию базы. Все версии проекта можно вернуть из архива.',
+    )
+  )
+    return
+  busy.value = true
+  notice.value = error.value = ''
+  try {
+    const receipt = await manageLocalProject(project, change)
+    editing.value = null
+    notice.value = receipt.backup
+      ? 'Проект перенесён в архив. Резервная копия: ' + receipt.backup
+      : change.action === 'note'
+        ? 'Заметка сохранена.'
+        : 'Проект возвращён в «Мои проекты».'
+    await load()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Не удалось изменить проект.'
+  } finally {
+    busy.value = false
+  }
+}
+async function startSimilar(project: ProjectSummary) {
+  if (busy.value || props.locked) return
+  const started = generation
+  busy.value = true
+  notice.value = error.value = ''
+  try {
+    const record = await getLocalProject(project.id)
+    if (started !== generation || props.locked) return
+    if (record.revision !== project.revision)
+      throw new Error('Проект изменился. Обновите список и выберите проект снова.')
+    emit('similar', similarProjectSettings(record.scheme))
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Не удалось открыть исходный проект.'
+  } finally {
+    if (started === generation) busy.value = false
+  }
+}
 
 /** Поиск по словам: каждое слово запроса должно встретиться в сведениях проекта. */
 const visible = computed(() => {
@@ -32,23 +107,37 @@ const visible = computed(() => {
     .replace(/ё/g, 'е')
     .split(/\s+/)
     .filter(Boolean)
-  if (!words.length) return projects.value
-  return projects.value.filter((project) => {
-    const text = [
-      project.referenceId,
-      project.locationText,
-      project.crossingLocation,
-      project.roadName,
-      project.directionLeft,
-      project.directionRight,
-      project.workDescription,
-      templateLabel(project.templateCode),
-    ]
-      .join(' ')
-      .toLocaleLowerCase('ru-RU')
-      .replace(/ё/g, 'е')
-    return words.every((word) => text.includes(word))
-  })
+  return projects.value
+    .filter((project) => {
+      if (
+        Boolean(project.archivedAt) !== archive.value ||
+        (variant.value && project.templateCode !== variant.value)
+      )
+        return false
+      const text = [
+        project.note,
+        project.referenceId,
+        project.locationText,
+        project.crossingLocation,
+        project.roadName,
+        project.directionLeft,
+        project.directionRight,
+        project.workDescription,
+        templateLabel(project.templateCode),
+      ]
+        .join(' ')
+        .toLocaleLowerCase('ru-RU')
+        .replace(/ё/g, 'е')
+      return words.every((word) => text.includes(word))
+    })
+    .sort(
+      (a, b) =>
+        (sort.value === 'variant' ? a.templateCode.localeCompare(b.templateCode) : 0) ||
+        (sort.value === 'oldest'
+          ? a.updatedAt.localeCompare(b.updatedAt)
+          : b.updatedAt.localeCompare(a.updatedAt)) ||
+        a.id.localeCompare(b.id),
+    )
 })
 
 function versionsLabel(count: number): string {
@@ -66,17 +155,25 @@ function versionsLabel(count: number): string {
 async function load(): Promise<void> {
   busy.value = true
   error.value = ''
+  const request = ++generation
   try {
-    projects.value = await listLocalProjects()
-    if (historyId.value) {
-      revisions.value = projects.value.some((project) => project.id === historyId.value)
-        ? await listLocalRevisions(historyId.value)
-        : []
+    const result = await listLocalProjects()
+    if (request !== generation) return
+    projects.value = result
+    const selected = historyId.value
+    if (selected) {
+      const row = result.find((project) => project.id === selected && !project.archivedAt)
+      const history = row ? await listLocalRevisions(selected) : []
+      if (request === generation && selected === historyId.value) {
+        revisions.value = history
+        if (!row) historyId.value = null
+      }
     }
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Не удалось загрузить список проектов.'
+    if (request === generation)
+      error.value = cause instanceof Error ? cause.message : 'Не удалось загрузить список проектов.'
   } finally {
-    busy.value = false
+    if (request === generation) busy.value = false
   }
 }
 
@@ -146,6 +243,24 @@ function dateLabel(value: string): string {
       Проекты, сохранённые на этом компьютере. Нажмите «Открыть», чтобы продолжить работу. Каждое
       сохранение хранится отдельной версией — к любой из них можно вернуться.
     </p>
+    <div class="toolbar" role="group" aria-label="Список проектов">
+      <button
+        type="button"
+        :aria-pressed="!archive"
+        :disabled="busy || locked"
+        @click="selectArchive(false)"
+      >
+        Действующие
+      </button>
+      <button
+        type="button"
+        :aria-pressed="archive"
+        :disabled="busy || locked"
+        @click="selectArchive(true)"
+      >
+        Архив
+      </button>
+    </div>
     <div class="toolbar">
       <label class="search"
         >Найти проект
@@ -155,6 +270,22 @@ function dateLabel(value: string): string {
           placeholder="Переезд, участок, дорога или направление"
           autocomplete="off"
       /></label>
+      <label
+        >Вариант
+        <select v-model="variant" aria-label="Вариант">
+          <option value="">Все варианты</option>
+          <option value="b33">Б.33</option>
+          <option value="b34">Б.34</option>
+        </select></label
+      >
+      <label
+        >Сортировка
+        <select v-model="sort">
+          <option value="recent">Сначала новые</option>
+          <option value="oldest">Сначала старые</option>
+          <option value="variant">По варианту</option>
+        </select></label
+      >
       <button type="button" class="quiet" :disabled="busy || locked" @click="load">
         Обновить список
       </button>
@@ -162,7 +293,7 @@ function dateLabel(value: string): string {
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="hint" role="status">{{ notice }}</p>
     <p v-if="busy && !projects.length" class="hint" role="status">Загружаю список проектов…</p>
-    <div v-else-if="!projects.length" class="empty">
+    <div v-else-if="!projects.length && !archive" class="empty">
       <p>Сохранённых проектов пока нет.</p>
       <p class="hint">
         Начните новый проект по карточке ПУ-66 — после первого сохранения он появится здесь.
@@ -170,7 +301,13 @@ function dateLabel(value: string): string {
       <button type="button" class="primary" @click="emit('create')">Новый проект</button>
     </div>
     <p v-else-if="!visible.length" class="hint" role="status">
-      Ничего не найдено по запросу «{{ query.trim() }}».
+      {{
+        query.trim()
+          ? 'Ничего не найдено по запросу «' + query.trim() + '».'
+          : archive
+            ? 'В архиве нет проектов с выбранными условиями.'
+            : 'Нет действующих проектов с выбранными условиями.'
+      }}
     </p>
     <ul v-else class="project-list">
       <li
@@ -195,11 +332,15 @@ function dateLabel(value: string): string {
             </template>
           </p>
           <p v-if="project.workDescription" class="line">Работы: {{ project.workDescription }}</p>
+          <p v-if="project.note" class="line project-note">Заметка: {{ project.note }}</p>
+          <p v-if="project.archivedAt" class="line">
+            В архиве с {{ dateLabel(project.archivedAt) }}
+          </p>
           <p class="meta">
             Изменён {{ dateLabel(project.updatedAt) }} · {{ versionsLabel(project.revision) }}
           </p>
         </div>
-        <div class="actions">
+        <div v-if="!archive" class="actions">
           <button
             type="button"
             class="primary"
@@ -216,7 +357,45 @@ function dateLabel(value: string): string {
           >
             {{ historyId === project.id ? 'Скрыть версии' : 'Версии' }}
           </button>
+          <button type="button" :disabled="busy || locked" @click="startSimilar(project)">
+            Создать похожий
+          </button>
+          <button type="button" :disabled="busy || locked" @click="editNote(project)">
+            Заметка
+          </button>
+          <button
+            type="button"
+            :disabled="busy || locked"
+            @click="changeProject(project, { action: 'archive' })"
+          >
+            В архив
+          </button>
         </div>
+        <div v-else class="actions">
+          <button
+            type="button"
+            :disabled="busy || locked"
+            @click="changeProject(project, { action: 'unarchive' })"
+          >
+            Вернуть из архива
+          </button>
+        </div>
+        <form
+          v-if="editing?.id === project.id"
+          class="history"
+          @submit.prevent="changeProject(editing, { action: 'note', note })"
+        >
+          <label
+            >Заметка к проекту<textarea
+              v-model="note"
+              maxlength="2000"
+              rows="3"
+              :disabled="busy || locked"
+            />
+          </label>
+          <button type="submit" :disabled="busy || locked">Сохранить заметку</button>
+          <button type="button" :disabled="busy" @click="editing = null">Отмена</button>
+        </form>
         <div v-if="historyId === project.id" class="history">
           <p v-if="activeId !== project.id || activeRevision !== project.revision" class="hint">
             Чтобы вернуться к прежней версии, сначала откройте последнюю версию проекта. Возврат
@@ -308,7 +487,7 @@ h2 {
 }
 .project-list > li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.4rem 1rem;
   margin-bottom: 0.7rem;
   padding: 0.85rem 1rem;
@@ -347,6 +526,28 @@ h2 {
 .meta {
   color: var(--color-text-muted);
   font-size: 0.85rem;
+}
+.toolbar [aria-pressed='true'] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+select,
+textarea {
+  font: inherit;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.35rem;
+  padding: 0.45rem;
+}
+textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0.35rem 0;
+}
+.project-note {
+  white-space: pre-wrap;
 }
 .actions {
   display: flex;

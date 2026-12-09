@@ -2246,3 +2246,121 @@ test('stage 2 edits rebuild a built template in one undoable step and report the
   await expect(notice).toHaveCount(0)
   expect(await count()).toBe(built)
 })
+
+test('manages local projects and starts a fresh scheme for a different crossing', async ({
+  page,
+  request,
+}) => {
+  await importSampleCards(request)
+  const tag = 'И9 ' + randomUUID().slice(0, 8)
+  const original = importSchemeJson(
+    readFileSync('tests/fixtures/legacy-b34-manual.json', 'utf8'),
+  ).scheme
+  original.id = randomUUID()
+  original.crossing.referenceId = '90001:12:3'
+  original.parameters.locationText = tag + ' первый'
+  original.parameters.workConditions = {
+    kind: 'short',
+    durationHours: 4,
+    daylight: 'day',
+    sectionMetres: 48,
+    regulatorsPresent: true,
+  }
+  original.parameters.regulation.hourly = '310'
+  original.reviewMarks = {
+    synthetic: { markedAt: '2026-10-01T10:00:00.000Z', fingerprint: 'a'.repeat(16) },
+  }
+  const headers = { Origin: origin }
+  const save = async (scheme: typeof original) =>
+    expect(
+      (
+        await request.put(api + '/api/projects/' + scheme.id, {
+          headers,
+          data: { scheme, expectedRevision: 0 },
+        })
+      ).ok(),
+    ).toBe(true)
+  await save(original)
+  const second = importSchemeJson(readFileSync('tests/fixtures/manual-v1.json', 'utf8')).scheme
+  second.id = randomUUID()
+  second.parameters.locationText = tag + ' второй'
+  await save(second)
+  await page.goto('/')
+  await page
+    .getByRole('group', { name: 'Способ открытия проекта' })
+    .getByRole('button', { name: 'Мои проекты' })
+    .click()
+  const list = page.locator('.project-list > li')
+  await page.getByLabel('Найти проект').fill(tag)
+  await expect(list).toHaveCount(2)
+  await expect(list.first()).toContainText('второй')
+  await page.getByLabel('Сортировка').selectOption('oldest')
+  await expect(list.first()).toContainText('первый')
+  await page.getByLabel('Сортировка').selectOption('variant')
+  await expect(list.first()).toContainText('Б.33')
+  await page.getByLabel('Вариант', { exact: true }).selectOption('b34')
+  await expect(list).toHaveCount(1)
+  await list.getByRole('button', { name: 'Заметка' }).click()
+  await page.getByLabel('Заметка к проекту').fill('Работа в дневное окно')
+  await page.getByRole('button', { name: 'Сохранить заметку' }).click()
+  await expect(list).toContainText('Работа в дневное окно')
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await list.getByRole('button', { name: 'В архив', exact: true }).click()
+  await expect(list).toHaveCount(1)
+  page.once('dialog', (dialog) => dialog.accept())
+  await list.getByRole('button', { name: 'В архив', exact: true }).click()
+  await expect(page.getByText(/Проект перенесён в архив. Резервная копия: registry-/)).toBeVisible()
+  await expect(list).toHaveCount(0)
+  await page.reload()
+  await page.getByRole('button', { name: 'Архив', exact: true }).click()
+  await page.getByLabel('Найти проект').fill(tag)
+  await expect(list).toContainText('Работа в дневное окно')
+  await list.getByRole('button', { name: 'Вернуть из архива' }).click()
+  await expect(list).toHaveCount(0)
+  await page.getByRole('button', { name: 'Действующие' }).click()
+  await list
+    .filter({ hasText: tag + ' первый' })
+    .getByRole('button', { name: 'Создать похожий' })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Создать похожий проект' })).toBeVisible()
+  const card = page.getByLabel('Локальная карточка')
+  await expect(card).toHaveValue('')
+  await expect(card.locator('option[value="90001:12:3"]')).toHaveCount(0)
+  await card.selectOption('90002:24:7')
+  await page.getByRole('button', { name: 'Далее', exact: true }).click()
+  await expect(page.getByLabel('Фронт работ, м')).toHaveValue('18')
+  await expect(page.getByLabel('Участок', { exact: true })).toHaveValue('')
+  await page.getByLabel('Вне населённого пункта').check()
+  await page.getByRole('button', { name: 'Далее', exact: true }).click()
+  await expect(
+    page.locator('[data-field="parameters.workConditions.durationHours"]:visible'),
+  ).toHaveValue('4')
+  await expect(page.getByLabel('Интенсивность в двух направлениях, авт./ч')).toHaveValue('')
+  await page.getByRole('button', { name: 'Создать проект без сборки' }).click()
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === 'PUT' && new URL(r.url()).pathname.startsWith('/api/projects/'),
+  )
+  await page.getByRole('button', { name: 'Сохранить проект', exact: true }).click()
+  const { scheme, revision } = await (await saved).json()
+  expect(scheme.id).not.toBe(original.id)
+  expect(revision).toBe(1)
+  expect(scheme).toMatchObject({
+    crossing: {
+      referenceId: '90002:24:7',
+      source: 'local-pu66',
+      snapshot: { revision: expect.any(Number) },
+    },
+    placements: [],
+    source: { kind: 'created-in-editor' },
+    signImages: { catalog: null, revisions: {} },
+    parameters: {
+      workConditions: { durationHours: 4, regulatorsPresent: false, sectionMetres: null },
+    },
+  })
+  expect(scheme.reviewMarks).toEqual({})
+  expect(scheme.roadLayout.nodes).toEqual([])
+  expect(scheme.titleBlock.developer.name).toBe('')
+  const source = await (await request.get(api + '/api/projects/' + original.id)).json()
+  expect(source.scheme.reviewMarks).toEqual(original.reviewMarks)
+  expect(source.revision).toBe(1)
+})

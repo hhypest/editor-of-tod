@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { openTestApplication } from './test-application'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -272,7 +273,7 @@ describe('private import formats', () => {
       expect(migrated.pu66.list()[0]?.verification).toBeNull()
       migrated.runtime.close()
       const current = new DatabaseSync(path)
-      expect(current.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+      expect(current.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
       current.close()
     } finally {
       rmSync(directory, { recursive: true, force: true })
@@ -424,7 +425,9 @@ describe('private import formats', () => {
       migrated.runtime.close()
 
       const database = new DatabaseSync(path)
-      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 13 })
+      expect(database.prepare('PRAGMA user_version').get()).toMatchObject({
+        user_version: SCHEMA_VERSION,
+      })
       expect(
         (database.prepare('PRAGMA table_info(signs)').all() as { name: string }[]).map(
           (column) => column.name,
@@ -498,7 +501,7 @@ describe('private import formats', () => {
         reopened.runtime.close()
       }
       const check = new DatabaseSync(path)
-      expect(check.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+      expect(check.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
       expect(check.prepare('PRAGMA foreign_key_check').all()).toEqual([])
       check.close()
     } finally {

@@ -52,14 +52,14 @@ describe('migration runner independently of RegistryStore', () => {
     db.exec('ROLLBACK')
   })
 
-  it.each([0, 1, 2, 12, 13])(
+  it.each([0, 1, 2, 12, 13, 14])(
     'upgrades schema %i with the original branch and backup policy',
     (version) => {
       const { directory, path, db, options } = fixture(version)
       const result = migrateDatabase(db, options)
       expect(readSchemaVersion(db)).toBe(SCHEMA_VERSION)
-      expect(result.migratedFrom).toBe(version > 0 && version < 13 ? version : null)
-      const backupRequired = version > 0 && version < 13 && version !== 2
+      expect(result.migratedFrom).toBe(version > 0 && version < SCHEMA_VERSION ? version : null)
+      const backupRequired = version > 0 && version < SCHEMA_VERSION && version !== 2
       expect(result.migrationBackup !== null).toBe(backupRequired)
       if (result.migrationBackup) {
         const backup = new DatabaseSync(join(directory, 'backups', result.migrationBackup), {
@@ -92,7 +92,7 @@ describe('migration runner independently of RegistryStore', () => {
       migratedFrom: 12,
       migrationBackup: null,
     })
-    expect(readSchemaVersion(db)).toBe(13)
+    expect(readSchemaVersion(db)).toBe(SCHEMA_VERSION)
     expect(clock).not.toHaveBeenCalled()
   })
 
@@ -107,7 +107,7 @@ describe('migration runner independently of RegistryStore', () => {
     expect(clock).not.toHaveBeenCalled()
     expect(readFileSync(path)).toEqual(before)
     expect(existsSync(join(directory, 'backups'))).toBe(false)
-    expect(readSchemaVersion(db)).toBe(14)
+    expect(readSchemaVersion(db)).toBe(SCHEMA_VERSION + 1)
   })
 
   it('does not change the schema when its required backup fails', () => {
@@ -146,7 +146,7 @@ describe('migration runner independently of RegistryStore', () => {
       backup.close()
     }
     expect(migrateDatabase(db, options).migratedFrom).toBe(12)
-    expect(readSchemaVersion(db)).toBe(13)
+    expect(readSchemaVersion(db)).toBe(SCHEMA_VERSION)
   })
 
   it('rejects a step that did not reach its declared version instead of reporting an upgrade', () => {
@@ -172,7 +172,7 @@ describe('migration runner independently of RegistryStore', () => {
     expect(readSchemaVersion(db)).toBe(2)
     expect(existsSync(join(directory, 'backups'))).toBe(false)
     expect(migrateDatabase(db, options)).toEqual({ migratedFrom: 2, migrationBackup: null })
-    expect(readSchemaVersion(db)).toBe(13)
+    expect(readSchemaVersion(db)).toBe(SCHEMA_VERSION)
     expect(existsSync(join(directory, 'backups'))).toBe(false)
     expect(readFileSync(path).includes(Buffer.from('fictional-v2-vector-marker'))).toBe(false)
   })

@@ -4,6 +4,7 @@ import {
   MAX_LOCAL_PROJECT_BYTES,
   type ProjectRecord,
   type ProjectRevision,
+  type ProjectManagementInput,
   type ProjectSummary,
 } from '../../src/domain/local-projects.ts'
 import { RevisionConflict, ProjectTooLarge } from '../storage-errors.ts'
@@ -49,19 +50,56 @@ export class ProjectRepository {
       .prepare(
         `SELECT id, reference_id AS referenceId, location_text AS locationText,
           template_code AS templateCode, revision, updated_at AS updatedAt,
+          COALESCE(note, '') AS note, archived_at AS archivedAt,
+          COALESCE(management_version, 0) AS managementVersion,
           ${summaryText('$.crossing.snapshot.location')} AS crossingLocation,
           ${summaryText('$.crossing.snapshot.roadName')} AS roadName,
           ${summaryText('$.parameters.directions.left')} AS directionLeft,
           ${summaryText('$.parameters.directions.right')} AS directionRight,
           ${summaryText('$.titleBlock.work.description')} AS workDescription
-          FROM project_drafts ORDER BY updated_at DESC, id`,
+          FROM project_drafts LEFT JOIN project_management USING(id) ORDER BY updated_at DESC, id`,
       )
       .all() as ProjectSummary[]
   }
 
+  async manage(id: string, input: ProjectManagementInput, createBackup: () => Promise<string>) {
+    const { change, expectedRevision, expectedManagementVersion } = input
+    const eligible = `FROM project_drafts LEFT JOIN project_management USING(id)
+      WHERE id = ? AND revision = ? AND COALESCE(management_version, 0) = ?
+      AND (archived_at IS NOT NULL) = ?`
+    const guard = [
+      id,
+      expectedRevision,
+      expectedManagementVersion,
+      Number(change.action === 'unarchive'),
+    ]
+    let backup: string | null = null
+    if (change.action === 'archive') {
+      if (!this.db.prepare('SELECT 1 ' + eligible).get(...guard)) throw new RevisionConflict()
+      backup = await createBackup()
+    }
+    const note = change.action === 'note' ? change.note : null
+    const archivedAt = change.action === 'archive' ? this.now() : null
+    // Recheck both versions in the write itself, including after a successful backup.
+    const result = this.db
+      .prepare(
+        `
+      INSERT INTO project_management(id, note, archived_at, management_version)
+      SELECT id, COALESCE(?, note, ''), ?, COALESCE(management_version, 0) + 1 ${eligible}
+      ON CONFLICT(id) DO UPDATE SET note = excluded.note, archived_at = excluded.archived_at,
+        management_version = excluded.management_version
+    `,
+      )
+      .run(note, archivedAt, ...guard)
+    if (!result.changes) throw new RevisionConflict()
+    return { backup }
+  }
+
   get(id: string): ProjectRecord | null {
     const row = this.db
-      .prepare('SELECT revision, scheme_json, updated_at FROM project_drafts WHERE id = ?')
+      .prepare(
+        'SELECT revision, scheme_json, updated_at FROM project_drafts LEFT JOIN project_management USING(id) WHERE id = ? AND archived_at IS NULL',
+      )
       .get(id) as ProjectRow | undefined
     return row
       ? {
@@ -105,8 +143,14 @@ export class ProjectRepository {
     this.db.exec('BEGIN IMMEDIATE')
     try {
       const previous = this.db
-        .prepare('SELECT revision, scheme_json, updated_at FROM project_drafts WHERE id = ?')
-        .get(checked.id) as ProjectRow | undefined
+        .prepare(
+          'SELECT revision, scheme_json, updated_at, archived_at FROM project_drafts LEFT JOIN project_management USING(id) WHERE id = ?',
+        )
+        .get(checked.id) as (ProjectRow & { archived_at: string | null }) | undefined
+      if (previous?.archived_at)
+        throw new RevisionConflict(
+          'Проект находится в архиве. Верните его в «Мои проекты» перед сохранением.',
+        )
       if ((previous?.revision ?? 0) !== expectedRevision) throw new RevisionConflict()
       // Снимок прежнего формата переписывается даже без правок: иначе после «Сохранить проект»
       // база сохранила бы прежний формат и сообщения о нём повторялись бы при каждом открытии.

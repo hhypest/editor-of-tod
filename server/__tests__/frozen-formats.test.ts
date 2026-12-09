@@ -185,7 +185,13 @@ describe('frozen files of previous formats', () => {
 
         if (from >= 4) {
           const [project] = store.projects.list()
-          expect(project).toMatchObject({ referenceId: 'TEST-001', revision: 2 })
+          expect(project).toMatchObject({
+            referenceId: 'TEST-001',
+            revision: 2,
+            archivedAt: null,
+            note: from >= 14 ? 'Учебная заметка' : '',
+            managementVersion: from >= 14 ? 1 : 0,
+          })
           // Редакция в базе не переписана: клиенту сообщается её исходный формат, чтобы при
           // открытии показать то же предупреждение о стойках, что и для файла.
           const storedVersion = store.projects.get(project!.id)!.storedSchemaVersion

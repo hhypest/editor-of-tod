@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -216,7 +217,7 @@ describe('document evidence storage without RegistryStore', () => {
       }).list(),
     ).toEqual([entry])
     expect(new NormativeDocumentRepository(reader, now).get(record.id)).toEqual(before)
-    expect(reader.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+    expect(reader.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
     expect(reader.prepare('PRAGMA foreign_key_check').all()).toEqual([])
   })
 

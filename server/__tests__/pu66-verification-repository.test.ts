@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -196,6 +197,6 @@ describe('PU-66 verification storage without RegistryStore', () => {
     db.exec('DROP TRIGGER fail_verification')
     journal.record(card.key, input)
     expect(journal.list(card.key)).toHaveLength(1)
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
   })
 })

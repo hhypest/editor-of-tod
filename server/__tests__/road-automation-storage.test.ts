@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
@@ -78,7 +79,7 @@ it('persists the full plan, detached manual edits and incomplete notes with hist
     expect(() => recovery.save({ input, ownerId })).toThrow(RevisionConflict)
     expect(projects.restore(base.id, 1, 3)).toMatchObject({ scheme: base, revision: 4 })
     expect(projects.getRevision(base.id, 2)?.scheme).toEqual(excluded)
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
   } finally {
     db.close()
   }

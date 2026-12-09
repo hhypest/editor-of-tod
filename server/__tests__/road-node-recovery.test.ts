@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
@@ -43,7 +44,7 @@ describe('recoverable road-node form on existing SQLite v13', () => {
       expect(saved.scheme).toEqual(scheme)
       expect(saved.placementDraft).toEqual(next)
       expect(saved.scheme.roadLayout.nodes).toEqual([])
-      expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+      expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
       expect(db.prepare('SELECT COUNT(*) AS count FROM project_sources').get()).toEqual({
         count: 1,
       })

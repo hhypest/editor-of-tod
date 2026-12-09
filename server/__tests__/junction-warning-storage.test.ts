@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
@@ -66,7 +67,7 @@ it('persists warning provenance, manual exclusions and incomplete input alongsid
     expect(() => recovery.save({ input, ownerId })).toThrow(RevisionConflict)
     expect(projects.restore(base.id, 1, 2)).toMatchObject({ scheme: base, revision: 3 })
     expect(projects.getRevision(base.id, 2)?.scheme).toEqual(excluded)
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
   } finally {
     db.close()
   }

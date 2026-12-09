@@ -13,6 +13,18 @@ export const projectRestoreSchema = z.strictObject({
   expectedRevision: z.number().int().positive(),
 })
 
+export const projectManagementSchema = z.strictObject({
+  expectedRevision: z.number().int().positive(),
+  expectedManagementVersion: z.number().int().nonnegative(),
+  change: z.discriminatedUnion('action', [
+    z.strictObject({ action: z.literal('note'), note: z.string().trim().max(2000) }),
+    z.strictObject({ action: z.literal('archive') }),
+    z.strictObject({ action: z.literal('unarchive') }),
+  ]),
+})
+export type ProjectManagementInput = z.infer<typeof projectManagementSchema>
+export const projectManagementReceipt = z.strictObject({ backup: z.string().nullable() })
+
 export const projectRecordSchema = z.strictObject({
   scheme: schemeSchema,
   revision: z.number().int().positive(),
@@ -37,6 +49,9 @@ export const projectSummarySchema = z.strictObject({
   directionLeft: z.string(),
   directionRight: z.string(),
   workDescription: z.string(),
+  note: z.string().default(''),
+  archivedAt: z.iso.datetime().nullable().default(null),
+  managementVersion: z.number().int().nonnegative().default(0),
 })
 
 export const projectRevisionSchema = projectRecordSchema.pick({ revision: true, updatedAt: true })

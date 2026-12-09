@@ -1,4 +1,6 @@
 import {
+  projectManagementReceipt,
+  type ProjectManagementInput,
   projectRecordSchema,
   projectRevisionSchema,
   projectSummarySchema,
@@ -64,6 +66,23 @@ export async function listLocalProjects(): Promise<ProjectSummary[]> {
 
 export async function getLocalProject(id: string): Promise<ProjectRecord> {
   return projectRecordSchema.parse(await request(url(id)))
+}
+
+export async function manageLocalProject(
+  project: ProjectSummary,
+  change: ProjectManagementInput['change'],
+) {
+  return projectManagementReceipt.parse(
+    await request(url(project.id) + '/management', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        expectedRevision: project.revision,
+        expectedManagementVersion: project.managementVersion,
+        change,
+      }),
+    }),
+  )
 }
 
 export async function listLocalRevisions(id: string): Promise<ProjectRevision[]> {

@@ -25,7 +25,7 @@ register(
   'public',
   `
   figure-dimensions road-layout-readiness model import create-scheme edit-details edit-history edit-placements edit-road-nodes
-  local-projects recovery placement-workspace placement-labels post-distance
+  local-projects similar-project recovery placement-workspace placement-labels post-distance
   road-automation road-layout road-node-draft road-object-link-draft road-notes
   tee-proposals junction-warning-proposals template-rebuild template-profile work-conditions
   link-pu66 decision-evidence template-placements title-block normative-defaults settlement-suggestion sign-images

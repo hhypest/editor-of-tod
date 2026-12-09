@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { openTestApplication, type TestApplication } from './test-application'
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { Server } from 'node:http'
@@ -84,6 +85,6 @@ describe('production bootstrap/import compatibility', () => {
     expect(readdirSync(directory)).not.toContain('registry.sqlite.instance.json')
     const reopened = openTestApplication(path)
     stores.push(reopened)
-    expect(reopened.runtime.schemaVersion()).toBe(13)
+    expect(reopened.runtime.schemaVersion()).toBe(SCHEMA_VERSION)
   })
 })

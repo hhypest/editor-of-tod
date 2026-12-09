@@ -2,6 +2,8 @@ import type { Scheme } from '../../../src/domain/model.ts'
 import {
   MAX_LOCAL_PROJECT_BYTES,
   projectRestoreSchema,
+  projectManagementSchema,
+  type ProjectManagementInput,
   projectWriteSchema,
   type ProjectRecord,
   type ProjectRevision,
@@ -13,6 +15,11 @@ import { projectId } from '../path.ts'
 import type { RouteHandler } from '../route.ts'
 
 export interface ProjectRouteStorage {
+  manage(
+    id: string,
+    input: ProjectManagementInput,
+    createBackup: () => Promise<string>,
+  ): Promise<{ backup: string | null }>
   list(): ProjectSummary[]
   get(id: string): ProjectRecord | null
   listRevisions(id: string): ProjectRevision[]
@@ -21,12 +28,16 @@ export interface ProjectRouteStorage {
   restore(id: string, sourceRevision: number, expectedRevision: number): ProjectRecord | null
 }
 
-export function createProjectRoutes(projects: ProjectRouteStorage): RouteHandler {
+export function createProjectRoutes(
+  projects: ProjectRouteStorage,
+  createBackup: () => Promise<string>,
+): RouteHandler {
   return async (req, res, url) => {
     const pathname = url.pathname
     const projectPath = /^\/api\/projects\/([^/]+)$/.exec(pathname)
     const revisionListPath = /^\/api\/projects\/([^/]+)\/revisions$/.exec(pathname)
     const revisionPath = /^\/api\/projects\/([^/]+)\/revisions\/(\d+)$/.exec(pathname)
+    const managementPath = /^\/api\/projects\/([^/]+)\/management$/.exec(pathname)
     const restorePath = /^\/api\/projects\/([^/]+)\/restore$/.exec(pathname)
     if (req.method === 'GET' && pathname === '/api/projects') {
       json(res, 200, projects.list())
@@ -53,6 +64,23 @@ export function createProjectRoutes(projects: ProjectRouteStorage): RouteHandler
       )
       if (scheme.id !== id) throw new RequestError(400, 'ID проекта в адресе и файле не совпадают.')
       json(res, 200, projects.save(scheme, expectedRevision))
+    } else if (req.method === 'POST' && managementPath) {
+      const id = projectId(managementPath[1]!)
+      const input = projectManagementSchema.parse(await readJson(req))
+      json(
+        res,
+        200,
+        await projects.manage(id, input, async () => {
+          try {
+            return await createBackup()
+          } catch {
+            throw new RequestError(
+              500,
+              'Не удалось сохранить резервную копию базы. Проверьте свободное место и доступ к папке backups. Проект остался в списке.',
+            )
+          }
+        }),
+      )
     } else if (req.method === 'POST' && restorePath) {
       const id = projectId(restorePath[1]!)
       const { sourceRevision, expectedRevision } = projectRestoreSchema.parse(await readJson(req))

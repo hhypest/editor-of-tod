@@ -1,7 +1,7 @@
 /** Shared storage errors; the stable facade re-exports these same constructors. */
 export class RevisionConflict extends Error {
-  constructor() {
-    super('Запись изменилась после открытия. Обновите реестр и повторите правку.')
+  constructor(message = 'Запись изменилась после открытия. Обновите реестр и повторите правку.') {
+    super(message)
   }
 }
 

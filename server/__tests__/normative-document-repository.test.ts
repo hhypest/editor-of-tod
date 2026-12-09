@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -103,7 +104,7 @@ describe('normative documents without RegistryStore', () => {
     })
     expect(reader.get(record.id)).toEqual(repository.get(record.id))
     expect(reader.getPdf(record.id)).toEqual(repository.getPdf(record.id))
-    expect(readonly.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+    expect(readonly.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
   })
 
   it('calls the sign-reference port only for a kind change, preserves error identity and stops on query failure', () => {

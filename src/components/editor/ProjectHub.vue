@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import UiChoiceGroup from '../UiChoiceGroup.vue'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectDocumentStore } from '../../stores/project-document'
 import { useProjectSessionUiStore } from '../../stores/project-session-ui'
 import { useEditorNavigationStore } from '../../stores/editor-navigation'
 import NewScheme from '../NewScheme.vue'
+import type { SimilarProjectSettings } from '../../domain/similar-project'
 import LocalProjects from '../LocalProjects.vue'
 import FirstRunWizard from '../FirstRunWizard.vue'
 import type { ProjectHubCommands } from '../../composables/project-view-commands'
@@ -32,6 +33,22 @@ const { projectTab, activeView } = storeToRefs(useEditorNavigationStore())
 const active = computed(() => activeView.value === 'projects')
 const { openRecovery, discardRecovery, createProject, openLocal, restoreLocal, onFileSelected } =
   props.commands
+const similar = ref<SimilarProjectSettings | null>(null)
+function chooseTab(tab: ProjectTab) {
+  similar.value = null
+  emit('choose-tab', tab)
+}
+function startSimilar(settings: SimilarProjectSettings) {
+  if (!active.value || projectTab.value !== 'local') return
+  similar.value = settings
+  emit('choose-tab', 'new')
+}
+watch(
+  () => imported.value?.scheme.id,
+  () => {
+    similar.value = null
+  },
+)
 </script>
 
 <template>
@@ -81,26 +98,19 @@ const { openRecovery, discardRecovery, createProject, openLocal, restoreLocal, o
     />
     <p v-if="setupError" class="feedback error" role="alert">{{ setupError }}</p>
     <UiChoiceGroup label="Способ открытия проекта">
-      <button
-        type="button"
-        :aria-pressed="projectTab === 'local'"
-        @click="emit('choose-tab', 'local')"
-      >
+      <button type="button" :aria-pressed="projectTab === 'local'" @click="chooseTab('local')">
         Мои проекты
       </button>
-      <button type="button" :aria-pressed="projectTab === 'new'" @click="emit('choose-tab', 'new')">
+      <button type="button" :aria-pressed="projectTab === 'new'" @click="chooseTab('new')">
         Новый проект
       </button>
-      <button
-        type="button"
-        :aria-pressed="projectTab === 'file'"
-        @click="emit('choose-tab', 'file')"
-      >
+      <button type="button" :aria-pressed="projectTab === 'file'" @click="chooseTab('file')">
         Открыть файл
       </button>
     </UiChoiceGroup>
     <NewScheme
-      :key="imported?.scheme.id"
+      :key="(imported?.scheme.id ?? '') + ':' + (similar?.referenceId ?? '')"
+      :similar="similar"
       v-show="projectTab === 'new'"
       class="module"
       :locked="localBusy || loading"
@@ -117,7 +127,8 @@ const { openRecovery, discardRecovery, createProject, openLocal, restoreLocal, o
       :locked="localBusy || loading"
       @open="openLocal"
       @restore="restoreLocal"
-      @create="emit('choose-tab', 'new')"
+      @create="chooseTab('new')"
+      @similar="startSimilar"
     />
     <section v-show="projectTab === 'file'" class="module" aria-labelledby="import-title">
       <h2 id="import-title">Открыть файл проекта</h2>
