@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import {
@@ -265,6 +266,7 @@ function highlighted(text: string): Array<{ text: string; number: boolean }> {
 
 <template>
   <section class="parameters" aria-labelledby="parameters-title" :class="{ guided }">
+    <HelpLink section="parameters" />
     <h2 id="parameters-title">Нормативные параметры</h2>
     <p v-if="!guided" class="hint">
       Числа, которые программа использует в подсказках и сборке схемы. Для параметров документов

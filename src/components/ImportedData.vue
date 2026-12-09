@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { watch } from 'vue'
 import {
   listPu66ImportSummaries,
@@ -59,6 +60,7 @@ watch(pu66.importBusy, (value) => emit('busy', value), { immediate: true })
 
 <template>
   <section class="imported" aria-labelledby="imported-title" :class="{ guided }">
+    <HelpLink section="pu66" />
     <h2 id="imported-title">
       {{ guided ? 'Выберите книги ПУ-66' : 'Импортированные локальные каталоги' }}
     </h2>
@@ -79,6 +81,7 @@ watch(pu66.importBusy, (value) => emit('busy', value), { immediate: true })
     <Pu66WorkbookImport :workflow="pu66" :max-files="MAX_WEB_PU66_FILES" />
     <template v-if="!guided">
       <Pu66VerificationList :workflow="verification" :crossings="crossings" :loading="loading" />
+      <HelpLink section="signs" />
       <h3>Каталог дорожных знаков</h3>
       <PdfSignCatalog :documents="documents" :locked="locked" @applied="signsChanged" />
       <SignArchiveImport

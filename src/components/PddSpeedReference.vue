@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed } from 'vue'
 import type { SpeedConditions } from '../domain/decision-evidence-schema'
 import { pddRoads, pddVehicles, pddSpeedReference } from '../domain/pdd-speed'
@@ -27,6 +28,7 @@ const reference = computed(() =>
 <template>
   <details class="speed-reference">
     <summary>Справочник скорости по ПДД</summary>
+    <HelpLink section="pdd" />
     <p class="hint">
       Сверьте вид дороги, состав потока, постоянные знаки и местные ограничения. 90 км/ч вне
       населённого пункта — предварительное значение для легковых, мотоциклов и грузовых до 3,5 т на

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
+import TermHint from './TermHint.vue'
 import type { SchemeDetailsDraft } from '../domain/edit-details'
 import { templateLabel } from '../domain/registry'
 const props = defineProps<{ code: 'b33' | 'b34'; locked?: boolean }>()
@@ -17,13 +19,14 @@ function addZone() {
 </script>
 <template>
   <div>
+    <HelpLink section="stage-geometry" />
     <h3>Зона {{ templateLabel(code) }}</h3>
     <button v-if="!zone" type="button" :disabled="locked" @click="addZone">
       Добавить размеры {{ templateLabel(code) }}
     </button>
     <div v-else class="fields compact">
       <label
-        >Отвод, м
+        ><TermHint term="taper">Отвод, м</TermHint>
         <input
           v-model="zone.taperMetres"
           :data-field="`parameters.workZones.${code}.taperMetres`"
@@ -31,7 +34,7 @@ function addZone() {
           inputmode="decimal"
       /></label>
       <label
-        >Буфер, м
+        ><TermHint term="buffer">Буфер, м</TermHint>
         <input
           v-model="zone.bufferMetres"
           :data-field="`parameters.workZones.${code}.bufferMetres`"
@@ -39,7 +42,7 @@ function addZone() {
           inputmode="decimal"
       /></label>
       <label
-        >Фронт работ, м
+        ><TermHint term="front">Фронт работ, м</TermHint>
         <input
           v-model="zone.workMetres"
           :data-field="`parameters.workZones.${code}.workMetres`"

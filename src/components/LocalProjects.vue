@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { templateLabel } from '../domain/registry'
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import type { ProjectRevision, ProjectSummary } from '../domain/local-projects'
@@ -238,6 +239,7 @@ function dateLabel(value: string): string {
 
 <template>
   <section aria-labelledby="local-projects-title">
+    <HelpLink section="saved-projects" />
     <h2 id="local-projects-title">Сохранённые проекты</h2>
     <p class="hint">
       Проекты, сохранённые на этом компьютере. Нажмите «Открыть», чтобы продолжить работу. Каждое

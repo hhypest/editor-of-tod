@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { watch } from 'vue'
 import { documentLabel } from '../domain/normative-documents'
 import { localCalendarDate } from '../domain/pu66-review'
@@ -55,6 +56,7 @@ watch(
 
 <template>
   <section class="library" :aria-labelledby="headingId ?? 'documents-title'" :class="{ guided }">
+    <HelpLink section="documents" />
     <h2 :id="headingId ?? 'documents-title'">
       {{ guided ? 'Выберите и проверьте документ' : 'Нормативные документы и версии' }}
     </h2>

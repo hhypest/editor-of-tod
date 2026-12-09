@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed, ref, watch } from 'vue'
 import type { Scheme } from '../domain/model'
 import { useNormativeRules } from '../composables/useNormativeRules'
@@ -93,6 +94,7 @@ const labels = {
 
 <template>
   <section v-if="nodes.length" data-junction-warning-proposals>
+    <HelpLink section="stage-objects" />
     <h3>Предупреждающие стойки примыканий</h3>
     <p>
       Для обычной дороги сначала сохраните запрос предупреждающего знака в свойствах узла. Здесь

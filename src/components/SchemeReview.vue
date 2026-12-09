@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import type { Scheme } from '../domain/model'
 import type { ReviewReport, ReviewFinding } from '../application/review-report'
 import { mapReviewTarget } from '../presentation/review/map-review-target'
@@ -24,6 +25,7 @@ function when(iso: string): string {
 
 <template>
   <section aria-labelledby="review-title">
+    <HelpLink section="stage-review" />
     <h2 id="review-title">Проверка заполнения черновика</h2>
     <p class="hint">
       Список пересчитывается после применения правок. Пустое поле не всегда обязательно для

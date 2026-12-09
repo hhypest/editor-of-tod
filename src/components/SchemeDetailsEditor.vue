@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import FieldIssue from './FieldIssue.vue'
 import { useFieldEdits, finishTextField, textControl } from '../composables/useFieldEdits'
 import { templateLabel } from '../domain/registry'
@@ -354,6 +355,7 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
     >
       <fieldset v-if="!mode || mode === 'source'" :disabled="locked">
         <legend>Место работ</legend>
+        <HelpLink section="stage-source" />
         <div class="fields">
           <label
             >Участок
@@ -380,6 +382,7 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
       </fieldset>
       <fieldset v-if="!mode || mode === 'geometry'" :disabled="locked">
         <legend>Основное</legend>
+        <HelpLink section="stage-geometry" />
         <p class="hint">
           Расстояния вводятся в метрах, скорости — в км/ч. Автоматический выбор по длине фронта:
           {{ front.preview }}. Отгон и буфер не меняют вариант. При смене варианта объекты
@@ -621,6 +624,7 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
         <summary>Дополнительно</summary>
         <fieldset :disabled="locked">
           <legend>Скорость, расстояния и основания решений</legend>
+          <HelpLink section="stage-geometry" />
           <PddSpeedReference
             :location="draft.parameters.location"
             :rules="normativeRules"
@@ -728,6 +732,7 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
 
       <fieldset v-if="!mode || mode === 'title'" :disabled="locked">
         <legend>Редакция примечаний примыканий</legend>
+        <HelpLink section="stage-review" />
         <label
           >Собственные примечания примыканий (по одному на строке; пусто — автоматический
           текст)<textarea

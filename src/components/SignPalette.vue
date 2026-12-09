@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed, ref, watch } from 'vue'
 import { signImageUrl, type SignSummary } from '../services/local-signs'
 import { signNames } from '../presentation/sign-names'
@@ -52,6 +53,7 @@ function start(event: DragEvent, code: string) {
     @change.stop
     @keydown.enter.stop
   >
+    <HelpLink section="stage-objects" />
     <component :is="headingTag ?? 'h3'" class="palette-heading"
       >Добавить из локального каталога</component
     >

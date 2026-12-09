@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { ref, watch } from 'vue'
 import { localCalendarDate } from '../domain/pu66-review'
 import { exclusionReasons } from '../domain/pu66-lifecycle'
@@ -28,6 +29,7 @@ watch(importFiles, (files) => {
   <p v-if="error" role="alert" class="error">{{ error }}</p>
   <p v-if="notice" role="status">{{ notice }}</p>
   <div class="verification-form">
+    <HelpLink section="pu66" />
     <h3 id="pu66-import">Импорт ПУ-66 из Excel</h3>
     <p>
       Выберите до {{ maxFiles }} разрешённых файлов XLSX размером до 4 МБ каждый (всего до 40 МБ) —

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { anchorLabels, placementTitle } from '../domain/placement-labels'
 import { templateLabel } from '../domain/registry'
 import type { Scheme } from '../domain/model'
@@ -14,6 +15,7 @@ function metres(value: number | null): string {
 <template>
   <details class="inspector">
     <summary>Технические данные открытого проекта</summary>
+    <HelpLink section="overview" />
     <p>
       Значения показаны без нормативной проверки. Координаты объектов заданы в условных единицах,
       расстояния — в метрах.

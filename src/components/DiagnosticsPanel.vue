@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed, onMounted, ref } from 'vue'
 import type { Scheme } from '../domain/model'
 import { templateLabel } from '../domain/registry'
@@ -131,6 +132,7 @@ onMounted(refresh)
 
 <template>
   <section class="diagnostics" aria-labelledby="diagnostics-title">
+    <HelpLink section="diagnostics" />
     <h2 id="diagnostics-title">Диагностика</h2>
     <p class="hint">
       Редактор записывает ошибки, медленные операции и время долгих действий (импорт, извлечение

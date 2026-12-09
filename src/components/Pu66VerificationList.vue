@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { annualPu66ReviewStatus, localCalendarDate } from '../domain/pu66-review'
 import type { usePu66Verification } from '../composables/usePu66Verification'
 import type { listPu66ImportSummaries } from '../services/local-pu66'
@@ -34,6 +35,7 @@ function verificationStatus(card: Crossing): string {
 </script>
 
 <template>
+  <HelpLink section="pu66" />
   <h3>Локальная сверка импортированных карточек</h3>
   <p v-if="error" role="alert" class="error">{{ error }}</p>
   <p v-if="notice" role="status">{{ notice }}</p>

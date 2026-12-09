@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import type { SchemeDetailsDraft } from '../domain/edit-details'
 import { formatPhone, PHONE_PLACEHOLDER } from '../domain/title-block'
 const props = defineProps<{ locked?: boolean }>()
@@ -31,6 +32,7 @@ function onPhoneInput(index: number, event: Event): void {
 <template>
   <fieldset :disabled="locked">
     <legend>Реквизиты листа</legend>
+    <HelpLink section="stage-review" />
     <h3>Разработчик</h3>
     <div class="fields">
       <label

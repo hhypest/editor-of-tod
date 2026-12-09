@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import Pu66CardPicker from './Pu66CardPicker.vue'
 import { pu66DisplayRows } from '../domain/pu66-sheet-fields'
 import type { Pu66SchemeRecord } from '../domain/pu66-snapshot'
@@ -14,6 +15,7 @@ const emit = defineEmits<{ choose: [key: string] }>()
 </script>
 <template>
   <section class="card" aria-labelledby="new-scheme-card-title">
+    <HelpLink section="pu66" />
     <h3 id="new-scheme-card-title">Карточка ПУ-66</h3>
     <Pu66CardPicker
       v-if="cards.length"

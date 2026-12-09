@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed } from 'vue'
 import type { Scheme } from '../domain/model'
 import type { NormativeRules } from '../domain/normative-parameters'
@@ -26,6 +27,7 @@ function valueText(value: number | Record<string, string> | null) {
 <template>
   <details class="saved-evidence">
     <summary>Сохранённые основания решений</summary>
+    <HelpLink section="stage-geometry" />
     <p>
       Снимок хранит условия и источники на момент записи. Он не удостоверяет безопасность схемы и не
       заменяет ручную сверку.

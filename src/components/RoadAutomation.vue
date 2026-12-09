@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed, ref, watch } from 'vue'
 import type { Scheme } from '../domain/model'
 import { useNormativeRules } from '../composables/useNormativeRules'
@@ -79,6 +80,7 @@ function apply() {
 </script>
 <template>
   <section v-if="visible" data-road-automation>
+    <HelpLink section="stage-objects" />
     <h3 id="road-automation-title">Полный план расстановки примыканий</h3>
     <p>
       План собирает основную схему, повторы после примыканий и перенос на обе ветви Т-перекрёстка.

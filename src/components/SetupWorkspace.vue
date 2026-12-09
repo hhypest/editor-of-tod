@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import NormativeDocuments from './NormativeDocuments.vue'
 import PdfSignCatalog from './PdfSignCatalog.vue'
@@ -126,6 +127,7 @@ onMounted(async () => {
     <header class="setup-intro">
       <div>
         <p class="setup-eyebrow">Подготовка рабочего места</p>
+        <HelpLink section="first-run" />
         <h1 id="setup-workspace-title">Настройка программы</h1>
         <p>Четыре шага — всё необходимое для первой схемы.</p>
       </div>

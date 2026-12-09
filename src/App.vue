@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { templateLabel } from './domain/registry'
-import { computed, nextTick, watch } from 'vue'
+import { computed, nextTick, provide, useTemplateRef, watch } from 'vue'
 import AppearanceMenu from './components/AppearanceMenu.vue'
 import UiButton from './components/UiButton.vue'
 import { useAppearanceStore } from './stores/appearance'
@@ -11,6 +11,8 @@ import { useEditorNavigationStore } from './stores/editor-navigation'
 import { useCatalogRefreshStore } from './stores/catalog-refresh'
 import { useProjectDocumentStore } from './stores/project-document'
 import { useProjectSessionUiStore } from './stores/project-session-ui'
+import ContextHelpDialog from './components/ContextHelpDialog.vue'
+import { openBlockHelp } from './help/context-help'
 import HelpPage from './components/HelpPage.vue'
 import { usePu66Status } from './composables/usePu66Status'
 import SchemeDraftSheet from './components/SchemeDraftSheet.vue'
@@ -23,6 +25,10 @@ import ProjectHub from './components/editor/ProjectHub.vue'
 import RegistryHub from './components/editor/RegistryHub.vue'
 import EditorWorkspace from './components/editor/EditorWorkspace.vue'
 import { useEditorNavigation } from './composables/useEditorNavigation'
+const contextHelp = useTemplateRef<InstanceType<typeof ContextHelpDialog>>('contextHelp')
+provide(openBlockHelp, (id, trigger) => {
+  void contextHelp.value?.show(id, trigger)
+})
 const catalogs = useCatalogRefreshStore()
 const navigationState = storeToRefs(useEditorNavigationStore())
 const { signCatalogVersion, pu66CatalogVersion } = storeToRefs(catalogs)
@@ -78,6 +84,7 @@ const readiness = computed(() => report.value && stageReadiness(report.value))
 
 <template>
   <main class="app-shell" :class="{ 'setup-active': setupOpen }">
+    <ContextHelpDialog ref="contextHelp" />
     <header class="topbar">
       <div class="brand-line">
         <strong class="brand">СОДД <span>/ редактор</span></strong>

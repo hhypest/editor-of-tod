@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed, ref, watch } from 'vue'
 import { documentLabel, type DocumentRecord } from '../domain/normative-documents'
 import { drawableWithoutImage } from '../domain/sheet-drawing'
@@ -96,6 +97,7 @@ function statusLabel(status: string): string {
 
 <template>
   <div class="pdf-signs">
+    <HelpLink section="signs" />
     <h4 id="pdf-sign-import">Знаки из ГОСТ</h4>
     <p>
       Программа вынимает изображения знаков из таблиц А.1–А.8 приложения А ГОСТ Р 52290 и определяет

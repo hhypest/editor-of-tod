@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed, useId } from 'vue'
 import { decimalComma } from '../domain/number-format'
 import type { RoadLayout } from '../domain/road-layout'
@@ -20,6 +21,7 @@ const linkedCounts = computed(() => {
     :aria-labelledby="titleId"
     data-test="road-layout-summary"
   >
+    <HelpLink section="stage-objects" />
     <h3 :id="titleId">Примыкания: сохранённые данные</h3>
     <p>
       Ветви показаны на условном рисунке. Автоматика знаков ещё разрабатывается; автоматическая

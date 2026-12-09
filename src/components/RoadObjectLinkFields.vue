@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed } from 'vue'
 import type { RoadLayout } from '../domain/road-layout'
 import type { RoadObjectLinkDraft } from '../domain/road-object-link-draft'
@@ -42,6 +43,7 @@ function chooseNode(event: Event) {
 <template>
   <fieldset class="road-link" data-road-object-link>
     <legend>Связь стойки с примыканием</legend>
+    <HelpLink section="stage-objects" />
     <label
       >Узел для стойки
       <select

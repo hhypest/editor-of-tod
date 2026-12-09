@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TermHint from './TermHint.vue'
+import HelpLink from './HelpLink.vue'
 import { roadDrawingNodes } from '../domain/road-automation-state'
 import SignPalette from './SignPalette.vue'
 import { useWorkspaceSignPalette } from '../composables/useWorkspaceSignPalette'
@@ -231,6 +233,7 @@ function nameFor(placement: Placement): string {
   <section aria-labelledby="workspace-title">
     <div class="heading">
       <div>
+        <HelpLink section="stage-objects" />
         <h2 id="workspace-title">Рабочая область объектов</h2>
         <p class="hint">
           Перетащите объект или выделите его и нажмите стрелку (Shift + стрелка — 10 единиц). У
@@ -367,9 +370,8 @@ function nameFor(placement: Placement): string {
             :key="guide.name"
             class="guide"
             :style="{ left: `${guide.x}px` }"
-            aria-hidden="true"
           >
-            <span>{{ guide.name }}</span>
+            <TermHint :term="guide.name">{{ guide.name }}</TermHint>
           </div>
 
           <button
@@ -602,7 +604,7 @@ select {
   border-left: 2px dashed #b1c9df;
   color: #356187;
 }
-.guide span {
+.guide :deep(.term-hint) {
   position: absolute;
   top: 9px;
   left: 3px;

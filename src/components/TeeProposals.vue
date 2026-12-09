@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed, ref, watch } from 'vue'
 import type { Scheme } from '../domain/model'
 import {
@@ -76,6 +77,7 @@ function apply() {
 </script>
 <template>
   <section v-if="sources.length" data-tee-proposals>
+    <HelpLink section="stage-objects" />
     <h3>Предложения для Т-перекрёстка</h3>
     <p>
       Выберите исходные стойки для переноса на обе ветви. Основание — согласованное решение Д4 от
