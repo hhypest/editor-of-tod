@@ -56,6 +56,22 @@ async function serve(app: ServerRuntime) {
 }
 
 describe('production runtime without the storage facade', () => {
+  it('shares import commands across transports while keeping the CLI limited to file imports', () => {
+    const { http, imports } = runtime()
+    expect(Object.keys(imports).sort()).toEqual([
+      'backupDirectory',
+      'createBackup',
+      'importPu66',
+      'importSigns',
+      'planPu66',
+      'planSigns',
+    ])
+    expect(imports.planSigns).toBe(http.signs.importCommands.planSigns)
+    expect(imports.importSigns).toBe(http.documents.signImportCommands.importSigns)
+    expect(imports.importPu66).toBe(http.pu66.importCommands.importPu66)
+    expect(imports.createBackup).toBe(http.pu66.importCommands.createBackup)
+  })
+
   it('shares project/recovery sources and history across HTTP groups and a second connection', async () => {
     const path = join(directory(), 'registry.sqlite'),
       app = runtime(path)
