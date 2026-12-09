@@ -1,7 +1,7 @@
 import type { ServerResponse } from 'node:http'
 import { ZodError } from 'zod'
 import type { DiagnosticsLog } from '../diagnostics.ts'
-import type { ParameterRejectionReason } from '../../src/domain/normative-parameters.ts'
+import type { ParameterRejectionReason } from '../../src/domain/parameter-state.ts'
 import { RevisionConflict, RecoveryOwned, ProjectTooLarge } from '../storage-errors.ts'
 import {
   AmbiguousPu66Key,

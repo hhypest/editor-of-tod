@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PROTOTYPE_RULES } from '../normative-parameters'
+import { PROTOTYPE_RULES } from '../normative-rules'
 import { taperSuggestion } from '../taper-suggestion'
 
 const rules = PROTOTYPE_RULES

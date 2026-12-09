@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { PROTOTYPE_RULES, rulesFrom, type ParameterState } from '../domain/normative-parameters'
+import { PROTOTYPE_RULES, rulesFrom } from '../domain/normative-rules'
+import type { ParameterState } from '../domain/parameter-state'
 import { listParameterStates } from '../services/local-normatives'
 
 /** One set of parameters and one in-flight reload per Vue app. */

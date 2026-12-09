@@ -1,5 +1,5 @@
 import type { Scheme } from './model'
-import { PROTOTYPE_RULES, type NormativeRules } from './normative-parameters'
+import { PROTOTYPE_RULES, type NormativeRules } from './normative-rules'
 import { anchorCoordinates } from './placement-workspace'
 
 export type FigureDimension = {

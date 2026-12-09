@@ -8,7 +8,7 @@ import {
 import { applySchemeDetails, createSchemeDetailsDraft } from '../edit-details'
 import { newTextDraft, savePlacement } from '../edit-placements'
 import { exportSchemeJson, importSchemeJson } from '../import'
-import { PROTOTYPE_RULES } from '../normative-parameters'
+import { PROTOTYPE_RULES } from '../normative-rules'
 
 const input: NewSchemeInput & { referenceId: string } = {
   referenceId: 'TEST-NEW',

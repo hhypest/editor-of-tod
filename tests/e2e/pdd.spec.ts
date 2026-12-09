@@ -1,10 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from './workspace-test'
-import {
-  parameterDefinition,
-  PDD_OUTSIDE_SPEED_KEYS,
-  type ParameterState,
-} from '../../src/domain/normative-parameters'
+import { parameterDefinition, PDD_OUTSIDE_SPEED_KEYS } from '../../src/domain/normative-parameters'
+import type { ParameterState } from '../../src/domain/parameter-state'
 
 test('the light-vehicle reference applies the scalar limit despite a conflicting confirmed table', async ({
   page,

@@ -2,15 +2,13 @@
 import HelpLink from './HelpLink.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import {
-  parameterDefinitions,
-  valueInForce,
-  valueProblem,
-  type ParameterDefinition,
-  type ParameterState,
-  type ParameterValue,
-  type ParameterRejectionField,
-} from '../domain/normative-parameters'
+import { parameterDefinitions, type ParameterDefinition } from '../domain/normative-parameters'
+import { valueInForce, valueProblem } from '../domain/parameter-confirmation'
+import type {
+  ParameterState,
+  ParameterValue,
+  ParameterRejectionField,
+} from '../domain/parameter-state'
 import { useNormativeRulesStore } from '../stores/normative-rules'
 import { confirmParameter, ParameterRequestError } from '../services/local-normatives'
 import { documentPdfUrl } from '../services/local-documents'

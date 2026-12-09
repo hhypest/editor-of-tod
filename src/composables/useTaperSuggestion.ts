@@ -1,7 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import type { Scheme } from '../domain/model'
 import type { SchemeDetailsDraft } from '../domain/edit-details'
-import type { NormativeRules } from '../domain/normative-parameters'
+import type { NormativeRules } from '../domain/normative-rules'
 import { taperSuggestion } from '../domain/taper-suggestion'
 import { decimalComma } from '../domain/number-format'
 import { draftNumber } from '../presentation/scheme-form'

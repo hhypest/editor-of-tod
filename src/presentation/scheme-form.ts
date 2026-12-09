@@ -1,6 +1,6 @@
 import { templateByRule, type SchemeDetailsDraft } from '../domain/edit-details'
 import type { Scheme } from '../domain/model'
-import type { NormativeRules } from '../domain/normative-parameters'
+import type { NormativeRules } from '../domain/normative-rules'
 import { selectTemplateByWorkFront, templateLabel } from '../domain/registry'
 import { adviseRegulation } from '../domain/regulation-advice'
 import { partialB34Allowed } from '../domain/work-conditions'

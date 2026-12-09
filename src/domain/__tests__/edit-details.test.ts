@@ -9,7 +9,7 @@ import {
   templateByRule,
 } from '../edit-details'
 import { createUnlinkedScheme } from '../create-scheme'
-import { PROTOTYPE_RULES } from '../normative-parameters'
+import { PROTOTYPE_RULES } from '../normative-rules'
 import { reviewScheme } from '../review-scheme'
 import { setMark } from '../review-marks'
 import { exportSchemeJson, importSchemeJson } from '../import'

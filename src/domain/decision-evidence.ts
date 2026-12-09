@@ -2,11 +2,8 @@ import { type DecisionEvidence, type ParameterBasis } from './decision-evidence-
 import { evidenceFingerprint } from './evidence-fingerprint'
 import { schemeSchema } from './project-schema'
 import type { Scheme } from './model'
-import {
-  parameterBasisFingerprint,
-  REGULATION_PARAMETERS,
-  type NormativeRules,
-} from './normative-parameters'
+import { parameterBasisFingerprint } from './parameter-confirmation'
+import { REGULATION_PARAMETERS, type NormativeRules } from './normative-rules'
 import { legacySpeedInputFingerprint, speedInputFingerprint } from './speed-evidence-input'
 import { pddSpeedReference } from './pdd-speed'
 import { adviseRegulation, type RegulationInput } from './regulation-advice'

@@ -2,7 +2,7 @@
 import HelpLink from './HelpLink.vue'
 import { computed } from 'vue'
 import type { Scheme } from '../domain/model'
-import type { NormativeRules } from '../domain/normative-parameters'
+import type { NormativeRules } from '../domain/normative-rules'
 import { decisionEvidenceState } from '../domain/decision-evidence'
 import { pddRoads, pddVehicles } from '../domain/pdd-speed'
 import { regulationModeLabels } from '../domain/regulation-advice'

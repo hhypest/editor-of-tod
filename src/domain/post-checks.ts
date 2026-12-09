@@ -1,5 +1,5 @@
 import type { Scheme } from './model'
-import type { NormativeRules } from './normative-parameters'
+import type { NormativeRules } from './normative-rules'
 import { postMetres, type Approach } from './post-distance'
 import { isPlate, postColumns } from './sign-code'
 import { branchPostIds } from './road-layout'

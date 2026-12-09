@@ -1,6 +1,6 @@
 import type { ReviewFinding } from '../shared/review-finding'
 import type { Scheme } from './model'
-import type { NormativeRules } from './normative-parameters'
+import type { NormativeRules } from './normative-rules'
 import { usesTwoRegulators } from './template-placements'
 import { anchorCoordinates, placementCoordinates } from './placement-workspace'
 

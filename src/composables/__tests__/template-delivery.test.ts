@@ -4,7 +4,7 @@ import { createPinia, setActivePinia, storeToRefs } from 'pinia'
 import { useProjectSessionUiStore } from '../../stores/project-session-ui'
 import raw from '../../../tests/fixtures/manual-v1.json?raw'
 import { importSchemeJson } from '../../domain/import'
-import { PROTOTYPE_RULES } from '../../domain/normative-parameters'
+import { PROTOTYPE_RULES } from '../../domain/normative-rules'
 import { useTemplateActions } from '../useTemplateActions'
 
 vi.mock('../../services/diagnostics', () => ({ reportError: vi.fn() }))

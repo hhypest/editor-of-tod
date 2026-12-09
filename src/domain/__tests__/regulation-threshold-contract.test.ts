@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PROTOTYPE_RULES } from '../normative-parameters'
+import { PROTOTYPE_RULES } from '../normative-rules'
 import { railRegulationMode } from '../rail-regulation'
 import { workTrafficDecision } from '../work-traffic'
 import { adviseRegulation } from '../regulation-advice'

@@ -3,7 +3,8 @@ import { createApp } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { useNormativeRulesStore } from '../../stores/normative-rules'
 import { useNormativeRules } from '../useNormativeRules'
-import { PROTOTYPE_RULES, type ParameterState } from '../../domain/normative-parameters'
+import { PROTOTYPE_RULES } from '../../domain/normative-rules'
+import type { ParameterState } from '../../domain/parameter-state'
 
 const api = vi.hoisted(() => ({ list: vi.fn<() => Promise<ParameterState[]>>() }))
 vi.mock('../../services/local-normatives', () => ({ listParameterStates: api.list }))

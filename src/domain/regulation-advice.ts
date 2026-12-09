@@ -2,11 +2,12 @@ import { regulationThresholds } from './regulation-thresholds'
 import {
   PROTOTYPE_RULES,
   REGULATION_PARAMETERS,
-  parameterDefinition,
   regulationVerified,
   type NormativeRules,
-} from './normative-parameters.ts'
-import { workTrafficDecision, shortTermWork, type WorkConditions } from './work-traffic.ts'
+} from './normative-rules.ts'
+import { parameterDefinition } from './normative-parameters.ts'
+import type { WorkConditions } from './work-conditions-schema.ts'
+import { workTrafficDecision, shortTermWork } from './work-traffic.ts'
 import { railRegulationMode } from './rail-regulation.ts'
 import { selectTemplateByWorkFront } from './registry.ts'
 

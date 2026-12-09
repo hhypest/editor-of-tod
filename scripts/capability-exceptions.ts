@@ -16,7 +16,6 @@ export const capabilityExceptions: ReadonlyArray<readonly [number, string, reado
     'src/domain/road-automation-layout.ts',
     ['src/domain/draft-sheet.ts', 'src/domain/sheet-drawing.ts'],
   ],
-  [257, 'src/domain/work-traffic.ts', ['src/domain/model.ts']],
   [
     259,
     'server/composition-root.ts',

@@ -9,7 +9,7 @@ import {
   applyJunctionWarnings,
   junctionWarningReason,
 } from '../junction-warning-proposals'
-import { PROTOTYPE_RULES } from '../normative-parameters'
+import { PROTOTYPE_RULES } from '../normative-rules'
 import {
   createPlacementDraft,
   savePlacement,

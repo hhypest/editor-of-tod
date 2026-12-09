@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import sample from '../../../../tests/fixtures/review-b34-v4.json?raw'
 import { reviewProject } from '../../../application/review-report'
 import { importSchemeJson } from '../../../domain/import'
-import { PROTOTYPE_RULES } from '../../../domain/normative-parameters'
+import { PROTOTYPE_RULES } from '../../../domain/normative-rules'
 import { setMark } from '../../../domain/review-marks'
 import { stageReadiness } from '../stage-readiness'
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PROTOTYPE_RULES } from '../normative-parameters'
+import { PROTOTYPE_RULES } from '../normative-rules'
 import { workSectionMetres, workTrafficDecision } from '../work-traffic'
 
 describe('paired length/traffic conditions of GOST R 58350 table Д.1', () => {

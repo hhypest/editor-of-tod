@@ -61,7 +61,8 @@ register(
   'src/domain',
   'public',
   `
-  normative-documents normative-parameters document-identification document-text
+  normative-documents normative-parameters normative-rules parameter-state parameter-confirmation parameter-suggestions work-conditions-schema
+  document-identification document-text
   pdd-identification pdd-speed rail-regulation regulation-advice work-traffic taper-suggestion
   decision-evidence-schema registry
 `,

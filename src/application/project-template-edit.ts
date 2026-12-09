@@ -1,5 +1,5 @@
 import type { Scheme } from '../domain/model'
-import type { NormativeRules } from '../domain/normative-parameters'
+import type { NormativeRules } from '../domain/normative-rules'
 import { autoRebuildTemplate } from '../domain/template-rebuild'
 
 /** Prepare a single history entry for the edited fields and any rebuilt placements. */

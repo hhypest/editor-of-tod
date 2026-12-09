@@ -7,7 +7,7 @@ import { findingFingerprint, markState, setMark, unmarkedChecks } from '../revie
 import { reviewScheme as domainReviewScheme } from '../review-scheme'
 import { pinSignImages } from '../sign-images'
 import { rebuildTemplatePlacements } from '../template-placements'
-import { PROTOTYPE_RULES, REGULATION_PARAMETERS } from '../normative-parameters'
+import { PROTOTYPE_RULES, REGULATION_PARAMETERS } from '../normative-rules'
 
 const pddRules: typeof PROTOTYPE_RULES = {
   ...PROTOTYPE_RULES,

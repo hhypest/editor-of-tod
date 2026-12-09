@@ -16,13 +16,10 @@ import {
   switchLocation,
   warningDistanceProblem,
 } from '../normative-defaults'
-import {
-  parameterDefinition,
-  PROTOTYPE_RULES,
-  rulesFrom,
-  suggestValue,
-  type ParameterState,
-} from '../normative-parameters'
+import { parameterDefinition } from '../normative-parameters'
+import { PROTOTYPE_RULES, rulesFrom } from '../normative-rules'
+import { suggestValue } from '../parameter-suggestions'
+import type { ParameterState } from '../parameter-state'
 import { detailsDraftSchema } from '../recovery'
 import { schemeSchema } from '../project-schema'
 import { drawableWithoutImage, drawnSignBase } from '../sheet-drawing'

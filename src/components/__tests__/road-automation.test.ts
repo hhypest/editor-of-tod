@@ -4,7 +4,7 @@ import fixture from '../../../tests/fixtures/frozen/projects/project-v17-road-au
 import { describe, it, expect, vi } from 'vitest'
 import RoadAutomation from '../RoadAutomation.vue'
 import { renderComponent, content, nodes, dispatch } from './test-renderer'
-import { PROTOTYPE_RULES } from '../../domain/normative-parameters'
+import { PROTOTYPE_RULES } from '../../domain/normative-rules'
 import { removePlacement } from '../../domain/edit-placements'
 import { importSchemeJson } from '../../domain/import'
 import { applyRoadAutomation, prepareRoadAutomation } from '../../domain/road-automation'

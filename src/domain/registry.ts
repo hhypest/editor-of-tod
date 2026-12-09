@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { PROTOTYPE_RULES, type NormativeRules } from './normative-parameters.ts'
+import { PROTOTYPE_RULES, type NormativeRules } from './normative-rules.ts'
 
 const label = z.string().trim().max(240)
 const requiredLabel = label.min(1)

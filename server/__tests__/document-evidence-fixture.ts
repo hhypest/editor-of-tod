@@ -1,4 +1,4 @@
-import type { ParameterConfirmation } from '../../src/domain/normative-parameters'
+import type { ParameterConfirmation } from '../../src/domain/parameter-state'
 
 export const evidenceConfirmation = (
   partial: Partial<Omit<ParameterConfirmation, 'id'>> = {},

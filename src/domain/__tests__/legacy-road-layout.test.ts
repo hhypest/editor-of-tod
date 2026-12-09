@@ -18,7 +18,7 @@ import {
 import { autoRebuildTemplate } from '../template-rebuild'
 import { releaseProblems } from '../release-readiness'
 import { reviewScheme } from '../review-scheme'
-import { PROTOTYPE_RULES } from '../normative-parameters'
+import { PROTOTYPE_RULES } from '../normative-rules'
 
 function example(): LegacyV1 {
   const base = legacyV1Schema.parse(JSON.parse(legacyFixture))

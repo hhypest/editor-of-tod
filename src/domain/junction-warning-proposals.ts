@@ -1,7 +1,7 @@
 import { schemeSchema } from './project-schema'
 import type { Scheme, SignPlacement } from './model'
 import type { RoadNode, RoadObjectLink } from './road-layout'
-import { PROTOTYPE_RULES, type NormativeRules } from './normative-parameters'
+import { PROTOTYPE_RULES, type NormativeRules } from './normative-rules'
 import { roadCalculationBasis, roadValuesEqual } from './road-calculation-state'
 import { restoreRoadPlacement } from './edit-placements'
 import { distancePlate } from './sign-code'

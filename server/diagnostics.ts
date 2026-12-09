@@ -3,11 +3,11 @@ import { arch, platform, release, totalmem } from 'node:os'
 import { z } from 'zod'
 import { databaseSummary, type DiagnosticDatabaseQueries } from './diagnostic-database.ts'
 
+import { parameterDefinitions } from '../src/domain/normative-parameters.ts'
 import {
-  parameterDefinitions,
   parameterRejectionReasons,
   type ParameterRejectionReason,
-} from '../src/domain/normative-parameters.ts'
+} from '../src/domain/parameter-state.ts'
 import {
   diagnosticError,
   diagnosticErrorTypes,

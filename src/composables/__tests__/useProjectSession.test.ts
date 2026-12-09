@@ -40,7 +40,7 @@ vi.mock('../../services/local-projects', () => ({
 }))
 vi.mock('../useNormativeRules', async () => {
   const { ref } = await import('vue')
-  const { PROTOTYPE_RULES } = await import('../../domain/normative-parameters')
+  const { PROTOTYPE_RULES } = await import('../../domain/normative-rules')
   return { useNormativeRules: () => ({ rules: ref(PROTOTYPE_RULES) }) }
 })
 vi.mock('../../services/diagnostics', () => ({ reportError: vi.fn() }))

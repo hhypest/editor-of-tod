@@ -9,7 +9,7 @@ import {
   type DistanceField,
   type SchemeLocation,
 } from './normative-defaults'
-import { PROTOTYPE_RULES, type NormativeRules } from './normative-parameters'
+import { PROTOTYPE_RULES, type NormativeRules } from './normative-rules'
 import { PHONE_PLACEHOLDER, phoneComplete } from './title-block'
 import { selectTemplateByWorkFront } from './registry'
 import { frontLimit, partialB34Allowed, solidB34Problem } from './work-conditions'

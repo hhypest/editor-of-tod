@@ -3,8 +3,8 @@ import { expect, test, type Page } from './browser-test'
 import {
   parameterDefinitions,
   type ParameterDefinition,
-  type ParameterState,
 } from '../../src/domain/normative-parameters'
+import type { ParameterState } from '../../src/domain/parameter-state'
 import type { DocumentRecord } from '../../src/domain/normative-documents'
 import { fictionalSignStandard } from '../../server/__tests__/pdf-fixture'
 import { createSampleWorkbook, sampleCards } from '../../scripts/generate-pu66-samples'

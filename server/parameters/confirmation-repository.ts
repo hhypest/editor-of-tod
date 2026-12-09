@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { ParameterConfirmation } from '../../src/domain/normative-parameters.ts'
+import type { ParameterConfirmation } from '../../src/domain/parameter-state.ts'
 
 export class ParameterConfirmationRepository {
   private readonly db: DatabaseSync

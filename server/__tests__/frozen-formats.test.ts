@@ -13,7 +13,7 @@ import { schemeLayout } from '../../src/domain/placement-workspace'
 import { reviewScheme } from '../../src/domain/review-scheme'
 import { decisionEvidenceState } from '../../src/domain/decision-evidence'
 import { switchLocation } from '../../src/domain/normative-defaults'
-import { PROTOTYPE_RULES } from '../../src/domain/normative-parameters'
+import { PROTOTYPE_RULES } from '../../src/domain/normative-rules'
 import { SCHEMA_VERSION } from '../database/schema-version'
 
 /**
