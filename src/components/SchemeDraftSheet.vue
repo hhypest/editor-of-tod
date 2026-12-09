@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import HelpLink from './HelpLink.vue'
-import {
-  getSignMetadata,
-  signImageUrl,
-  listSigns,
-  getSignCatalogSource,
-} from '../services/local-signs'
+import { useSheetCatalog } from '../composables/useSheetCatalog'
+import { useSheetOutput } from '../composables/useSheetOutput'
 import { timed } from '../services/diagnostics'
 import { useNormativeRules } from '../composables/useNormativeRules'
 import {
@@ -14,7 +10,7 @@ import {
   type ReleaseIssue,
 } from '../application/review-report'
 import { templateLabel } from '../domain/registry'
-import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { Scheme } from '../domain/model'
 import { drawableWithoutImage, drawnSignBase } from '../domain/sign-code'
 import {
@@ -24,17 +20,10 @@ import {
   overlappingPosts,
   SHEET_HEIGHT,
   SHEET_WIDTH,
-  type SignSize,
 } from '../domain/sheet'
 import { downloadBlob, sheetFileName, sheetToPng } from '../services/sheet-png'
-import { listDocuments } from '../services/local-documents'
-import {
-  catalogEditionStatus,
-  documentLabel,
-  type DocumentRecord,
-} from '../domain/normative-documents'
-import { localCalendarDate } from '../domain/pu66-review'
-import SheetNodes from './SheetNodes.vue'
+import { documentLabel } from '../domain/normative-documents'
+import SheetPaper from './SheetPaper.vue'
 import ReleaseChecklist from './ReleaseChecklist.vue'
 import type { ReviewLocation } from '../presentation/review/map-review-target'
 
@@ -54,47 +43,22 @@ const emit = defineEmits<{
 }>()
 const { rules: normativeRules, reload: reloadRules, error: rulesError } = useNormativeRules()
 const sheet = computed(() => projectDraftSheet(props.scheme, normativeRules.value))
-const paper = ref<SVGSVGElement | null>(null)
+const paperView = ref<InstanceType<typeof SheetPaper> | null>(null)
+const paper = computed(() => paperView.value?.paper ?? null)
 const host = ref<HTMLElement | null>(null)
-let printPermit: { scheme: Scheme; release: boolean } | null = null
-function beforePrint(): void {
-  if (props.previewOnly) return
-  const permitted =
-    printPermit?.scheme === props.scheme &&
-    printPermit.release === release.value &&
-    !outputBlockers.value.length
-  printPermit = null
-  // beforeprint cannot await a network check or Vue's render queue.
-  // Change the print guard synchronously; native draft printing remains available.
-  host.value?.classList.toggle('native-print-blocked', releaseConfirmed.value && !permitted)
-}
-function afterPrint(): void {
-  printPermit = null
-  host.value?.classList.remove('native-print-blocked')
-}
-onMounted(() => {
-  window.addEventListener('beforeprint', beforePrint)
-  window.addEventListener('afterprint', afterPrint)
-})
-onUnmounted(() => {
-  window.removeEventListener('beforeprint', beforePrint)
-  window.removeEventListener('afterprint', afterPrint)
-})
-const prefix = `sheet-${useId()}`
 const zoom = ref<number | 'fit'>(props.previewOnly ? 0.19 : 'fit')
-const signSizes = ref<Map<string, SignSize>>(new Map())
-const brokenImages = ref<Set<string>>(new Set())
-const catalogState = ref<'loading' | 'ready' | 'partial' | 'unavailable'>('loading')
-const catalogSource = ref<{ documentCode: string; edition: string } | null>(null)
-const printError = ref('')
-const documents = ref<DocumentRecord[]>([])
-/** Версия знаков проекта (закреплённая или текущего каталога) против действующей в библиотеке. */
-const editionStatus = computed(() =>
-  catalogEditionStatus(catalogSource.value, documents.value, localCalendarDate(new Date())),
-)
+const {
+  signSizes,
+  brokenImages,
+  catalogState,
+  catalogSource,
+  editionStatus,
+  loadSigns,
+  signUrl,
+  imageFailed,
+} = useSheetCatalog(() => props.scheme)
 /** Составитель подтвердил проверку листа; сбрасывается при любом изменении проекта. */
 const releaseConfirmed = ref(false)
-const exporting = ref(false)
 watch(
   () => props.scheme,
   () => {
@@ -222,146 +186,7 @@ const previewSize = computed(() =>
       },
 )
 
-let signLoadGeneration = 0
-async function loadSigns(): Promise<void> {
-  const generation = ++signLoadGeneration
-  const selectedScheme = props.scheme
-  catalogState.value = 'loading'
-  signSizes.value = new Map()
-  brokenImages.value = new Set()
-  catalogSource.value = null
-  try {
-    const [list, currentCatalog, library] = await Promise.all([
-      listSigns(),
-      getSignCatalogSource(),
-      listDocuments().catch(() => []),
-    ])
-    const sizes = new Map(
-      list.map((sign) => [sign.code, { width: sign.width, height: sign.height }]),
-    )
-    const broken = new Set<string>()
-    // Каждый закреплённый код получает размеры своей версии, включая активные коды.
-    await Promise.all(
-      Object.entries(selectedScheme.signImages.revisions).map(async ([code, revision]) => {
-        sizes.delete(code)
-        try {
-          const metadata = await getSignMetadata(code, revision)
-          sizes.set(code, { width: metadata.width, height: metadata.height })
-        } catch {
-          broken.add(code)
-        }
-      }),
-    )
-    if (generation !== signLoadGeneration) return
-    signSizes.value = sizes
-    brokenImages.value = broken
-    documents.value = library
-    catalogSource.value = selectedScheme.signImages.catalog ?? currentCatalog
-    catalogState.value = list.length === 2_000 ? 'partial' : 'ready'
-  } catch {
-    if (generation !== signLoadGeneration) return
-    signSizes.value = new Map()
-    catalogSource.value = null
-    catalogState.value = 'unavailable'
-  }
-}
-
-watch(() => JSON.stringify([props.scheme.id, props.scheme.signImages]), loadSigns, {
-  immediate: true,
-})
-
-function signUrl(code: string): string | null {
-  if (!signSizes.value.has(code) || brokenImages.value.has(code)) return null
-  const revision = props.scheme.signImages.revisions[code]
-  return signImageUrl(code, revision)
-}
-
-function imageFailed(code: string): void {
-  brokenImages.value = new Set([...brokenImages.value, code])
-}
-
-/** PNG знаков загружаются заранее: лист не должен уйти в печать или файл с пустыми местами. */
-async function prepareSheet(): Promise<boolean> {
-  printError.value = ''
-  const requestedRelease = releaseConfirmed.value
-  const openScheme = props.scheme
-  await Promise.all([
-    props.reloadPu66Status(),
-    ...(requestedRelease ? [reloadRules(), loadSigns()] : []),
-  ])
-  await nextTick()
-  if (props.scheme !== openScheme) {
-    printError.value = 'Проект изменился во время проверки. Повторите подготовку листа.'
-    return false
-  }
-  if (requestedRelease && !release.value) {
-    releaseConfirmed.value = false
-    printError.value = props.report.unchecked.some((item) => item.id === 'pu66-status')
-      ? 'Статус карточки изменился или недоступен. Проверьте замечания перед выпуском.'
-      : 'Условия выпуска изменились. Проверьте замечания перед выпуском.'
-    return false
-  }
-  if (requestedRelease && rulesError.value) {
-    releaseConfirmed.value = false
-    printError.value =
-      'Не удалось повторно проверить нормативные параметры. Повторите выпуск после восстановления доступа.'
-    return false
-  }
-  if (outputBlockers.value.length) {
-    printError.value = outputBlockers.value[0]!
-    return false
-  }
-  const schemeAtStart = props.scheme
-  await nextTick()
-  if (!paper.value) return false
-  const images = [
-    ...paper.value.querySelectorAll<SVGImageElement>(
-      'image[data-sign-code], image[data-sign-base]',
-    ),
-  ]
-  await Promise.all(
-    images.map(async (image) => {
-      const probe = new Image()
-      probe.src = image.href.baseVal
-      try {
-        await probe.decode()
-      } catch {
-        imageFailed(image.dataset.signCode ?? image.dataset.signBase ?? '')
-      }
-    }),
-  )
-  await nextTick()
-  if (outputBlockers.value.length) {
-    printError.value = outputBlockers.value[0]!
-    return false
-  }
-  if (missingSigns.value.length) {
-    printError.value = `Не удалось загрузить PNG: ${missingSigns.value.join(', ')}.`
-    return false
-  }
-  if (
-    props.scheme !== schemeAtStart ||
-    props.hasPendingInput ||
-    requestedRelease !== release.value
-  ) {
-    printError.value = 'Проект изменился во время подготовки. Проверьте лист и повторите.'
-    return false
-  }
-  return true
-}
-
-async function printDraft(): Promise<void> {
-  if (await prepareSheet()) {
-    printPermit = { scheme: props.scheme, release: release.value }
-    try {
-      window.print()
-    } finally {
-      printPermit = null
-    }
-  }
-}
-
-function fileName(extension: string): string {
+function pngFileName(): string {
   return sheetFileName(
     [
       'Схема',
@@ -369,39 +194,39 @@ function fileName(extension: string): string {
       sheet.value.crossingFromPu66?.location || sheet.value.referenceId,
       release.value ? '' : 'черновик',
     ],
-    extension,
+    'png',
   )
 }
 
-async function exportPng(): Promise<void> {
-  if (exporting.value) return
-  exporting.value = true
-  try {
-    if (!(await prepareSheet()) || !paper.value) return
-    // Имя и режим фиксируются вместе со снимком листа: смена отметки или правка проекта во время
-    // выгрузки отменяет её, чтобы файл не получил имя другого режима.
-    const schemeAtStart = props.scheme
-    const releaseAtStart = release.value
-    const name = fileName('png')
-    const blob = await timed('Выгрузка листа PNG', () =>
-      sheetToPng(paper.value!, SHEET_WIDTH, SHEET_HEIGHT),
-    )
-    if (
-      props.scheme !== schemeAtStart ||
-      release.value !== releaseAtStart ||
-      props.hasPendingInput ||
-      outputBlockers.value.length
-    ) {
-      printError.value = 'Лист изменился во время выгрузки PNG. Проверьте его и повторите.'
-      return
-    }
-    downloadBlob(blob, name)
-  } catch (cause) {
-    printError.value = cause instanceof Error ? cause.message : 'Не удалось сформировать PNG.'
-  } finally {
-    exporting.value = false
-  }
-}
+const { printDraft, exportPng, exporting, printError } = useSheetOutput(
+  host,
+  paper,
+  releaseConfirmed,
+  computed(() => ({
+    scheme: props.scheme,
+    previewOnly: Boolean(props.previewOnly),
+    pending: props.hasPendingInput,
+    release: release.value,
+    blockers: outputBlockers.value,
+    missingSigns: missingSigns.value,
+    rulesError: Boolean(rulesError.value),
+    pu66Unchecked: props.report.unchecked.some((item) => item.id === 'pu66-status'),
+  })),
+  {
+    async refresh(requestedRelease) {
+      await Promise.all([
+        props.reloadPu66Status(),
+        ...(requestedRelease ? [reloadRules(), loadSigns()] : []),
+      ])
+    },
+    imageFailed,
+    print: () => window.print(),
+    pngFileName,
+    renderPng: (paper) =>
+      timed('Выгрузка листа PNG', () => sheetToPng(paper, SHEET_WIDTH, SHEET_HEIGHT)),
+    download: downloadBlob,
+  },
+)
 </script>
 
 <template>
@@ -433,93 +258,14 @@ async function exportPng(): Promise<void> {
         aria-label="Просмотр листа A4"
       >
         <div class="preview-space" :style="previewSize">
-          <svg
-            ref="paper"
-            class="sheet-paper"
-            xmlns="http://www.w3.org/2000/svg"
-            :viewBox="`0 0 ${SHEET_WIDTH} ${SHEET_HEIGHT}`"
+          <SheetPaper
+            ref="paperView"
+            :drawing="drawing"
+            :release="release"
+            :sign-url="signUrl"
             :style="previewSize"
-            font-family="Arial, Helvetica, sans-serif"
-            role="img"
-            :aria-label="release ? 'Выпускной лист схемы' : 'Черновой лист схемы'"
-          >
-            <defs>
-              <pattern
-                :id="`${prefix}-hatch`"
-                width="9"
-                height="9"
-                patternUnits="userSpaceOnUse"
-                patternTransform="rotate(-45)"
-              >
-                <rect width="9" height="9" fill="#fff" />
-                <line x1="0" y1="0" x2="0" y2="9" stroke="#222" stroke-width="1.3" />
-              </pattern>
-              <marker
-                :id="`${prefix}-arrow`"
-                viewBox="0 0 10 10"
-                refX="10"
-                refY="5"
-                markerWidth="9"
-                markerHeight="6"
-                orient="auto-start-reverse"
-                markerUnits="userSpaceOnUse"
-              >
-                <path d="M0,0 L10,5 L0,10 z" fill="#000" />
-              </marker>
-              <symbol :id="`${prefix}-cone`" viewBox="0 0 30 34">
-                <path d="M11 2 L19 2 L27 28 L3 28 Z" fill="#e4032e" />
-                <path d="M9.2 11 L20.8 11 L22.6 17 L7.4 17 Z" fill="#fff" />
-                <rect x="1" y="28" width="28" height="5" fill="#333" />
-              </symbol>
-              <symbol :id="`${prefix}-reg`" viewBox="0 0 60 80">
-                <circle cx="24" cy="10" r="7" fill="#222" />
-                <path
-                  d="M14 20 Q24 16 34 20 L36 50 L12 50 Z"
-                  fill="#ff7a00"
-                  stroke="#222"
-                  stroke-width="1.5"
-                />
-                <rect x="15" y="30" width="18" height="3" fill="#e6e6e6" />
-                <rect x="15" y="38" width="18" height="3" fill="#e6e6e6" />
-                <path d="M14 50 L12 76 L19 76 L23 54 L27 76 L34 76 L34 50 Z" fill="#222" />
-                <path d="M34 24 L48 32" stroke="#222" stroke-width="4" stroke-linecap="round" />
-                <circle cx="54" cy="35" r="5.5" fill="#e30613" stroke="#fff" stroke-width="1.5" />
-                <path d="M14 24 L8 44" stroke="#222" stroke-width="4" stroke-linecap="round" />
-              </symbol>
-              <symbol :id="`${prefix}-truck`" viewBox="0 0 120 50">
-                <rect
-                  x="4"
-                  y="10"
-                  width="72"
-                  height="28"
-                  fill="#f28c00"
-                  stroke="#222"
-                  stroke-width="2"
-                />
-                <rect
-                  x="76"
-                  y="16"
-                  width="30"
-                  height="22"
-                  rx="3"
-                  fill="#f28c00"
-                  stroke="#222"
-                  stroke-width="2"
-                />
-                <rect x="84" y="20" width="16" height="9" fill="#bfe0f5" stroke="#222" />
-                <rect x="30" y="4" width="14" height="6" fill="#ffd200" stroke="#222" />
-                <circle cx="22" cy="40" r="7" fill="#222" />
-                <circle cx="90" cy="40" r="7" fill="#222" />
-              </symbol>
-            </defs>
-            <rect :width="SHEET_WIDTH" :height="SHEET_HEIGHT" fill="#fff" />
-            <SheetNodes
-              :nodes="drawing.nodes"
-              :sign-url="signUrl"
-              :prefix="prefix"
-              @image-error="imageFailed"
-            />
-          </svg>
+            @image-error="imageFailed"
+          />
         </div>
       </div>
     </div>
