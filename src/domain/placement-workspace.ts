@@ -3,8 +3,8 @@ import { schemeSchema } from './project-schema'
 import type { Scheme } from './model'
 import { postMetres, postScale, snapPostMetres, type PostScale } from './post-distance'
 import { zoneAnchors } from './zone-geometry'
-import { projectRoadSheet } from './road-sheet'
-import { branchPostPositions } from './branch-post-geometry'
+import { branchPostPositions, projectRoadSheet } from './project-road-geometry'
+import { SHEET_WIDTH, SHEET_HEIGHT } from './sheet-space'
 import { markRoadCalculationEdited } from './road-calculation-state'
 
 type Placement = Scheme['placements'][number]
@@ -12,8 +12,8 @@ type Anchor = Placement['position']['anchor']
 
 // Coordinate compatibility for imported v1 projects. These are drawing units,
 // not metres or a normative representation of the road.
-export const WORKSPACE_WIDTH = 1680
-export const WORKSPACE_HEIGHT = 1188
+export const WORKSPACE_WIDTH = SHEET_WIDTH
+export const WORKSPACE_HEIGHT = SHEET_HEIGHT
 
 export function anchorCoordinates(scheme: Scheme): Record<Exclude<Anchor, 'abs'>, number> {
   const zone = scheme.parameters.workZones[scheme.template.code]
@@ -62,10 +62,8 @@ export function schemeLayout(scheme: Scheme) {
     ),
     distances: scheme.parameters.signDistancesMetres,
   }
-  const branches = branchPostPositions(
-    scheme.roadLayout,
-    projectRoadSheet(roadDrawingNodes(scheme), anchors, layout.scale).nodes,
-  )
+  const roadSheet = projectRoadSheet(roadDrawingNodes(scheme), anchors, layout.scale)
+  const branches = branchPostPositions(scheme.roadLayout, roadSheet.nodes)
   for (const item of scheme.roadLayout.detached ?? [])
     if (!branches.has(item.placementId))
       branches.set(item.placementId, {
@@ -77,6 +75,7 @@ export function schemeLayout(scheme: Scheme) {
       })
   return {
     anchors,
+    roadSheet,
     scale: layout.scale,
     branch: (id: number) => branches.get(id),
     drawingScale: (id: number) =>

@@ -18,8 +18,8 @@ import type { DraftSheet } from './draft-sheet'
  * Функция только раскладывает применённые данные проекта: она не выбирает знаки и
  * не проверяет нормативную применимость расстановки.
  */
-export const SHEET_WIDTH = 1680
-export const SHEET_HEIGHT = 1188
+import { SHEET_WIDTH, SHEET_HEIGHT } from './sheet-space'
+export { SHEET_WIDTH, SHEET_HEIGHT } from './sheet-space'
 
 /** Верх и низ проезжей части, линия ограждения зоны и кромка полосы (как в рабочей области). */
 const CARRIAGEWAY_BOTTOM = 520

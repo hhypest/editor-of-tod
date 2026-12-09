@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import fixture from '../../../tests/fixtures/frozen/projects/project-v17-road-automation-b34.json?raw'
 import { importSchemeJson, exportSchemeJson } from '../import'
-import { prepareRoadAutomation, applyRoadAutomation } from '../road-automation'
+import { prepareRoadAutomation, applyRoadAutomation } from '../../application/road-sheet-plan'
 import { roadAutomationCurrent } from '../road-automation-state'
 import { projectDraftSheet } from '../draft-sheet'
 import { drawSheet, objectsOutside, overlappingPosts } from '../sheet-drawing'

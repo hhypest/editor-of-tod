@@ -2,7 +2,7 @@
 import HelpLink from './HelpLink.vue'
 import { computed, ref, watch } from 'vue'
 import { documentLabel, type DocumentRecord } from '../domain/normative-documents'
-import { drawableWithoutImage } from '../domain/sheet-drawing'
+import { drawableWithoutImage } from '../domain/sign-code'
 import {
   applyPdfSigns,
   pdfSignImageUrl,

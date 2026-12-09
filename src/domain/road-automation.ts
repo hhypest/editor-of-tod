@@ -1,5 +1,5 @@
 import { legacyRoadLayoutProblem } from './legacy-road-layout'
-import { packRoadAutomation } from './road-automation-layout'
+import { packRoadAutomation, type MeasureRoadLayout } from './road-automation-layout'
 import { schemeSchema } from './project-schema'
 import type { Scheme, SignPlacement } from './model'
 import type { RoadNode, RoadObjectLink } from './road-layout'
@@ -81,7 +81,12 @@ function allObjects(s: Scheme): Saved[] {
 function inputs(s: Scheme, r: NormativeRules) {
   return JSON.stringify([s, r.parameterBasis])
 }
-function derive(s: Scheme, rules: NormativeRules, choices: RoadChoices) {
+function derive(
+  s: Scheme,
+  rules: NormativeRules,
+  choices: RoadChoices,
+  measure: MeasureRoadLayout,
+) {
   if (unsupportedLegacyRoadProblem(s.source))
     throw new RoadAutomationError(
       'Исходник содержит неподдержанные или противоречивые связи примыканий. Добавление узла не разрешает их; полный план недоступен, данные сохранены.',
@@ -537,7 +542,7 @@ function derive(s: Scheme, rules: NormativeRules, choices: RoadChoices) {
   }
   if (!excluded.size) delete next.roadObjectExclusions
   next.roadLayout.automation!.basis = roadAutomationBasis(next, parameterBasis)
-  next = packRoadAutomation(next)
+  next = packRoadAutomation(next, measure)
   for (const row of rows) {
     const link = next.roadLayout.links.find((l) => l.placementId === row.id)
     if (link) row.link = link
@@ -554,10 +559,11 @@ function derive(s: Scheme, rules: NormativeRules, choices: RoadChoices) {
   return { next, rows, hiddenIds, warnings, baseCount: fresh.length }
 }
 export function prepareRoadAutomation(
+  measure: MeasureRoadLayout,
   s: Scheme,
   rules: NormativeRules = PROTOTYPE_RULES,
 ): RoadPlan {
-  const { rows, hiddenIds, warnings, baseCount } = derive(s, rules, {})
+  const { rows, hiddenIds, warnings, baseCount } = derive(s, rules, {}, measure)
   return {
     basis: inputs(s, rules),
     rows: JSON.parse(JSON.stringify(rows)) as RoadPlanRow[],
@@ -567,6 +573,7 @@ export function prepareRoadAutomation(
   }
 }
 export function applyRoadAutomation(
+  measure: MeasureRoadLayout,
   s: Scheme,
   plan: RoadPlan,
   choices: RoadChoices = {},
@@ -574,7 +581,7 @@ export function applyRoadAutomation(
 ): Scheme {
   if (plan.basis !== inputs(s, rules))
     throw new RoadAutomationError('Проект или параметры изменились. Подготовьте план заново.')
-  const fresh = derive(s, rules, choices)
+  const fresh = derive(s, rules, choices, measure)
   for (const [key, value] of Object.entries(choices)) {
     const row = fresh.rows.find((row) => row.key === key)
     if (

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { signImageUrl } from '../services/local-signs'
 import { computed } from 'vue'
-import { drawableWithoutImage, drawnSignBase, signImageCode } from '../domain/sheet-drawing'
+import { drawableWithoutImage, drawnSignBase, signImageCode } from '../domain/sign-code'
 import SheetSign from './SheetSign.vue'
 
 /**

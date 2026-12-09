@@ -1,36 +1,3 @@
-import type { RoadLayout, RoadObjectLink } from './road-layout'
-import type { RoadSheetNode } from './road-sheet'
-import { decimalComma } from './number-format.ts'
-
-export function branchPostPositions(layout: RoadLayout, nodes: readonly RoadSheetNode[]) {
-  const byId = new Map(nodes.map((node) => [node.id, node]))
-  return new Map(
-    layout.links.flatMap((link) => {
-      const branch = link.branchPlacement,
-        node = byId.get(link.nodeId)
-      return branch && node
-        ? [
-            [
-              link.placementId,
-              {
-                x: node.x + branch.acrossSvg,
-                y: 460 + (branch.branch === 'up' ? -1 : 1) * branch.alongSvg,
-                rotation: branch.rotation,
-                nodeId: link.nodeId,
-                link,
-              },
-            ] as const,
-          ]
-        : []
-    }),
-  )
-}
-
-export function branchInstallationCaption(link: RoadObjectLink): string | null {
-  if (!link.installation) return null
-  return `${decimalComma(link.installation.metres)} м от ${link.installation.from === 'node-axis' ? 'оси узла' : link.installation.from}`
-}
-
 /** Exact quarter turns, including the complete annotation extent. */
 export function rotatePostBox(
   box: [number, number, number, number],

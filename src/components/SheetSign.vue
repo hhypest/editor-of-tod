@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { distancePlate, drawnSignBase, ZONE_PLATE } from '../domain/sign-code'
-import type { SheetNode } from '../domain/sheet-drawing'
+import type { SheetNode } from '../domain/sheet'
 
 const props = defineProps<{
   node: Extract<SheetNode, { t: 'sign' }>

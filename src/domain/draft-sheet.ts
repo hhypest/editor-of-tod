@@ -1,7 +1,5 @@
-import { roadDrawingNodes } from './road-automation-state'
 import { roadSheetNotes } from './road-notes'
-import { projectRoadSheet, type RoadSheet } from './road-sheet'
-import { branchInstallationCaption } from './branch-post-geometry'
+import { branchInstallationCaption, type RoadSheet } from './project-road-geometry'
 import { decimalComma, decimalCommaInMeasures } from './number-format'
 import type { Scheme } from './model'
 import { postCaption } from './post-distance'
@@ -114,9 +112,7 @@ export function projectDraftSheet(
 ): DraftSheet {
   const zone = scheme.parameters.workZones[scheme.template.code]
   if (!zone) throw new Error('Размеры выбранного варианта не заполнены.')
-  const { anchors, coordinates, scale, branch } = schemeLayout(scheme)
-  const drawingScale = (id: number) =>
-    scheme.roadLayout.automation?.layoutPositions?.find((p) => p.placementId === id)?.scale ?? 1
+  const { anchors, coordinates, roadSheet, branch, drawingScale } = schemeLayout(scheme)
   const placements: DraftSheet['placements'] = scheme.placements.map((placement) => {
     const { x, y } = coordinates(placement)
     if (placement.kind === 'sign-post') {
@@ -215,7 +211,7 @@ export function projectDraftSheet(
     signSize: scheme.parameters.signSize,
     titleBlock: JSON.parse(JSON.stringify(scheme.titleBlock)) as Scheme['titleBlock'],
     placements,
-    roadSheet: projectRoadSheet(roadDrawingNodes(scheme), anchors, scale),
+    roadSheet,
     titleRows: [
       {
         label: 'Разработчик',

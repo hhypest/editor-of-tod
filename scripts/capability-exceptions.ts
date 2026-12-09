@@ -1,22 +1,6 @@
 /** Existing direct imports. Each entry is limited to one importer and the listed targets. */
 export const capabilityExceptions: ReadonlyArray<readonly [number, string, readonly string[]]> = [
   [
-    258,
-    'src/components/SchemeWorkspace.vue',
-    ['src/domain/branch-post-geometry.ts', 'src/domain/road-automation-state.ts'],
-  ],
-  [258, 'src/domain/draft-sheet.ts', ['src/domain/road-automation-state.ts']],
-  [
-    258,
-    'src/domain/placement-workspace.ts',
-    ['src/domain/branch-post-geometry.ts', 'src/domain/road-sheet.ts'],
-  ],
-  [
-    258,
-    'src/domain/road-automation-layout.ts',
-    ['src/domain/draft-sheet.ts', 'src/domain/sheet-drawing.ts'],
-  ],
-  [
     259,
     'server/composition-root.ts',
     [

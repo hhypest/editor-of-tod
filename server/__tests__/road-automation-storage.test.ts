@@ -15,7 +15,7 @@ import {
   removePlacement,
   restoreRoadPlacement,
 } from '../../src/domain/edit-placements'
-import { prepareRoadAutomation, applyRoadAutomation } from '../../src/domain/road-automation'
+import { prepareRoadAutomation, applyRoadAutomation } from '../../src/application/road-sheet-plan'
 import { removeRoadNode } from '../../src/domain/edit-road-nodes'
 import { createSchemeDetailsDraft } from '../../src/domain/edit-details'
 
