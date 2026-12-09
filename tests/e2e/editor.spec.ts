@@ -1,3 +1,4 @@
+import { testOrigin } from '../test-origin'
 import { tabTo, expectWorkplaceToFit } from './workplace-keyboard'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -22,7 +23,7 @@ import {
 } from '../../src/domain/normative-parameters'
 
 const api = 'http://127.0.0.1:4100'
-const origin = 'http://127.0.0.1:5173'
+const origin = testOrigin
 
 /** Книги генерируются один раз: новая генерация отличается байтами и дала бы новую версию. */
 let sampleFiles: Promise<Array<{ name: string; data: string }>> | undefined

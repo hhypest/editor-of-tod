@@ -4,10 +4,12 @@ import { get, type Server } from 'node:http'
 import { hostname } from 'node:os'
 import { dirname } from 'node:path'
 import { databaseIdentity } from './database-identity.ts'
-import { createHttpServer, DEFAULT_PORT } from './http/server.ts'
+import { createHttpServer, DEFAULT_PORT, type LocalHttpServer } from './http/server.ts'
 import type { StaticFiles } from './http/static-files.ts'
 import type { DiagnosticsLog } from './diagnostics.ts'
 import { createServerRuntime, type ServerRuntime } from './server-runtime.ts'
+
+import type { DesktopSession } from './http/desktop-session.ts'
 
 type JsonReply = { body: unknown; json: boolean }
 
@@ -295,16 +297,17 @@ export async function startDesktopInstance(
   initialPort: number,
   staticFiles?: StaticFiles,
   diagnostics?: DiagnosticsLog,
-): Promise<{ server: Server | null; port: number; release: () => void }> {
+  session?: DesktopSession,
+): Promise<{ server: LocalHttpServer | null; port: number; release: () => void }> {
   const instanceId = randomUUID()
   for (const port of candidatePorts(initialPort)) {
-    const server = createHttpServer(store.http, port, staticFiles, diagnostics, instanceId)
+    const server = createHttpServer(store.http, port, staticFiles, diagnostics, instanceId, session)
     try {
       await listen(server, port)
       const address = server.address()
       const actualPort = typeof address === 'object' && address ? address.port : port
       if (store.path !== ':memory:') writeMarker(store.path, { instanceId, port: actualPort })
-      return { server, port, release: () => removeMarker(store.path, instanceId) }
+      return { server, port: actualPort, release: () => removeMarker(store.path, instanceId) }
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code
       // Windows может резервировать порт без слушающего процесса (EACCES).
@@ -327,10 +330,20 @@ export async function startDesktopInstance(
 export async function launchDesktop(
   databasePath: string,
   initialPort: number,
-  options: { staticFiles?: StaticFiles; diagnostics?: () => DiagnosticsLog } = {},
+  options: {
+    staticFiles?: StaticFiles
+    diagnostics?: () => DiagnosticsLog
+    session?: DesktopSession
+  } = {},
 ): Promise<
   | { running: true; port: number }
-  | { running: false; port: number; server: Server; store: ServerRuntime; release: () => void }
+  | {
+      running: false
+      port: number
+      server: LocalHttpServer
+      store: ServerRuntime
+      release: () => void
+    }
 > {
   const running = await findRunningInstance(databasePath, initialPort)
   if (running !== null) return { running: true, port: running }
@@ -347,6 +360,7 @@ export async function launchDesktop(
         initialPort,
         options.staticFiles,
         options.diagnostics?.(),
+        options.session,
       )
       if (!instance.server) {
         // Порт для этой базы занят программой, которая не оставила отметку.

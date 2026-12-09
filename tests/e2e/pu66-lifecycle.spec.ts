@@ -1,9 +1,10 @@
+import { testOrigin } from '../test-origin'
 import { expect, test, type APIRequestContext } from './workspace-test'
 import { createSampleWorkbook, sampleCards } from '../../scripts/generate-pu66-samples'
 import { localCalendarDate } from '../../src/domain/pu66-review'
 
 const api = 'http://127.0.0.1:4100/api/pu66'
-const headers = { Origin: 'http://127.0.0.1:5173' }
+const headers = { Origin: testOrigin }
 const key = '99001:701:3'
 const successor = '99002:702:7'
 let files: Promise<Array<{ name: string; data: string }>> | undefined
