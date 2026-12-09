@@ -8,6 +8,7 @@ const props = defineProps<{
   locked?: boolean
   draggable?: boolean
   unavailable?: boolean
+  headingTag?: 'h3' | 'h4'
 }>()
 const emit = defineEmits<{
   choose: [code: string]
@@ -51,7 +52,9 @@ function start(event: DragEvent, code: string) {
     @change.stop
     @keydown.enter.stop
   >
-    <h3>Добавить из локального каталога</h3>
+    <component :is="headingTag ?? 'h3'" class="palette-heading"
+      >Добавить из локального каталога</component
+    >
     <slot />
     <label
       >Поиск по названию или коду
@@ -96,7 +99,7 @@ function start(event: DragEvent, code: string) {
   background: var(--color-surface-muted);
   border-radius: 0.45rem;
 }
-h3 {
+.palette-heading {
   margin: 0 0 0.7rem;
 }
 label {

@@ -521,6 +521,7 @@ function restoreExcluded(id: number) {
           </div>
           <SignPalette
             v-if="compound || blocked"
+            heading-tag="h4"
             :signs="catalog"
             :locked="locked"
             :unavailable="catalogUnavailable"

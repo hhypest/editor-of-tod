@@ -88,6 +88,7 @@ test('sign palette adds by picture and name to the dropped or keyboard-selected 
   await draftPalette.getByRole('button', { name: /Дорожные работы/ }).press('Enter')
   await expect(form.locator('[data-field="placement.signCodes"]')).toHaveValue('1.25')
   await expect(byId(scheme.nextPlacementId)).toHaveCount(0)
+  await form.locator('[data-field="placement.distanceMetres"]').fill('40')
   await form.getByRole('button', { name: 'Применить объект' }).click()
   await expect(byId(scheme.nextPlacementId)).toHaveAccessibleName(/1\.25$/)
 })
