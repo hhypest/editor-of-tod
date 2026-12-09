@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed, ref, watch, useId } from 'vue'
 import type { Scheme } from '../domain/model'
 import {
@@ -155,6 +156,7 @@ function remove() {
 
 <template>
   <section :aria-labelledby="titleId" data-test="road-node-editor">
+    <HelpLink section="stage-objects" />
     <h2 :id="titleId">Примыкания и Т-перекрёсток</h2>
     <p v-if="!scheme.roadLayout.nodes.length" class="hint">
       Здесь можно добавить и изменить данные узла. Полный план расстановки собирает основную схему и

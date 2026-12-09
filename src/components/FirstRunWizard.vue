@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed } from 'vue'
 import { setupComplete, type FirstRunStatus } from '../presentation/first-run'
 const props = defineProps<{ status: FirstRunStatus; locked?: boolean }>()
@@ -13,6 +14,7 @@ const complete = computed(() => setupComplete(props.status))
   >
     <div class="setup-summary">
       <div>
+        <HelpLink section="first-run" />
         <strong id="setup-heading">{{
           complete ? 'Настройка завершена' : 'Настройка не завершена'
         }}</strong>

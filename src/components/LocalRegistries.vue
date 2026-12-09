@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { onMounted, reactive, ref } from 'vue'
 import {
   listRegistryCrossings,
@@ -147,6 +148,7 @@ onMounted(load)
 
 <template>
   <section class="registry" aria-labelledby="registry-title">
+    <HelpLink section="backup" />
     <h2 id="registry-title">Локальные реестры</h2>
     <p>
       Данные сохраняются в базе на этом компьютере. Карточки ПУ-66 не входят в код и не передаются в
@@ -160,6 +162,7 @@ onMounted(load)
     </button>
 
     <section aria-labelledby="crossings-title">
+      <HelpLink section="backup" />
       <h3 id="crossings-title">Ручные справочные записи о переездах</h3>
       <p class="hint">
         Дополнительные записи заполняются вручную. Они не меняют импортированные книги ПУ-66;
@@ -206,6 +209,7 @@ onMounted(load)
     </section>
 
     <section aria-labelledby="normative-title">
+      <HelpLink section="backup" />
       <h3 id="normative-title">Нормативные источники и пункты</h3>
       <p class="hint">
         При первом запуске внесены только ссылки и краткие описания ОДМ и ГОСТ. Полные тексты и

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { useFieldEdits, finishTextField, textControl } from '../composables/useFieldEdits'
 import FieldIssue from './FieldIssue.vue'
 import SignPalette from './SignPalette.vue'
@@ -314,6 +315,7 @@ function restoreExcluded(id: number) {
 
 <template>
   <section aria-labelledby="placements-title">
+    <HelpLink section="stage-objects" />
     <h2 id="placements-title">Объекты проекта</h2>
     <p class="hint">
       Выберите объект для изменения свойств или добавьте стойку, надпись или условное обозначение. У
@@ -374,6 +376,7 @@ function restoreExcluded(id: number) {
         @input="edit($event, false)"
         @change="edit($event, true)"
       >
+        <HelpLink section="stage-objects" />
         <h3>{{ draft.id === null ? 'Новый объект' : `Свойства объекта № ${draft.id}` }}</h3>
         <p v-if="detached" role="status" data-detached-road-post>
           Связь с узлом № {{ detached.nodeId }} снята. Ручные данные, положение и поворот сохранены.

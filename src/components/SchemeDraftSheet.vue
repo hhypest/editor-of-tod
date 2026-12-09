@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import {
   getSignMetadata,
   signImageUrl,
@@ -421,6 +422,7 @@ async function exportPng(): Promise<void> {
       @navigate="emit('navigate', $event)"
     />
     <div class="paper-panel">
+      <HelpLink v-if="!previewOnly" section="stage-review" />
       <h2 v-if="!previewOnly" class="screen-only" id="sheet-title">
         {{ release ? 'Выпускной лист A4' : 'Черновой лист A4' }}
       </h2>

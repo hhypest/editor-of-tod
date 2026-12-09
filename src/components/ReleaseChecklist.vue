@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed } from 'vue'
 import type { ReviewReport } from '../application/review-report'
 import type { ReviewLocation } from '../presentation/review/map-review-target'
@@ -25,6 +26,7 @@ const stale = computed(
     <ol>
       <li>
         <div>
+          <HelpLink section="stage-review" />
           <strong>Реквизиты</strong>
           <p>
             {{

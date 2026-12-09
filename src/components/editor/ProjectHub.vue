@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from '../HelpLink.vue'
 import UiChoiceGroup from '../UiChoiceGroup.vue'
 import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -62,6 +63,7 @@ watch(
       </p>
     </div>
     <section v-if="recoveryCopies.length" class="module" aria-labelledby="recovery-heading">
+      <HelpLink section="saving" />
       <h2 id="recovery-heading">Копии восстановления</h2>
       <p class="hint">
         Здесь остаются правки, которые не успели сохранить до закрытия окна. Копия хранится на этом
@@ -131,6 +133,7 @@ watch(
       @similar="startSimilar"
     />
     <section v-show="projectTab === 'file'" class="module" aria-labelledby="import-title">
+      <HelpLink section="open-file" />
       <h2 id="import-title">Открыть файл проекта</h2>
       <label for="scheme-file" class="file-label">Файл проекта с вашего компьютера</label>
       <input

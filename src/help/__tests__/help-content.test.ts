@@ -39,6 +39,34 @@ describe('user help', () => {
     expect(missing).toEqual([])
   })
 
+  it('resolves every block link to an existing article and covers the main workflows', () => {
+    const ids = new Set(helpSections.map((section) => section.id))
+    const links = Object.entries(sources).flatMap(([file, source]) =>
+      [...source.matchAll(/<HelpLink\b([^>]*?)\/>/gs)].map(([, attrs]) => ({
+        file: file.split('/').pop(),
+        id: /\bsection="([^"]+)"/.exec(attrs!)?.[1],
+      })),
+    )
+    for (const link of links) expect(ids.has(link.id ?? ''), JSON.stringify(link)).toBe(true)
+    const expected = {
+      'SetupWorkspace.vue': 'first-run',
+      'LocalProjects.vue': 'saved-projects',
+      'NewScheme.vue': 'new-project',
+      'Pu66Linker.vue': 'stage-source',
+      'SchemeDetailsEditor.vue': 'stage-geometry',
+      'SchemeWorkspace.vue': 'stage-objects',
+      'NormativeDocuments.vue': 'documents',
+      'NormativeParameters.vue': 'parameters',
+      'PdfSignCatalog.vue': 'signs',
+      'Pu66Lifecycle.vue': 'pu66',
+      'LocalRegistries.vue': 'backup',
+      'DiagnosticsPanel.vue': 'diagnostics',
+      'ReleaseChecklist.vue': 'stage-review',
+      'SchemeDraftSheet.vue': 'stage-review',
+    }
+    for (const [file, id] of Object.entries(expected)) expect(links).toContainEqual({ file, id })
+  })
+
   it('opens the section of the current screen', () => {
     const ids = new Set(helpSections.map((section) => section.id))
     for (const view of ['projects', 'source', 'geometry', 'objects', 'review', 'unknown'])

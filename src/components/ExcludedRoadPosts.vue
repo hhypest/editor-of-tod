@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import type { Scheme } from '../domain/model'
 defineProps<{ exclusions: Scheme['roadObjectExclusions']; locked: boolean }>()
 const emit = defineEmits<{ restore: [id: number] }>()
@@ -6,6 +7,7 @@ const emit = defineEmits<{ restore: [id: number] }>()
 
 <template>
   <section v-if="exclusions?.objects.length" class="excluded-posts" data-excluded-road-posts>
+    <HelpLink section="stage-objects" />
     <h3>Исключённые стойки примыканий</h3>
     <p>
       Эти стойки сохранены в проекте вместе со знаками, замером и связью, но не рисуются на листе.

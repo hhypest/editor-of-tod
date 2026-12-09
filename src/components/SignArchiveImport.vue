@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { ref, watch } from 'vue'
 import { documentLabel } from '../domain/normative-documents'
 import type { useSignArchiveImport } from '../composables/useSignArchiveImport'
@@ -36,6 +37,7 @@ watch(signPdf, (file) => {
 <template>
   <details class="zip-import">
     <summary id="sign-import">Загрузка знаков из ZIP (прежний способ)</summary>
+    <HelpLink section="signs" />
     <div class="verification-form">
       <p>
         Для PDF без таблиц изображений (например, отсканированного) каталог можно загрузить из

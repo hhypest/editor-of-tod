@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import type { SchemeDetailsDraft } from '../domain/edit-details'
 const model = defineModel<SchemeDetailsDraft['parameters']['workConditions']>({ required: true })
 </script>
 <template>
   <fieldset>
     <legend>Срок и условия работ</legend>
+    <HelpLink section="stage-geometry" />
     <div class="fields">
       <label
         >Продолжительность работ

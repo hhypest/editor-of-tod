@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed, ref } from 'vue'
 import { useNormativeRules } from '../composables/useNormativeRules'
 import {
@@ -83,6 +84,7 @@ function show(value: string | number | null): string {
 
 <template>
   <section class="pu66-norms" aria-labelledby="pu66-norms-title">
+    <HelpLink section="pu66" />
     <h3 id="pu66-norms-title">Сведения ПУ-66 для нормативов</h3>
     <p v-if="loading" role="status">Чтение карточки…</p>
     <p v-if="error" class="error">{{ error }}</p>

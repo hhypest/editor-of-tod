@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from '../HelpLink.vue'
 import { computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectDocumentStore } from '../../stores/project-document'
@@ -140,6 +141,7 @@ function inspectRoadNode(id: number) {
       </div>
       <details class="more-actions">
         <summary>Действия с проектом</summary>
+        <HelpLink section="saving" />
         <div class="more-buttons">
           <button type="button" :disabled="editorDirty || localBusy" @click="saveAsNew">
             Сохранить как новый проект
@@ -248,6 +250,7 @@ function inspectRoadNode(id: number) {
         </p>
       </div>
       <section class="module" aria-label="Черновая расстановка">
+        <HelpLink section="stage-objects" />
         <h2>Черновая расстановка по Б.33/Б.34</h2>
         <p>
           Укажите местоположение и решение о регулировании на этапе 2. Расстановка по ОДМ

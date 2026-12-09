@@ -124,6 +124,14 @@ test('clean start performs document, extraction and card intake inside the setup
   await expect(setup.getByRole('button', { name: 'Далее', exact: true })).toBeDisabled()
   await expect(setup.getByLabel('Обозначение', { exact: true })).not.toBeVisible()
   const source = setup.getByRole('region', { name: 'Подготовка знаков' })
+  const blockHelp = source.getByRole('link', { name: 'Справка — Нормативные документы и версии' })
+  await blockHelp.click()
+  await expect(
+    page.getByRole('dialog').getByRole('heading', { name: 'Нормативные документы и версии' }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Закрыть справку' }).click()
+  await expect(blockHelp).toBeFocused()
+  await expect(setup.getByRole('heading', { name: '1. Дорожные знаки', exact: true })).toBeVisible()
   const pdf = Buffer.concat([fictionalSignStandard(), Buffer.from(`\n% setup ${Date.now()}`)])
   const choosing = page.waitForEvent('filechooser')
   await source.getByRole('button', { name: 'Выбрать файл', exact: true }).click()

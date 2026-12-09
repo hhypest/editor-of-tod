@@ -2364,3 +2364,49 @@ test('manages local projects and starts a fresh scheme for a different crossing'
   expect(source.scheme.reviewMarks).toEqual(original.reviewMarks)
   expect(source.revision).toBe(1)
 })
+
+test('block help preserves the wizard step and explains work dimensions and sheet points', async ({
+  page,
+  request,
+}) => {
+  await importSampleCards(request)
+  await page.goto('/')
+  await openNewProjectTab(page)
+  await page.getByLabel('Локальная карточка').selectOption('90001:12:3')
+  await page.getByRole('button', { name: 'Далее', exact: true }).click()
+  const front = page.getByLabel('Фронт работ, м', { exact: true })
+  await front.fill('18')
+  const term = page.locator('.term-hint:visible').filter({ hasText: 'Фронт работ, м' })
+  await term.hover()
+  await expect(page.getByRole('tooltip')).toContainText('Длина рабочей зоны')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  const link = page.locator('a[href="#help-new-project"]:visible')
+  await link.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Новый проект по карточке ПУ-66' })
+  await expect(
+    dialog.getByRole('heading', { name: 'Новый проект по карточке ПУ-66' }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(link).toBeFocused()
+  await expect(front).toHaveValue('18')
+  await page.getByLabel('Отвод, м', { exact: true }).fill('10')
+  await page.getByLabel('Буфер, м', { exact: true }).fill('10')
+  await page.getByLabel('Вне населённого пункта').check()
+  await page.getByRole('button', { name: 'Далее', exact: true }).click()
+  await page.getByRole('button', { name: 'Создать проект без сборки' }).click()
+  await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()
+  const points = page.locator('.guide .term-hint')
+  await expect(points).toHaveCount(6)
+  for (const point of await points.all()) {
+    await point.focus()
+    await expect(page.getByRole('tooltip')).toContainText((await point.innerText()) + ' — ')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+  }
+  await page.locator('.sign-palette a[href="#help-stage-objects"]:visible').first().click()
+  await page.getByRole('button', { name: 'Закрыть справку' }).click()
+  await expect(page.getByRole('heading', { name: 'Рабочая область объектов' })).toBeVisible()
+})

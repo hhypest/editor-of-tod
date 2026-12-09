@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { linkPu66Card } from '../domain/link-pu66'
 import type { Scheme } from '../domain/model'
@@ -162,6 +163,7 @@ onMounted(load)
 
 <template>
   <section aria-labelledby="pu66-link-title">
+    <HelpLink section="stage-source" />
     <h2 id="pu66-link-title">Карточка переезда для схемы</h2>
     <div v-if="currentStatus?.excluded && currentStatus.event" class="warning" role="status">
       <p>

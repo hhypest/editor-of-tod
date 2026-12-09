@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TermHint from './TermHint.vue'
+import HelpLink from './HelpLink.vue'
 import { computed, ref } from 'vue'
 import { selectTemplateByWorkFront, templateLabel } from '../domain/registry'
 import { useNormativeRules } from '../composables/useNormativeRules'
@@ -16,8 +18,9 @@ const suggestion = computed(() => {
 
 <template>
   <section class="choice" aria-labelledby="choice-title">
+    <HelpLink section="stage-geometry" />
     <h2 id="choice-title">Предварительный выбор варианта</h2>
-    <label for="front-length">Длина фронта работ, м</label>
+    <label for="front-length"><TermHint term="front">Длина фронта работ, м</TermHint></label>
     <input
       id="front-length"
       v-model="lengthText"

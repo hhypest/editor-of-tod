@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TermHint from './TermHint.vue'
+import HelpLink from './HelpLink.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import {
   createSchemeFromPu66,
@@ -222,6 +224,7 @@ function create(build: boolean) {
 
 <template>
   <section aria-labelledby="new-scheme-title">
+    <HelpLink section="new-project" />
     <h2 id="new-scheme-title">
       {{ similar ? 'Создать похожий проект' : 'Новый проект по карточке ПУ-66' }}
     </h2>
@@ -299,7 +302,7 @@ function create(build: boolean) {
               <input v-model="input.directionRight" type="text" maxlength="5000" />
             </label>
             <label
-              >Фронт работ, м
+              ><TermHint term="front">Фронт работ, м</TermHint>
               <input
                 v-model="input.frontMetres"
                 type="text"
@@ -309,11 +312,11 @@ function create(build: boolean) {
               />
             </label>
             <label
-              >Отвод, м
+              ><TermHint term="taper">Отвод, м</TermHint>
               <input v-model="input.taperMetres" type="text" inputmode="decimal" required />
             </label>
             <label
-              >Буфер, м
+              ><TermHint term="buffer">Буфер, м</TermHint>
               <input v-model="input.bufferMetres" type="text" inputmode="decimal" required />
             </label>
           </div>

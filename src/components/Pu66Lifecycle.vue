@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpLink from './HelpLink.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { localCalendarDate } from '../domain/pu66-review'
 import {
@@ -155,6 +156,7 @@ onMounted(load)
 
 <template>
   <section aria-labelledby="pu66-lifecycle-title">
+    <HelpLink section="pu66" />
     <h2 id="pu66-lifecycle-title">Действующие и исключённые ПУ-66</h2>
     <p>
       Исключение убирает карточку из выбора новых проектов и ежегодной сверки. Книги, версии и
