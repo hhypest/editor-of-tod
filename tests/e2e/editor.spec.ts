@@ -16,11 +16,9 @@ import { exportSchemeJson, importSchemeJson } from '../../src/domain/import'
 import { reviewScheme } from '../../src/domain/review-scheme'
 import { setMark } from '../../src/domain/review-marks'
 import { rebuildTemplatePlacements } from '../../src/domain/template-placements'
-import {
-  parameterDefinitions,
-  rulesFrom,
-  type ParameterState,
-} from '../../src/domain/normative-parameters'
+import { parameterDefinitions } from '../../src/domain/normative-parameters'
+import { rulesFrom } from '../../src/domain/normative-rules'
+import type { ParameterState } from '../../src/domain/parameter-state'
 
 const api = 'http://127.0.0.1:4100'
 const origin = testOrigin

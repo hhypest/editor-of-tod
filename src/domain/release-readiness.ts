@@ -1,4 +1,4 @@
-import { type NormativeRules } from './normative-parameters'
+import type { NormativeRules } from './normative-rules'
 import { roadNotesBasis } from './road-notes'
 import type { Scheme } from './model'
 import { roadLayoutProblem } from './road-layout-readiness'

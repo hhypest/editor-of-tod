@@ -1,8 +1,6 @@
 import { regulationThresholds } from './regulation-thresholds'
-import type { NormativeRules } from './normative-parameters'
-import type { Scheme } from './model'
-
-export type WorkConditions = Scheme['parameters']['workConditions']
+import type { NormativeRules } from './normative-rules'
+import type { WorkConditions } from './work-conditions-schema.ts'
 
 export function shortTermWork(
   conditions: WorkConditions | undefined,

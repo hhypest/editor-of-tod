@@ -1,3 +1,4 @@
+import { workConditionsSchema } from './work-conditions-schema.ts'
 import { z } from 'zod'
 import { PHONE_PATTERN } from './title-block.ts'
 import { pu66SnapshotSchema } from './pu66-snapshot.ts'
@@ -191,14 +192,6 @@ const legacySourceSchema = z.strictObject({
     .string()
     .min(1)
     .max(10 * 1024 * 1024),
-})
-
-export const workConditionsSchema = z.strictObject({
-  kind: z.enum(['unknown', 'short', 'long']).default('unknown'),
-  durationHours: finite.positive().nullable().default(null),
-  daylight: z.enum(['unknown', 'day', 'night']).default('unknown'),
-  regulatorsPresent: z.boolean().default(false),
-  sectionMetres: finite.positive().nullable().default(null),
 })
 
 export const signImagesSchema = z

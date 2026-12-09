@@ -1,9 +1,6 @@
 import type { Scheme } from './model'
-import {
-  OUTSIDE_DISTANCE_KEYS,
-  SETTLEMENT_DISTANCE_KEYS,
-  type NormativeRules,
-} from './normative-parameters'
+import { OUTSIDE_DISTANCE_KEYS, SETTLEMENT_DISTANCE_KEYS } from './normative-parameters'
+import type { NormativeRules } from './normative-rules'
 
 /**
  * Значения по умолчанию для расстояний до знаков и ступеней скорости. Программа подставляет

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createUnlinkedScheme } from '../create-scheme'
 import { figureDimensions } from '../figure-dimensions'
 import { importSchemeJson } from '../import'
-import { PROTOTYPE_RULES } from '../normative-parameters'
+import { PROTOTYPE_RULES } from '../normative-rules'
 import { reviewScheme } from '../review-scheme'
 import legacyB34 from '../../../tests/fixtures/legacy-b34-manual.json?raw'
 

@@ -1,7 +1,7 @@
 import { testOrigin } from '../test-origin'
 import { expect, test, type Page } from './workspace-test'
 import { textPdf } from '../../server/__tests__/pdf-fixture'
-import type { ParameterState } from '../../src/domain/normative-parameters'
+import type { ParameterState } from '../../src/domain/parameter-state'
 
 async function openDocuments(page: Page) {
   await page.goto('/')

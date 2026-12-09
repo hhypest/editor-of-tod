@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { selectTemplateByWorkFront } from '../registry'
-import {
-  PROTOTYPE_RULES,
-  parameterDefinition,
-  rulesFrom,
-  type ParameterState,
-} from '../normative-parameters'
+import { PROTOTYPE_RULES, rulesFrom } from '../normative-rules'
+import { parameterDefinition } from '../normative-parameters'
+import type { ParameterState } from '../parameter-state'
 
 describe('work front length selection policy', () => {
   it('uses B.34 up to 30 m inclusive and B.33 above 30 m', () => {

@@ -9,7 +9,7 @@ import {
   fillDistanceDefaults,
   type SchemeLocation,
 } from './normative-defaults'
-import { PROTOTYPE_RULES, type NormativeRules } from './normative-parameters'
+import { PROTOTYPE_RULES, type NormativeRules } from './normative-rules'
 import type { Pu66SchemeRecord } from './pu66-snapshot'
 import { selectTemplateByWorkFront } from './registry'
 import { cellNumber } from './pu66-norms'

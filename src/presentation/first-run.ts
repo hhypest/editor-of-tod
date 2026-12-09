@@ -1,4 +1,5 @@
-import { parameterDefinitions, type ParameterState } from '../domain/normative-parameters'
+import { parameterDefinitions } from '../domain/normative-parameters'
+import type { ParameterState } from '../domain/parameter-state'
 
 export interface SetupReadiness {
   confirmed: number

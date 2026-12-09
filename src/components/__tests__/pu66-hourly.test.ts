@@ -2,7 +2,7 @@
 import { nextTick, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Pu66NormsPanel from '../Pu66NormsPanel.vue'
-import { PROTOTYPE_RULES } from '../../domain/normative-parameters'
+import { PROTOTYPE_RULES } from '../../domain/normative-rules'
 import type { Pu66Norms } from '../../domain/pu66-norms'
 import { getPu66Norms } from '../../services/local-normatives'
 import { content, dispatch, nodes, renderComponent } from './test-renderer'

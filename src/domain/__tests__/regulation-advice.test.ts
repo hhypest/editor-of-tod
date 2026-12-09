@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import {
-  parameterDefinitions,
-  rulesFrom,
-  type ParameterState,
-  type ParameterValue,
-} from '../normative-parameters'
+import { parameterDefinitions } from '../normative-parameters'
+import { rulesFrom } from '../normative-rules'
+import type { ParameterState, ParameterValue } from '../parameter-state'
 import { adviseRegulation, parseHourly, type RegulationInput } from '../regulation-advice'
 
 const base: RegulationInput = {

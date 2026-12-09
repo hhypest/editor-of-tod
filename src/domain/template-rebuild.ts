@@ -1,6 +1,6 @@
 import { schemeSchema } from './project-schema'
 import type { Scheme } from './model'
-import type { NormativeRules } from './normative-parameters'
+import type { NormativeRules } from './normative-rules'
 import { rebuildTemplatePlacements, TemplateBuildError } from './template-placements'
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { importSchemeJson } from '../import'
 import { reviewProject } from '../../application/review-report'
-import { PROTOTYPE_RULES } from '../normative-parameters'
+import { PROTOTYPE_RULES } from '../normative-rules'
 import { findingFingerprint } from '../review-marks'
 import { projectDraftSheet } from '../draft-sheet'
 import { drawSheet } from '../sheet-drawing'

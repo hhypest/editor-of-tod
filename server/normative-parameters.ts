@@ -9,17 +9,17 @@ import {
 } from '../src/domain/normative-documents.ts'
 import {
   parameterDefinitions,
-  confirmationMatchesDefinition,
-  parameterValueSchema,
-  relevantFragment,
-  suggestValue,
-  valueProblem,
-  type ParameterConfirmation,
   type ParameterDefinition,
+} from '../src/domain/normative-parameters.ts'
+import { confirmationStatus, valueProblem } from '../src/domain/parameter-confirmation.ts'
+import {
+  parameterValueSchema,
+  type ParameterConfirmation,
   type ParameterState,
   type ParameterRejectionReason,
   type ParameterRejectionField,
-} from '../src/domain/normative-parameters.ts'
+} from '../src/domain/parameter-state.ts'
+import { relevantFragment, suggestValue } from '../src/domain/parameter-suggestions.ts'
 import { localCalendarDate } from '../src/domain/pu66-review.ts'
 import { extractPdfText } from './pdf-text.ts'
 import { RevisionConflict } from './storage-errors.ts'
@@ -190,18 +190,11 @@ export async function listParameterStates(
   const states: ParameterState[] = []
   for (const definition of parameterDefinitions) {
     const confirmation = latest.get(definition.id) ?? null
-    // Подтверждение, записанное до нынешней проверки значения (например, без обязательной строки
-    // таблицы), показывается как недействующее, а не как подтверждённое.
-    const problem = confirmation ? valueProblem(definition, confirmation.value) : null
     const source = definition.source
     if (source.kind === 'decision') {
       states.push({
         id: definition.id,
-        status: problem
-          ? { kind: 'invalid', problem }
-          : confirmation
-            ? { kind: 'confirmed' }
-            : { kind: 'unconfirmed' },
+        status: confirmationStatus(definition, confirmation, null),
         document: null,
         quote: null,
         suggestion: null,
@@ -217,7 +210,7 @@ export async function listParameterStates(
     if (!current) {
       states.push({
         id: definition.id,
-        status: { kind: 'no-document' },
+        status: confirmationStatus(definition, confirmation, null),
         document: null,
         confirmationDocument: confirmedDocument
           ? {
@@ -279,23 +272,11 @@ export async function listParameterStates(
             .digest('hex')
         : undefined
     const fragment = confirmationFragment(store, definition, quote, amendments)
-    let status: ParameterState['status']
-    if (!confirmation) status = { kind: 'unconfirmed' }
-    else if (problem) status = { kind: 'invalid', problem }
-    else if (!confirmationMatchesDefinition(definition, confirmation))
-      status = {
-        kind: 'changed',
-        previous: `${confirmation.documentLabel}, ${confirmation.clause}`,
-      }
-    else if (confirmation.documentId === current.id && confirmation.fragment === fragment)
-      status = { kind: 'confirmed' }
-    else if (confirmation.documentId === current.id)
-      status = { kind: 'changed', previous: confirmation.documentLabel }
-    else {
-      const same =
-        quote !== null && confirmation.fragment !== '' && fragment === confirmation.fragment
-      status = { kind: same ? 'same-text' : 'changed', previous: confirmation.documentLabel }
-    }
+    const status = confirmationStatus(definition, confirmation, {
+      id: current.id,
+      fragment,
+      hasQuote: quote !== null,
+    })
     states.push({
       id: definition.id,
       ...(sourceFingerprint ? { sourceFingerprint } : {}),

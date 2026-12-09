@@ -7,7 +7,7 @@ import {
   switchToSolidB33,
   templateByRule,
 } from '../edit-details'
-import { PROTOTYPE_RULES } from '../normative-parameters'
+import { PROTOTYPE_RULES } from '../normative-rules'
 import { workConditionProblems } from '../work-conditions'
 import { reviewScheme } from '../review-scheme'
 import { buildTemplatePlacements } from '../template-placements'

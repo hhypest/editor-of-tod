@@ -1,6 +1,6 @@
 import { legacyRoadLayoutProblem } from './legacy-road-layout.ts'
 import { roadValuesEqual } from './road-calculation-state'
-import type { NormativeRules } from './normative-parameters'
+import type { NormativeRules } from './normative-rules'
 import { roadAutomationCurrent } from './road-automation-state'
 import type { Scheme } from './model'
 import type { RoadLayout } from './road-layout.ts'

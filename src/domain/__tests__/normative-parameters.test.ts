@@ -1,19 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { confirmationInForce, valueInForce, valueProblem } from '../parameter-confirmation'
 import {
-  confirmationInForce,
   parameterDefinition,
   parameterDefinitions,
-  PROTOTYPE_RULES,
-  regulationVerified,
-  relevantFragment,
-  rulesFrom,
-  suggestValue,
-  valueInForce,
-  valueProblem,
   WORK_TRAFFIC_KEYS,
-  type ParameterState,
   type TableParameter,
 } from '../normative-parameters'
+import { PROTOTYPE_RULES, regulationVerified, rulesFrom } from '../normative-rules'
+import { relevantFragment, suggestValue } from '../parameter-suggestions'
+import type { ParameterState } from '../parameter-state'
 
 const signs = parameterDefinition('odm-signs-hourly')!
 const length = parameterDefinition('odm-signs-length')!

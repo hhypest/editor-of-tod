@@ -2,12 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { importSchemeJson, exportSchemeJson } from '../import'
 import { schemeSchema } from '../project-schema'
 import { parseStoredScheme } from '../project-codec'
-import {
-  parameterBasisFingerprint,
-  parameterDefinitions,
-  rulesFrom,
-  type ParameterState,
-} from '../normative-parameters'
+import { parameterBasisFingerprint } from '../parameter-confirmation'
+import { parameterDefinitions } from '../normative-parameters'
+import { rulesFrom } from '../normative-rules'
+import type { ParameterState } from '../parameter-state'
 import { evidenceFingerprint } from '../evidence-fingerprint'
 import {
   decisionEvidenceState,

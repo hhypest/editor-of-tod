@@ -1,7 +1,7 @@
 import { roadLayoutProblem } from './road-layout-readiness'
 import { schemeSchema } from './project-schema'
 import type { Scheme } from './model'
-import { PROTOTYPE_RULES, type NormativeRules } from './normative-parameters'
+import { PROTOTYPE_RULES, type NormativeRules } from './normative-rules'
 import { workConditionProblems } from './work-conditions'
 import { anchorCoordinates } from './placement-workspace'
 import { distanceTitles, type DistanceField } from './normative-defaults'

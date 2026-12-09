@@ -2,13 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { createSchemeFromPu66 } from '../create-scheme'
 import { applySchemeDetails, createSchemeDetailsDraft } from '../edit-details'
 import { exportSchemeJson, importSchemeJson } from '../import'
-import {
-  parameterDefinition,
-  PROTOTYPE_RULES,
-  rulesFrom,
-  REGULATION_PARAMETERS,
-  type ParameterState,
-} from '../normative-parameters'
+import { parameterDefinition } from '../normative-parameters'
+import { PROTOTYPE_RULES, rulesFrom, REGULATION_PARAMETERS } from '../normative-rules'
+import type { ParameterState } from '../parameter-state'
 import { railRegulationMode } from '../rail-regulation'
 import { adviseRegulation } from '../regulation-advice'
 import { reviewScheme } from '../review-scheme'

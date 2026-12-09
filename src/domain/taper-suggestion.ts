@@ -1,4 +1,4 @@
-import type { NormativeRules } from './normative-parameters'
+import type { NormativeRules } from './normative-rules'
 import { decimalComma } from './number-format'
 import type { RegulationMode } from './regulation-advice'
 

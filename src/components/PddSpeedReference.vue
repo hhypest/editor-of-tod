@@ -3,7 +3,7 @@ import HelpLink from './HelpLink.vue'
 import { computed } from 'vue'
 import type { SpeedConditions } from '../domain/decision-evidence-schema'
 import { pddRoads, pddVehicles, pddSpeedReference } from '../domain/pdd-speed'
-import type { NormativeRules } from '../domain/normative-parameters'
+import type { NormativeRules } from '../domain/normative-rules'
 
 const props = defineProps<{
   location: 'in' | 'out' | 'auto' | ''

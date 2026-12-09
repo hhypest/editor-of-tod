@@ -1,5 +1,5 @@
 import { regulationThresholds } from './regulation-thresholds'
-import type { NormativeRules } from './normative-parameters'
+import type { NormativeRules } from './normative-rules'
 
 /** ГОСТ Р 58350-2019, Д.1 and ОДМ 218.6.019-2016, 6.4, 7.3.1, 13.7.5.
  * Д.1 governs signs/signals, not the number of staff. For the short-work templates,

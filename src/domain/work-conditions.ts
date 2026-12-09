@@ -1,6 +1,6 @@
 import { regulationThresholds } from './regulation-thresholds'
 import type { Scheme } from './model'
-import type { NormativeRules } from './normative-parameters'
+import type { NormativeRules } from './normative-rules'
 import { cellNumber } from './pu66-norms'
 import { shortTermWork, effectiveWorkSection } from './work-traffic'
 import { railRegulationMode } from './rail-regulation'

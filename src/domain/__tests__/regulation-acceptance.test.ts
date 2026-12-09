@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { adviseRegulation } from '../regulation-advice'
-import { PROTOTYPE_RULES, REGULATION_PARAMETERS } from '../normative-parameters'
+import { PROTOTYPE_RULES, REGULATION_PARAMETERS } from '../normative-rules'
 describe('regulation correction acceptance', () => {
   it.each([249, 250, 500, 501])('requires no separate crossing decision at %s veh/h', (hourly) => {
     const advice = adviseRegulation(

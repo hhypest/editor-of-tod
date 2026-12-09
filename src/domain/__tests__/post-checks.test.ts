@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createUnlinkedScheme } from '../create-scheme'
 import { schemeSchema } from '../project-schema'
 import type { Scheme } from '../model'
-import { PROTOTYPE_RULES, rulesFrom, type ParameterState } from '../normative-parameters'
+import { PROTOTYPE_RULES, rulesFrom } from '../normative-rules'
+import type { ParameterState } from '../parameter-state'
 import {
   plateCountProblems,
   singleWarningProblems,

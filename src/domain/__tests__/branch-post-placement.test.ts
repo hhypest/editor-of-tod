@@ -20,7 +20,7 @@ import {
   singleWarningProblems,
   plateCountProblems,
 } from '../post-checks'
-import { PROTOTYPE_RULES } from '../normative-parameters'
+import { PROTOTYPE_RULES } from '../normative-rules'
 import { reviewScheme } from '../review-scheme'
 import { releaseProblems } from '../release-readiness'
 

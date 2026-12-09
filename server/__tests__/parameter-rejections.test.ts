@@ -4,7 +4,7 @@ import { createHttpServer } from '../http/server'
 
 import { DiagnosticsLog } from '../diagnostics'
 import { textPdf } from './pdf-fixture'
-import { parameterStateSchema } from '../../src/domain/normative-parameters'
+import { parameterStateSchema } from '../../src/domain/parameter-state'
 
 describe('parameter confirmation rejection contract', () => {
   it('returns field-specific reasons, records only fixed codes, and rejects a changed document', async () => {

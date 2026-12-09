@@ -1,5 +1,5 @@
 import type { Scheme } from '../domain/model'
-import type { NormativeRules } from '../domain/normative-parameters'
+import type { NormativeRules } from '../domain/normative-rules'
 import type { ReviewFinding } from '../shared/review-finding'
 import { reviewScheme } from '../domain/review-scheme'
 import { markState, type MarkState } from '../domain/review-marks'

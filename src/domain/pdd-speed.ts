@@ -1,4 +1,5 @@
-import { PDD_OUTSIDE_SPEED_KEYS, type NormativeRules } from './normative-parameters'
+import { PDD_OUTSIDE_SPEED_KEYS } from './normative-parameters'
+import type { NormativeRules } from './normative-rules'
 
 export const pddRoads = {
   ordinary: 'Остальная дорога',

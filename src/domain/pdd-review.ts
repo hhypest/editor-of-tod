@@ -1,5 +1,5 @@
 import type { Scheme } from './model'
-import type { NormativeRules } from './normative-parameters'
+import type { NormativeRules } from './normative-rules'
 
 /** Предметные проверки ПДД. Не выводим безопасность переезда из условных координат SVG. */
 export function pddFindings(scheme: Scheme, rules: NormativeRules) {

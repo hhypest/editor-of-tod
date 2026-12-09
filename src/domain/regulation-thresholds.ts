@@ -1,4 +1,4 @@
-import type { NormativeRules } from './normative-parameters'
+import type { NormativeRules } from './normative-rules'
 
 /** Effective paired ГОСТ/ОДМ bounds; strict/inclusive comparisons belong to each rule.
  * Sources and confirmations remain in NormativeRules, with no new normative constants.

@@ -7,15 +7,11 @@ import {
   suggestFromFilename,
   type DocumentRecord,
 } from '../normative-documents'
-import {
-  parameterDefinition,
-  PDD_OUTSIDE_SPEED_KEYS,
-  PROTOTYPE_RULES,
-  rulesFrom,
-  suggestValue,
-  valueProblem,
-  type ParameterState,
-} from '../normative-parameters'
+import { parameterDefinition, PDD_OUTSIDE_SPEED_KEYS } from '../normative-parameters'
+import { PROTOTYPE_RULES, rulesFrom } from '../normative-rules'
+import { suggestValue } from '../parameter-suggestions'
+import { valueProblem } from '../parameter-confirmation'
+import type { ParameterState } from '../parameter-state'
 import { pddSpeedReference } from '../pdd-speed'
 import { pddFindings } from '../pdd-review'
 import { importSchemeJson, exportSchemeJson } from '../import'

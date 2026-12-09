@@ -17,7 +17,7 @@ import { SCHEMA_VERSION } from '../database/schema-version'
 import { planBackupPrune } from '../backup-retention'
 import { oldSnapshot } from '../../tests/fixtures/old-version'
 import { recordSpeedDecision, recordRegulationDecision } from '../../src/domain/decision-evidence'
-import { PROTOTYPE_RULES } from '../../src/domain/normative-parameters'
+import { PROTOTYPE_RULES } from '../../src/domain/normative-rules'
 
 const directories: string[] = []
 const fixture = readFileSync(

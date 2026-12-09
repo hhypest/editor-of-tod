@@ -8,7 +8,7 @@ import {
   type ParameterConfirmation,
   type ParameterState,
   type ParameterValue,
-} from '../domain/normative-parameters'
+} from '../domain/parameter-state'
 import type { Pu66Norms } from '../domain/pu66-norms'
 import { localJson } from './json-response'
 
