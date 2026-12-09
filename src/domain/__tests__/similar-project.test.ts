@@ -1,13 +1,11 @@
-import { readFileSync } from 'node:fs'
+import fixture from '../../../tests/fixtures/legacy-b34-manual.json?raw'
 import { describe, expect, it } from 'vitest'
 import { importSchemeJson } from '../import'
 import { differentCrossing, similarProjectSettings } from '../similar-project'
 
 describe('starting a similar project', () => {
   it('only carries a manually specified front across crossings', () => {
-    const { scheme } = importSchemeJson(
-      readFileSync('tests/fixtures/legacy-b34-manual.json', 'utf8'),
-    )
+    const { scheme } = importSchemeJson(fixture)
     scheme.parameters.frontFromPu66 = false
     expect(similarProjectSettings(scheme).frontMetres).toBe('18')
     scheme.parameters.frontFromPu66 = true
