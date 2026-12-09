@@ -4,7 +4,7 @@ import { get, type Server } from 'node:http'
 import { hostname } from 'node:os'
 import { dirname } from 'node:path'
 import { databaseIdentity } from './database-identity.ts'
-import { createHttpServer, DEFAULT_PORT } from './http/server.ts'
+import { createHttpServer, DEFAULT_PORT, type LocalHttpServer } from './http/server.ts'
 import type { StaticFiles } from './http/static-files.ts'
 import type { DiagnosticsLog } from './diagnostics.ts'
 import { createServerRuntime, type ServerRuntime } from './server-runtime.ts'
@@ -298,7 +298,7 @@ export async function startDesktopInstance(
   staticFiles?: StaticFiles,
   diagnostics?: DiagnosticsLog,
   session?: DesktopSession,
-): Promise<{ server: Server | null; port: number; release: () => void }> {
+): Promise<{ server: LocalHttpServer | null; port: number; release: () => void }> {
   const instanceId = randomUUID()
   for (const port of candidatePorts(initialPort)) {
     const server = createHttpServer(store.http, port, staticFiles, diagnostics, instanceId, session)
@@ -337,7 +337,13 @@ export async function launchDesktop(
   } = {},
 ): Promise<
   | { running: true; port: number }
-  | { running: false; port: number; server: Server; store: ServerRuntime; release: () => void }
+  | {
+      running: false
+      port: number
+      server: LocalHttpServer
+      store: ServerRuntime
+      release: () => void
+    }
 > {
   const running = await findRunningInstance(databasePath, initialPort)
   if (running !== null) return { running: true, port: running }

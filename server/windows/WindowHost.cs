@@ -5,6 +5,7 @@ using System.IO;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Text;
 using System.Windows.Forms;
 
 internal static class WindowHost
@@ -15,6 +16,28 @@ internal static class WindowHost
     [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr window, int command);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+
+    private delegate bool WindowVisitor(IntPtr window, IntPtr state);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(WindowVisitor visitor, IntPtr state);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out int processId);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder title, int size);
+
+    // One profile may also own a separate PDF viewer. Track the editor page from index.html.
+    private static IntPtr EditorWindow(int browserId)
+    {
+        IntPtr editor = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr window, IntPtr state) {
+            int owner;
+            GetWindowThreadProcessId(window, out owner);
+            if (owner != browserId) return true;
+            var caption = new StringBuilder(128);
+            GetWindowText(window, caption, caption.Capacity);
+            if (caption.ToString() != "Редактор СОДД") return true;
+            editor = window;
+            return false;
+        }, IntPtr.Zero);
+        return editor;
+    }
 
     private static void ShowError(string message)
     {
@@ -80,12 +103,8 @@ internal static class WindowHost
                 string command = row["CommandLine"] as string;
                 if (command == null || command.IndexOf("--type=", StringComparison.OrdinalIgnoreCase) >= 0 ||
                     command.IndexOf(profile, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                try
-                {
-                    using (var candidate = Process.GetProcessById(Convert.ToInt32(row["ProcessId"])))
-                        if (candidate.MainWindowHandle != IntPtr.Zero) return candidate.MainWindowHandle;
-                }
-                catch (ArgumentException) { /* Process exited during enumeration. */ }
+                IntPtr window = EditorWindow(Convert.ToInt32(row["ProcessId"]));
+                if (window != IntPtr.Zero) return window;
             }
         }
         return IntPtr.Zero;
@@ -95,8 +114,10 @@ internal static class WindowHost
     {
         string profile = Env("TOD_WINDOW_PROFILE");
         string url = Env("TOD_WINDOW_URL");
-        string arguments = "--no-first-run --no-default-browser-check --disable-background-mode --disable-features=msEdgeStartupBoost --user-data-dir=\"" + profile + "\" --app=\"" + url + "\"";
+        string arguments = "--no-first-run --no-default-browser-check --disable-sync --disable-background-mode --disable-features=msEdgeStartupBoost --user-data-dir=\"" + profile + "\" --app=\"" + url + "\"";
         string browserPath = FindBrowser();
+        if (!String.IsNullOrEmpty(Env("TOD_WINDOW_MESSAGE")))
+            MessageBox.Show(Env("TOD_WINDOW_MESSAGE"), Title);
         using (var browser = Process.Start(new ProcessStartInfo(browserPath, arguments) { UseShellExecute = false }))
         using (var menu = new ContextMenuStrip())
         using (var icon = new NotifyIcon())
@@ -123,6 +144,7 @@ internal static class WindowHost
             icon.DoubleClick += delegate { open(); };
             icon.Visible = true;
             bool failed = false;
+            long nextProfileCheck = 2000;
             timer.Interval = 250;
             timer.Tick += delegate {
                 browser.Refresh();
@@ -134,7 +156,12 @@ internal static class WindowHost
                 }
                 if (window == IntPtr.Zero)
                 {
-                    window = browser.HasExited ? FindProfileWindow(Path.GetFileName(browserPath), profile) : browser.MainWindowHandle;
+                    if (!browser.HasExited) window = EditorWindow(browser.Id);
+                    if (window == IntPtr.Zero && startup.ElapsedMilliseconds >= nextProfileCheck)
+                    {
+                        nextProfileCheck = startup.ElapsedMilliseconds + 1000;
+                        window = FindProfileWindow(Path.GetFileName(browserPath), profile);
+                    }
                     if (window == IntPtr.Zero && startup.Elapsed.TotalSeconds > 60)
                     {
                         failed = true;
@@ -146,8 +173,6 @@ internal static class WindowHost
                 if (signal.WaitOne(0)) open();
             };
             timer.Start();
-            if (!String.IsNullOrEmpty(Env("TOD_WINDOW_MESSAGE")))
-                MessageBox.Show(Env("TOD_WINDOW_MESSAGE"), Title);
             Application.Run();
             icon.Visible = false;
             if (failed) throw new InvalidOperationException("Браузер завершил запуск без окна. Проверьте доступность Edge или Chrome.");

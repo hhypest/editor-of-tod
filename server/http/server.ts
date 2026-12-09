@@ -1,4 +1,4 @@
-import { createServer } from 'node:http'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { databaseIdentity } from '../database-identity.ts'
 import { DiagnosticsLog, routeOf } from '../diagnostics.ts'
@@ -64,7 +64,13 @@ export function createHttpServer(
     clear: () => diagnostics.clear(),
   })
   const legacyRoutes = createLegacyRoutes(dependencies.legacy)
-  const server = createServer(async (req, res) => {
+  const active = new Set<Promise<void>>()
+  const server = createServer((req, res) => {
+    const work = handle(req, res)
+    active.add(work)
+    void work.finally(() => active.delete(work))
+  })
+  async function handle(req: IncomingMessage, res: ServerResponse) {
     const started = performance.now()
     let route = routeOf(req.method ?? 'GET', '/api/?')
     const parameterContext: ParameterRouteContext = {}
@@ -99,6 +105,19 @@ export function createHttpServer(
       rejection = parameterRejection(error, parameterContext.parameterId)
       writeHttpError(res, error, route, diagnostics)
     }
+  }
+  return Object.assign(server, {
+    async closeAndDrain() {
+      // A PDF viewer can keep a speculative connection open without sending any request.
+      // Let pending responses finish briefly, then disconnect clients and await any storage work.
+      const timeout = setTimeout(() => server.closeAllConnections(), 1500).unref()
+      try {
+        await new Promise<void>((done) => server.close(() => done()))
+        await Promise.allSettled(active)
+      } finally {
+        clearTimeout(timeout)
+      }
+    },
   })
-  return server
 }
+export type LocalHttpServer = ReturnType<typeof createHttpServer>

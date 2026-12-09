@@ -80,7 +80,7 @@ async function main(): Promise<void> {
   function shutdown() {
     if (closing) return
     closing = true
-    server.close(() => {
+    void server.closeAndDrain().then(() => {
       try {
         store.close()
       } finally {

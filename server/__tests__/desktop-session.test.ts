@@ -1,3 +1,5 @@
+import { once } from 'node:events'
+import { createConnection } from 'node:net'
 import { expect, it } from 'vitest'
 import { createDesktopSession } from '../http/desktop-session'
 import { launchDesktop } from '../desktop-instance'
@@ -34,7 +36,44 @@ it('exchanges one desktop link for private access to data and binary routes on t
     expect((await get('/api/status', { 'sec-fetch-site': 'same-origin' })).status).toBe(403)
     expect((await get('/api/status')).status).toBe(200)
   } finally {
-    await new Promise<void>((done) => instance.server.close(() => done()))
+    await instance.server.closeAndDrain()
+    instance.store.close()
+    instance.release()
+  }
+})
+
+it('stops with a speculative browser connection and waits for accepted work', async () => {
+  const started = Promise.withResolvers<void>()
+  const finish = Promise.withResolvers<Buffer>()
+  const instance = await launchDesktop(':memory:', 0, {
+    staticFiles: () => {
+      started.resolve()
+      return finish.promise
+    },
+  })
+  if (instance.running) throw new Error('Expected isolated instance')
+  const idle = createConnection(instance.port, '127.0.0.1')
+  try {
+    await once(idle, 'connect')
+    const client = new AbortController()
+    const page = fetch('http://127.0.0.1:' + instance.port, { signal: client.signal }).catch(
+      () => undefined,
+    )
+    await started.promise
+    client.abort()
+    await page
+    let stopped = false
+    const shutdown = instance.server.closeAndDrain().then(() => {
+      stopped = true
+    })
+    await once(idle, 'close')
+    expect(stopped).toBe(false)
+    finish.resolve(Buffer.from('test'))
+    await shutdown
+    expect(stopped).toBe(true)
+  } finally {
+    idle.destroy()
+    finish.resolve(Buffer.from('test'))
     instance.store.close()
     instance.release()
   }
