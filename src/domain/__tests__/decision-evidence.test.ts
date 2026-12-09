@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { importSchemeJson, exportSchemeJson } from '../import'
-import { schemeSchema, parseStoredScheme } from '../model'
+import { schemeSchema } from '../project-schema'
+import { parseStoredScheme } from '../project-codec'
 import {
   parameterBasisFingerprint,
   parameterDefinitions,

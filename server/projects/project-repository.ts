@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { schemeSchema, type Scheme } from '../../src/domain/model.ts'
+import { schemeSchema } from '../../src/domain/project-schema.ts'
+import type { Scheme } from '../../src/domain/model.ts'
 import {
   MAX_LOCAL_PROJECT_BYTES,
   type ProjectRecord,

@@ -1,5 +1,6 @@
 import { roadNotesBasis } from './road-notes'
-import { schemeSchema, type Scheme, type WorkZone } from './model'
+import { schemeSchema } from './project-schema'
+import type { Scheme, WorkZone } from './model'
 import {
   changeApproachSpeed,
   resetToNormative,

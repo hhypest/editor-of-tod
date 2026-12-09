@@ -9,9 +9,7 @@ import {
   type RoadPlan,
   type RoadChoices,
 } from '../domain/road-automation'
-import { roadAutomationCurrent } from '../domain/road-automation-state'
-import { legacyRoadLayoutProblem } from '../domain/legacy-road-layout'
-import { roadValuesEqual } from '../domain/road-calculation-state'
+import { hasLegacyRoadLayout, roadAutomationCurrentForRules } from '../domain/road-layout-readiness'
 const props = defineProps<{ scheme: Scheme; locked: boolean }>()
 const emit = defineEmits<{ apply: [scheme: Scheme] }>()
 const { rules, loading, error: parameterError } = useNormativeRules()
@@ -23,7 +21,7 @@ const visible = computed(
   () =>
     props.scheme.roadLayout.nodes.length ||
     props.scheme.roadLayout.automation ||
-    legacyRoadLayoutProblem(props.scheme.source),
+    hasLegacyRoadLayout(props.scheme),
 )
 const blocked = computed(() => props.locked || loading.value || Boolean(parameterError.value))
 const labels = {
@@ -37,11 +35,7 @@ const labels = {
 const changes = computed(
   () =>
     plan.value &&
-    (!roadAutomationCurrent(props.scheme) ||
-      !roadValuesEqual(
-        props.scheme.roadLayout.automation?.profile,
-        Object.values(rules.value.parameterBasis),
-      ) ||
+    (!roadAutomationCurrentForRules(props.scheme, rules.value) ||
       plan.value.rows.some((row) => ['create', 'update'].includes(row.kind)) ||
       Object.values(choices.value).some((value) => value !== 'keep')),
 )

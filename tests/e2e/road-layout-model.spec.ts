@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, test } from './workspace-test'
-import { schemeSchema, parseStoredScheme } from '../../src/domain/model'
+import { schemeSchema } from '../../src/domain/project-schema'
+import { parseStoredScheme } from '../../src/domain/project-codec'
 
 test('native v12 roads are visible, persist through save/export, and cannot bypass the geometry guard', async ({
   page,

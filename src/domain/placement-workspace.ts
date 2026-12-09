@@ -1,5 +1,6 @@
 import { roadDrawingNodes } from './road-automation-state'
-import { schemeSchema, type Scheme } from './model'
+import { schemeSchema } from './project-schema'
+import type { Scheme } from './model'
 import { postMetres, postScale, snapPostMetres, type PostScale } from './post-distance'
 import { zoneAnchors } from './zone-geometry'
 import { projectRoadSheet } from './road-sheet'

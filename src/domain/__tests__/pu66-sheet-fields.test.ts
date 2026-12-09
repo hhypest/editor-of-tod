@@ -1,6 +1,8 @@
 import raw from '../../../tests/fixtures/frozen/projects/project-v10-native-b34.json?raw'
 import { describe, expect, it } from 'vitest'
-import { schemeV10Schema, upgradeSchemeV10, schemeSchema } from '../model'
+import { schemeV10Schema } from '../formats/frozen/project-v10'
+import { parseStoredScheme } from '../project-codec'
+import { schemeSchema } from '../project-schema'
 import { importSchemeJson, exportSchemeJson } from '../import'
 import { pu66SchemeRecordSchema } from '../pu66-snapshot'
 import { linkPu66Card } from '../link-pu66'
@@ -42,7 +44,7 @@ const card = pu66SchemeRecordSchema.parse({
 describe('versioned PU-66 sheet snapshot (#110)', () => {
   it('migrates the v10 envelope without extending or rewriting the saved snapshot and marks', () => {
     const previous = schemeV10Schema.parse(original)
-    const migrated = upgradeSchemeV10(original)
+    const migrated = parseStoredScheme(original)
     expect(migrated).toEqual({
       ...previous,
       schemaVersion: 17,
@@ -66,7 +68,7 @@ describe('versioned PU-66 sheet snapshot (#110)', () => {
   })
 
   it('copies the approved data by explicit linking and round-trips them without adding a registry card', () => {
-    const scheme = upgradeSchemeV10(original)
+    const scheme = parseStoredScheme(original)
     const selected = structuredClone(card)
     const linked = linkPu66Card(scheme, selected)
     const snapshot = structuredClone(linked.crossing.snapshot)
@@ -86,7 +88,7 @@ describe('versioned PU-66 sheet snapshot (#110)', () => {
   })
 
   it('prints only pinned train directions and retains technical years and objects in the card', () => {
-    const linked = linkPu66Card(upgradeSchemeV10(original), card)
+    const linked = linkPu66Card(parseStoredScheme(original), card)
     const projection = projectDraftSheet(linked)
     expect(projection.crossingFromPu66?.railwayLocation).toEqual(card.railwayLocation)
     const notes = pu66SheetNotes(linked.crossing.snapshot).join('\n')
@@ -115,7 +117,7 @@ describe('versioned PU-66 sheet snapshot (#110)', () => {
       previous: 101,
       current: 202,
     }))
-    const linked = linkPu66Card(upgradeSchemeV10(original), selected)
+    const linked = linkPu66Card(parseStoredScheme(original), selected)
     expect(importSchemeJson(exportSchemeJson(linked)).scheme.crossing.snapshot).toEqual(
       linked.crossing.snapshot,
     )
@@ -144,7 +146,7 @@ describe('versioned PU-66 sheet snapshot (#110)', () => {
   it('still reports note overflow for an overlong retained train-visibility summary', () => {
     const selected = structuredClone(card)
     selected.visibility!.train.rightOdd = 'Учебное длинное значение '.repeat(70)
-    const linked = linkPu66Card(upgradeSchemeV10(original), selected)
+    const linked = linkPu66Card(parseStoredScheme(original), selected)
     expect(
       drawSheet(projectDraftSheet(linked), {
         signSizes: new Map(),

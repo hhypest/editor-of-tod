@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { legacyRoadFixture as roadFixture } from '../../../tests/fixtures/road-layout'
 import raw from '../../../tests/fixtures/manual-v1.json?raw'
 import { importSchemeJson, exportSchemeJson, SchemeImportError } from '../import'
-import { schemeSchema, schemeV11Schema, parseStoredScheme, upgradeSchemeV11 } from '../model'
+import { schemeSchema } from '../project-schema'
+import { schemeV11Schema } from '../formats/frozen/project-v11'
+import { parseStoredScheme } from '../project-codec'
 import { roadLayoutSchema } from '../road-layout'
 import { ROAD_LAYOUT_PROBLEM } from '../road-layout-readiness'
 import { LEGACY_ROAD_LAYOUT_PROBLEM } from '../legacy-road-layout'
@@ -138,7 +140,7 @@ describe('v12 road layout model and compatible import', () => {
     post.signIds = ['1.25', '8.1.4_125']
     post.generatedByTemplate = true
     const original = structuredClone(previous)
-    const scheme = upgradeSchemeV11(previous)
+    const scheme = parseStoredScheme(previous)
     expect(previous).toEqual(original)
     const { roadLayout, ...rest } = scheme
     expect(rest).toEqual({ ...previous, schemaVersion: 17 })
@@ -147,7 +149,6 @@ describe('v12 road layout model and compatible import', () => {
       format: 'scheme-v11',
       scheme,
     })
-    expect(parseStoredScheme(previous)).toEqual(scheme)
     expect(importSchemeJson(exportSchemeJson(scheme)).scheme).toEqual(scheme)
   })
 
@@ -161,13 +162,13 @@ describe('v12 road layout model and compatible import', () => {
       importedAt: previous.createdAt,
       originalJson: JSON.stringify(legacy),
     }
-    const scheme = upgradeSchemeV11(previous)
+    const scheme = parseStoredScheme(previous)
     expect(scheme.roadLayout.links.map((link) => link.placementId)).toEqual([1003])
     expect(scheme.placements).toEqual(previous.placements)
     ;(legacy.params.junc as Array<Record<string, unknown>>)[0]!.d = -1
     previous.source.originalJson = JSON.stringify(legacy)
-    expect(upgradeSchemeV11(previous).roadLayout).toEqual({ nextNodeId: 1, nodes: [], links: [] })
-    expect(releaseProblems(upgradeSchemeV11(previous))).toContain(LEGACY_ROAD_LAYOUT_PROBLEM)
+    expect(parseStoredScheme(previous).roadLayout).toEqual({ nextNodeId: 1, nodes: [], links: [] })
+    expect(releaseProblems(parseStoredScheme(previous))).toContain(LEGACY_ROAD_LAYOUT_PROBLEM)
   })
 
   it('rejects duplicate producer IDs at their source field', () => {

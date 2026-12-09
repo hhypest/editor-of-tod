@@ -1,6 +1,7 @@
 import { legacyRoadLayoutProblem } from './legacy-road-layout'
 import { packRoadAutomation } from './road-automation-layout'
-import { schemeSchema, type Scheme, type SignPlacement } from './model'
+import { schemeSchema } from './project-schema'
+import type { Scheme, SignPlacement } from './model'
 import type { RoadNode, RoadObjectLink } from './road-layout'
 import { buildBaseTemplatePlacements } from './template-placements'
 import { PROTOTYPE_RULES, type NormativeRules } from './normative-parameters'

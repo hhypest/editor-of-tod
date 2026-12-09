@@ -1,4 +1,5 @@
-import { schemeSchema, type Scheme, type SignPlacement } from './model'
+import { schemeSchema } from './project-schema'
+import type { Scheme, SignPlacement } from './model'
 import type { RoadObjectLink } from './road-layout'
 import { removePlacement, restoreRoadPlacement } from './edit-placements'
 import { roadCalculationBasis, roadValuesEqual } from './road-calculation-state'

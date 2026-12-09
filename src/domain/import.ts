@@ -1,42 +1,10 @@
 import type { ZodIssue } from 'zod'
 import { roadLayoutProblem } from './road-layout-readiness'
 import { legacyV1Schema, type LegacyV1 } from './legacy-v1'
-import {
-  schemeSchema,
-  schemeV2Schema,
-  schemeV3Schema,
-  schemeV4Schema,
-  schemeV5Schema,
-  schemeV6Schema,
-  schemeV7Schema,
-  schemeV8Schema,
-  schemeV9Schema,
-  schemeV10Schema,
-  schemeV11Schema,
-  schemeV12Schema,
-  schemeV13Schema,
-  schemeV14Schema,
-  schemeV15Schema,
-  schemeV16Schema,
-  upgradeSchemeV16,
-  upgradeSchemeV15,
-  upgradeSchemeV14,
-  upgradeSchemeV13,
-  upgradeSchemeV12,
-  upgradeSchemeV11,
-  upgradeSchemeV10,
-  upgradeSchemeV8,
-  upgradeSchemeV9,
-  upgradeSchemeV7,
-  upgradeSchemeV4,
-  upgradeSchemeV5,
-  upgradeSchemeV6,
-  upgradeSchemeV2,
-  upgradeSchemeV3,
-  defaultLegacyParameters,
-  type Scheme,
-  type WorkZone,
-} from './model'
+import { schemeSchema } from './project-schema'
+import { defaultLegacyParameters } from './project-values'
+import type { Scheme, WorkZone } from './model'
+import { isStoredVersion, readProjectVersion, type StoredVersion } from './project-codec'
 import { responsibleFromLegacy } from './title-block'
 import { isLegacyRoadObject, legacyPlateCode, legacyRoadFieldsSchema } from './legacy-road-layout'
 
@@ -56,24 +24,7 @@ export class SchemeImportError extends Error {
 
 export interface ImportResult {
   scheme: Scheme
-  format:
-    | 'legacy-v1'
-    | 'scheme-v2'
-    | 'scheme-v3'
-    | 'scheme-v4'
-    | 'scheme-v5'
-    | 'scheme-v6'
-    | 'scheme-v7'
-    | 'scheme-v8'
-    | 'scheme-v9'
-    | 'scheme-v10'
-    | 'scheme-v11'
-    | 'scheme-v12'
-    | 'scheme-v13'
-    | 'scheme-v14'
-    | 'scheme-v15'
-    | 'scheme-v16'
-    | 'scheme-v17'
+  format: 'legacy-v1' | `scheme-v${StoredVersion}`
   warnings: string[]
 }
 
@@ -116,6 +67,19 @@ export function storedFormatWarnings(storedSchemaVersion: number, scheme: Scheme
       : []
   const roadProblem = roadLayoutProblem(scheme)
   return roadProblem ? [...warnings, roadProblem] : warnings
+}
+
+function formatNotice(version: StoredVersion): string {
+  switch (version) {
+    case 7:
+      return 'Условия длительности, дневных работ и присутствия регулировщиков в прежнем формате не хранились. Заполните их на этапе 2.'
+    case 8:
+      return 'Условия справочника и снимки решений в прежнем формате не хранились. Старые скорости и объекты сохранены; основания можно записать на этапе 2.'
+    case 16:
+      return 'Проверьте импортированную схему.'
+    default:
+      return 'Импортированная схема пока не проверена по действующим нормативным источникам.'
+  }
 }
 
 function approachWarning(scheme: Scheme): string[] {
@@ -432,9 +396,9 @@ function migrateLegacy(
 
   // Прежний файл описывается в формате v9 и поднимается общей миграцией: расстояния стоек
   // выводятся из их подписей так же, как у сохранённых проектов.
-  const parsed = schemeV9Schema.safeParse(candidate)
+  const parsed = readProjectVersion(9, candidate)
   if (!parsed.success) invalidIssue(parsed.error.issues)
-  const scheme = upgradeSchemeV9(parsed.data)
+  const { scheme } = parsed.data
   return {
     scheme,
     format: 'legacy-v1',
@@ -476,186 +440,14 @@ function readSchemeJson(json: string, options: { id?: string; now?: string }): I
     )
   }
 
-  if ('schemaVersion' in value && value.schemaVersion === 2) {
-    const parsed = schemeV2Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    return {
-      scheme: upgradeSchemeV2(parsed.data),
-      format: 'scheme-v2',
-      warnings: [
-        'Импортированная схема пока не проверена по действующим нормативным источникам.',
-        ...responsibleWarning(parsed.data.titleBlock.responsible),
-      ],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 3) {
-    const parsed = schemeV3Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    return {
-      scheme: upgradeSchemeV3(parsed.data),
-      format: 'scheme-v3',
-      warnings: [
-        'Импортированная схема пока не проверена по действующим нормативным источникам.',
-        ...responsibleWarning(parsed.data.titleBlock.responsible),
-      ],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 4) {
-    const parsed = schemeV4Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    return {
-      scheme: upgradeSchemeV4(parsed.data),
-      format: 'scheme-v4',
-      warnings: [
-        'Импортированная схема пока не проверена по действующим нормативным источникам.',
-        ...responsibleWarning(parsed.data.titleBlock.responsible),
-      ],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 5) {
-    const parsed = schemeV5Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    const scheme = upgradeSchemeV5(parsed.data)
-    return {
-      scheme,
-      format: 'scheme-v5',
-      warnings: [
-        'Импортированная схема пока не проверена по действующим нормативным источникам.',
-        ...responsibleWarning(parsed.data.titleBlock.responsible),
-        ...approachWarning(scheme),
-      ],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 6) {
-    const parsed = schemeV6Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    const scheme = upgradeSchemeV6(parsed.data)
-    return {
-      scheme,
-      format: 'scheme-v6',
-      warnings: [
-        'Импортированная схема пока не проверена по действующим нормативным источникам.',
-        ...approachWarning(scheme),
-      ],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 7) {
-    const parsed = schemeV7Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    return {
-      scheme: upgradeSchemeV7(parsed.data),
-      format: 'scheme-v7',
-      warnings: [
-        'Условия длительности, дневных работ и присутствия регулировщиков в прежнем формате не хранились. Заполните их на этапе 2.',
-      ],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 8) {
-    const parsed = schemeV8Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    return {
-      scheme: upgradeSchemeV8(parsed.data),
-      format: 'scheme-v8',
-      warnings: [
-        'Условия справочника и снимки решений в прежнем формате не хранились. Старые скорости и объекты сохранены; основания можно записать на этапе 2.',
-      ],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 9) {
-    const parsed = schemeV9Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    const scheme = upgradeSchemeV9(parsed.data)
-    return {
-      scheme,
-      format: 'scheme-v9',
-      warnings: ['Импортированная схема пока не проверена по действующим нормативным источникам.'],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 10) {
-    const parsed = schemeV10Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    return {
-      scheme: upgradeSchemeV10(parsed.data),
-      format: 'scheme-v10',
-      warnings: ['Импортированная схема пока не проверена по действующим нормативным источникам.'],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 11) {
-    const parsed = schemeV11Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    return {
-      scheme: upgradeSchemeV11(parsed.data),
-      format: 'scheme-v11',
-      warnings: ['Импортированная схема пока не проверена по действующим нормативным источникам.'],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 12) {
-    const parsed = schemeV12Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    return {
-      scheme: upgradeSchemeV12(parsed.data),
-      format: 'scheme-v12',
-      warnings: ['Импортированная схема пока не проверена по действующим нормативным источникам.'],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 13) {
-    const parsed = schemeV13Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    return {
-      scheme: upgradeSchemeV13(parsed.data),
-      format: 'scheme-v13',
-      warnings: ['Импортированная схема пока не проверена по действующим нормативным источникам.'],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 14) {
-    const parsed = schemeV14Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    return {
-      scheme: upgradeSchemeV14(parsed.data),
-      format: 'scheme-v14',
-      warnings: ['Импортированная схема пока не проверена по действующим нормативным источникам.'],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 15) {
-    const parsed = schemeV15Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    return {
-      scheme: upgradeSchemeV15(parsed.data),
-      format: 'scheme-v15',
-      warnings: ['Импортированная схема пока не проверена по действующим нормативным источникам.'],
-    }
-  }
-
-  if ('schemaVersion' in value && value.schemaVersion === 16) {
-    const parsed = schemeV16Schema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    return {
-      scheme: upgradeSchemeV16(parsed.data),
-      format: 'scheme-v16',
-      warnings: ['Проверьте импортированную схему.'],
-    }
-  }
-  if ('schemaVersion' in value && value.schemaVersion === 17) {
-    const parsed = schemeSchema.safeParse(value)
-    if (!parsed.success) invalidIssue(parsed.error.issues)
-    return {
-      scheme: parsed.data,
-      format: 'scheme-v17',
-      warnings: ['Импортированная схема пока не проверена по действующим нормативным источникам.'],
-    }
+  if ('schemaVersion' in value && isStoredVersion(value.schemaVersion)) {
+    const version = value.schemaVersion
+    const result = readProjectVersion(version, value)
+    if (!result.success) invalidIssue(result.error.issues)
+    const { scheme, responsible } = result.data
+    const warnings = [formatNotice(version), ...responsibleWarning(responsible)]
+    if (version === 5 || version === 6) warnings.push(...approachWarning(scheme))
+    return { scheme, format: `scheme-v${version}`, warnings }
   }
 
   if ('v' in value && value.v === 1) {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import raw from '../../../tests/fixtures/frozen/projects/project-v15-tee-proposals-b34.json?raw'
-import { schemeSchema, schemeV15Schema, type Scheme } from '../model'
+import { schemeSchema } from '../project-schema'
+import { schemeV15Schema } from '../formats/frozen/project-v15'
+import type { Scheme } from '../model'
 import { importSchemeJson, exportSchemeJson } from '../import'
 import {
   prepareJunctionWarnings,

@@ -5,7 +5,8 @@ import { anchorCoordinates, movePlacement, placementCoordinates } from '../place
 import { PROTOTYPE_RULES } from '../normative-parameters'
 import { setMark, unmarkedChecks } from '../review-marks'
 import { reviewScheme } from '../review-scheme'
-import { schemeSchema, type Scheme } from '../model'
+import { schemeSchema } from '../project-schema'
+import type { Scheme } from '../model'
 import {
   buildTemplatePlacements,
   rebuildTemplatePlacements,

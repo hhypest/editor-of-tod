@@ -1,5 +1,7 @@
 import { z } from 'zod'
-import { approachSchema, distanceMarkerSchema, schemeSchema, upgradeTitleBlock } from './model.ts'
+import { approachSchema, distanceMarkerSchema } from './project-values.ts'
+import { schemeSchema } from './project-schema.ts'
+import { upgradeTitleBlock } from './migrate-title-block.ts'
 import { decisionEvidenceSchema, speedConditionsSchema } from './decision-evidence-schema.ts'
 import { roadObjectLinkDraftSchema } from './road-object-link-draft.ts'
 import { roadNodeDraftSchema } from './road-node-draft.ts'

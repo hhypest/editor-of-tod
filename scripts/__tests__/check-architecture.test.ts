@@ -22,6 +22,7 @@ describe('capability boundaries', () => {
     ])
     expect(architectureProblems(sources)).toEqual([
       `src/components/Other.vue: imports private project module ${internal}`,
+      `src/components/RoadAutomation.vue: imports private project module ${internal}`,
     ])
   })
 
@@ -69,7 +70,7 @@ describe('capability boundaries', () => {
       'src/domain/model.ts: project imports a module outside the capability map: src/bridge.ts',
     )
     expect(problems).toContain(
-      'Unused capability exception (#256): src/components/RoadAutomation.vue -> src/domain/road-calculation-state.ts',
+      'Unused capability exception (#258): src/components/SchemeWorkspace.vue -> src/domain/branch-post-geometry.ts',
     )
   })
 })
@@ -307,7 +308,9 @@ describe('resolved architecture checks', () => {
           ['src/domain/formats/frozen/snapshot.ts', 'export const snapshot = {}'],
         ]),
       ),
-    ).toEqual([])
+    ).toEqual([
+      'src/domain/model.ts: domain logic imports version reader src/domain/formats/frozen/project.ts',
+    ])
   })
 
   it('allows independent core consumers, server-to-core imports and external libraries', () => {

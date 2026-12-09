@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from './workspace-test'
-import { schemeSchema, parseStoredScheme } from '../../src/domain/model'
+import { schemeSchema } from '../../src/domain/project-schema'
+import { parseStoredScheme } from '../../src/domain/project-codec'
 
 function project(reference: string) {
   const scheme = parseStoredScheme(

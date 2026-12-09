@@ -1,5 +1,6 @@
 import { roadLayoutProblem } from './road-layout-readiness'
-import { schemeSchema, type Scheme } from './model'
+import { schemeSchema } from './project-schema'
+import type { Scheme } from './model'
 import { PROTOTYPE_RULES, type NormativeRules } from './normative-parameters'
 import { workConditionProblems } from './work-conditions'
 import { anchorCoordinates } from './placement-workspace'

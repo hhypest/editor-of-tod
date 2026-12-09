@@ -11,7 +11,7 @@ import {
   LINKED_ROAD_NODE_DELETE_PROBLEM,
 } from '../domain/edit-road-nodes'
 import type { RoadNodeDraft } from '../domain/road-node-draft'
-import { legacyRoadLayoutProblem } from '../domain/legacy-road-layout'
+import { hasLegacyRoadLayout } from '../domain/road-layout-readiness'
 import RoadLayoutSummary from './RoadLayoutSummary.vue'
 
 const props = defineProps<{
@@ -33,7 +33,7 @@ const draft = ref<RoadNodeDraft | null>(initial ? createRoadNodeDraft(initial) :
 const dirty = ref(false)
 const error = ref('')
 const status = ref('')
-const legacyGeometry = computed(() => legacyRoadLayoutProblem(props.scheme.source) !== null)
+const legacyGeometry = computed(() => hasLegacyRoadLayout(props.scheme))
 const hasTee = computed(() =>
   props.scheme.roadLayout.nodes.some((node) => node.kind === 'terminal-tee'),
 )

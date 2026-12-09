@@ -6,13 +6,8 @@ import {
 } from './road-object-link-draft'
 import type { RoadLayout } from './road-layout'
 import { markRoadCalculationEdited, roadValuesEqual } from './road-calculation-state'
-import {
-  schemeSchema,
-  type Approach,
-  type DistanceMarker,
-  type Scheme,
-  type SignPlacement,
-} from './model'
+import { schemeSchema } from './project-schema'
+import type { Approach, DistanceMarker, Scheme, SignPlacement } from './model'
 
 type Placement = Scheme['placements'][number]
 type Anchor = SignPlacement['position']['anchor']

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anchorSchema } from '../model'
+import { anchorSchema } from '../project-values'
 import {
   anchorLabels,
   elementLabels,

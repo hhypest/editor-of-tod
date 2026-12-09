@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import type { z } from 'zod'
+import type { Scheme } from '../model'
+import { schemeSchema } from '../project-schema'
+import { parseStoredScheme } from '../project-codec'
 import type { LegacyV1 } from '../legacy-v1'
 import {
   exportSchemeJson,
@@ -6,7 +10,12 @@ import {
   MAX_PROJECT_FILE_BYTES,
   SchemeImportError,
 } from '../import'
-import { schemeV2Schema, schemeV3Schema, schemeV5Schema, schemeV6Schema } from '../model'
+import {
+  schemeV2Schema,
+  schemeV3Schema,
+  schemeV5Schema,
+  schemeV6Schema,
+} from '../formats/frozen/project-v2-v9'
 import { oldSnapshot, v5Snapshot, v6Snapshot } from '../../../tests/fixtures/old-version'
 
 const importedAt = '2026-09-26T12:00:00.000Z'
@@ -322,4 +331,33 @@ describe('legacy v1 regulation', () => {
     expect(result.scheme.parameters.regulation).not.toHaveProperty('extra')
     expect(result.warnings.join('\n')).toContain('params.reg.extra')
   })
+})
+
+it('keeps the editor contract and validated v17 output mutually assignable', () => {
+  expectTypeOf<z.output<typeof schemeSchema>>().toMatchTypeOf<Scheme>()
+  expectTypeOf<Scheme>().toMatchTypeOf<z.output<typeof schemeSchema>>()
+})
+
+it('rejects unknown version keys in files and stored records', () => {
+  for (const schemaVersion of ['2', '__proto__', 2.5, 18, null]) {
+    const record = { schemaVersion }
+    expect(() => importSchemeJson(JSON.stringify(record))).toThrow(
+      expect.objectContaining({ code: 'unsupported-version' }),
+    )
+    expect(() => parseStoredScheme(record)).toThrow()
+  }
+  expect(() => parseStoredScheme(null)).toThrow()
+})
+
+it('reads a current project with omitted manual marks without modifying its source object', () => {
+  const { reviewMarks: _marks, ...old } = importSchemeJson(JSON.stringify(legacy)).scheme
+  expect(parseStoredScheme(old).reviewMarks).toEqual({})
+  expect(old).not.toHaveProperty('reviewMarks')
+})
+
+it('rejects a valid JSON scalar before version dispatch and enforces the separate v1 size limit', () => {
+  expect(() => importSchemeJson('null')).toThrow(expect.objectContaining({ code: 'invalid-data' }))
+  expect(() => importSchemeJson(' '.repeat(10 * 1024 * 1024) + '{"v":1}')).toThrow(
+    expect.objectContaining({ code: 'too-large' }),
+  )
 })

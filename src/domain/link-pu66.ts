@@ -1,4 +1,5 @@
-import { schemeSchema, type Scheme } from './model'
+import { schemeSchema } from './project-schema'
+import type { Scheme } from './model'
 import { pu66SchemeRecordSchema, type Pu66SchemeRecord } from './pu66-snapshot'
 
 /** Replaces only the crossing reference and its small, versioned snapshot. */

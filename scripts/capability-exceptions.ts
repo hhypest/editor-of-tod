@@ -1,16 +1,6 @@
 /** Existing direct imports. Each entry is limited to one importer and the listed targets. */
 export const capabilityExceptions: ReadonlyArray<readonly [number, string, readonly string[]]> = [
   [
-    256,
-    'src/components/RoadAutomation.vue',
-    [
-      'src/domain/legacy-road-layout.ts',
-      'src/domain/road-automation-state.ts',
-      'src/domain/road-calculation-state.ts',
-    ],
-  ],
-  [256, 'src/components/RoadNodeEditor.vue', ['src/domain/legacy-road-layout.ts']],
-  [
     258,
     'src/components/SchemeWorkspace.vue',
     ['src/domain/branch-post-geometry.ts', 'src/domain/road-automation-state.ts'],

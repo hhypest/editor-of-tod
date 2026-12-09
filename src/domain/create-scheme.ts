@@ -1,4 +1,6 @@
-import { defaultLegacyParameters, schemeSchema, type Scheme } from './model'
+import { defaultLegacyParameters } from './project-values'
+import { schemeSchema } from './project-schema'
+import type { Scheme } from './model'
 import { emptyRoadLayout } from './road-layout'
 import { linkPu66Card } from './link-pu66'
 import {

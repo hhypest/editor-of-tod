@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import { parseStoredScheme, type Scheme } from '../../src/domain/model.ts'
+import { parseStoredScheme } from '../../src/domain/project-codec.ts'
+import type { Scheme } from '../../src/domain/model.ts'
 
 /** SQLite-only source projection. The caller owns the connection and transaction. */
 export class ProjectSourceStore {
