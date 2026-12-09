@@ -1,5 +1,6 @@
 import type { ProjectRecord } from '../domain/local-projects'
-import { schemeSchema, type Scheme } from '../domain/model'
+import { schemeSchema } from '../domain/project-schema'
+import type { Scheme } from '../domain/model'
 
 /** Only the two transactional writes needed by revision workflows. */
 export interface ProjectRevisionRepository {

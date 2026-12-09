@@ -1,6 +1,7 @@
 import { type DecisionEvidence, type ParameterBasis } from './decision-evidence-schema'
 import { evidenceFingerprint } from './evidence-fingerprint'
-import { schemeSchema, type Scheme } from './model'
+import { schemeSchema } from './project-schema'
+import type { Scheme } from './model'
 import {
   parameterBasisFingerprint,
   REGULATION_PARAMETERS,

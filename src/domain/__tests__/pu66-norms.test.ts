@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createUnlinkedScheme } from '../create-scheme'
-import { schemeSchema } from '../model'
+import { schemeSchema } from '../project-schema'
 import {
   checkNorm,
   isDiscrepancy,

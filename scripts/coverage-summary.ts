@@ -18,6 +18,7 @@ function measured(metric?: Metric): metric is Metric {
 }
 
 function ratio(covered: number, total: number) {
+  if (total === 0) return '0/0 (no branches)'
   return `${covered}/${total} (${((100 * covered) / total).toFixed(2)}%)`
 }
 
@@ -61,8 +62,15 @@ if (outcome !== 'success') {
     for (const key of ['lines', 'branches'] as const) {
       const metric = metrics?.[key]
       const [covered, total] = minimum[key]
-      const valid = measured(metric)
-      const passes = valid && metric.covered * total >= covered * metric.total
+      // A declarative schema can have no branches. A missing metric still fails, and
+      // any branch introduced later must be covered until its baseline is reviewed.
+      const branchless = key === 'branches' && total === 0
+      const valid = (branchless && metric?.total === 0 && metric.covered === 0) || measured(metric)
+      const passes =
+        valid &&
+        (branchless
+          ? metric.covered === metric.total
+          : metric.covered * total >= covered * metric.total)
       summary.push(
         `| \`${path}\` | ${key} | ${valid ? ratio(metric.covered, metric.total) : 'unmeasured'} | ${ratio(covered, total)} | ${passes ? 'pass' : 'FAIL'} |`,
       )

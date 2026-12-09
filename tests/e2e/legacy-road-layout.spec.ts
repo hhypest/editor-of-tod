@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from './workspace-test'
 import { legacyV1Schema } from '../../src/domain/legacy-v1'
-import { schemeSchema } from '../../src/domain/model'
+import { schemeSchema } from '../../src/domain/project-schema'
 
 test('legacy road objects remain clean on opening, survive refused rebuild and save/export', async ({
   page,

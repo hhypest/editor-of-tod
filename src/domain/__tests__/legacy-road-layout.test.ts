@@ -7,7 +7,8 @@ import {
   SchemeImportError,
   storedFormatWarnings,
 } from '../import'
-import { schemeSchema, type Scheme } from '../model'
+import { schemeSchema } from '../project-schema'
+import type { Scheme } from '../model'
 import { LEGACY_ROAD_LAYOUT_PROBLEM, legacyRoadLayoutProblem } from '../legacy-road-layout'
 import {
   buildTemplatePlacements,

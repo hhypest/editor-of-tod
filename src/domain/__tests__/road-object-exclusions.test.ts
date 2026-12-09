@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import raw from '../../../tests/fixtures/frozen/projects/project-v13-branch-b34.json?raw'
 import { importSchemeJson, exportSchemeJson } from '../import'
-import { schemeSchema, schemeV13Schema } from '../model'
+import { schemeSchema } from '../project-schema'
+import { schemeV13Schema } from '../formats/frozen/project-v13'
 import {
   removePlacement,
   restoreRoadPlacement,
@@ -136,6 +137,7 @@ describe('reversible road-post exclusion, v14', () => {
     'wrong-link',
     'missing-node',
     'missing-order',
+    'distance-with-label',
   ] as const)('rejects inconsistent exclusion: %s', (mode) => {
     const scheme = removePlacement(example(), 1),
       state = scheme.roadObjectExclusions!,
@@ -146,7 +148,20 @@ describe('reversible road-post exclusion, v14', () => {
     if (mode === 'wrong-link') item.link.placementId = 2
     if (mode === 'missing-node')
       scheme.roadLayout.nodes = scheme.roadLayout.nodes.filter((n) => n.id !== 1)
+    if (mode === 'distance-with-label') item.post.distanceLabel = '125 м'
     if (mode === 'missing-order') state.placementOrder = []
     expect(schemeSchema.safeParse(scheme).success).toBe(false)
   })
+})
+
+it('counts active and excluded posts together at the storage limit', () => {
+  const scheme = removePlacement(example(), 1)
+  const placement = scheme.placements[0]!
+  while (scheme.placements.length < 1999)
+    scheme.placements.push({ ...placement, id: scheme.nextPlacementId++ })
+  expect(schemeSchema.safeParse(scheme).success).toBe(true)
+  scheme.placements.push({ ...placement, id: scheme.nextPlacementId++ })
+  expect(() => exportSchemeJson(scheme)).toThrow(
+    expect.objectContaining({ code: 'invalid-data', field: 'roadObjectExclusions' }),
+  )
 })

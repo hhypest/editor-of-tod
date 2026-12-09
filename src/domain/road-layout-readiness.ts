@@ -6,6 +6,18 @@ import type { Scheme } from './model'
 import type { RoadLayout } from './road-layout.ts'
 import { unsupportedLegacyRoadProblem } from './migrate-road-layout'
 
+export function hasLegacyRoadLayout(scheme: Pick<Scheme, 'source'>): boolean {
+  return legacyRoadLayoutProblem(scheme.source) !== null
+}
+
+function profileMatches(layout: RoadLayout, rules: NormativeRules): boolean {
+  return roadValuesEqual(layout.automation?.profile, Object.values(rules.parameterBasis))
+}
+
+export function roadAutomationCurrentForRules(scheme: Scheme, rules: NormativeRules): boolean {
+  return roadAutomationCurrent(scheme) && profileMatches(scheme.roadLayout, rules)
+}
+
 export const ROAD_LAYOUT_PROBLEM =
   'Данные примыканий сохранены. Полный план расстановки не применён или устарел. Подготовьте и примените полный план; сохранение проекта и черновик для сверки доступны.'
 
@@ -24,10 +36,7 @@ export function roadLayoutProblem(
   const unsupported = unsupportedLegacyRoadProblem(scheme.source)
   if (unsupported) return unsupported
   if (roadAutomationCurrent(scheme)) {
-    if (
-      rules &&
-      !roadValuesEqual(scheme.roadLayout.automation!.profile, Object.values(rules.parameterBasis))
-    )
+    if (rules && !profileMatches(scheme.roadLayout, rules))
       return 'Параметры автоматики изменились. Подготовьте полный план заново.'
     return null
   }
@@ -41,7 +50,7 @@ export function roadLayoutIssue(scheme: Scheme, rules: NormativeRules) {
   const message = roadLayoutProblem(scheme, rules)
   if (!message) return null
   return {
-    kind: legacyRoadLayoutProblem(scheme.source) !== null ? 'legacy-road-layout' : 'road-layout',
+    kind: hasLegacyRoadLayout(scheme) ? 'legacy-road-layout' : 'road-layout',
     message,
   } as const
 }

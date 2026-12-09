@@ -9,7 +9,9 @@ import {
   savePlacement,
 } from '../edit-placements'
 import { exportSchemeJson, importSchemeJson } from '../import'
-import { schemeSchema, upgradeSchemeV9, type Scheme } from '../model'
+import { schemeSchema } from '../project-schema'
+import { parseStoredScheme } from '../project-codec'
+import type { Scheme } from '../model'
 import { movePlacement, schemeLayout, stepPostDistance } from '../placement-workspace'
 import {
   adoptPostDistances,
@@ -338,7 +340,7 @@ describe('post distance to the start of works (Р1)', () => {
       manual.x = '333'
       manual.distanceLabel = '{d150}'
       const previous = v9Snapshot(savePlacement(scheme, manual))
-      const upgraded = upgradeSchemeV9(previous)
+      const upgraded = parseStoredScheme(previous)
       expect(upgraded.schemaVersion).toBe(17)
       // Стойки шаблона получили расстояния и не сдвинулись.
       expect(posts(upgraded).slice(0, -1)).toEqual(posts(scheme))

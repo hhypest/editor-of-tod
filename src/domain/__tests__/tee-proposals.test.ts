@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import raw from '../../../tests/fixtures/frozen/projects/project-v14-excluded-b34.json?raw'
-import { schemeSchema, schemeV14Schema } from '../model'
+import { schemeSchema } from '../project-schema'
+import { schemeV14Schema } from '../formats/frozen/project-v14'
 import { importSchemeJson, exportSchemeJson } from '../import'
 import { prepareTeeProposals, applyTeeProposals, teeSourcePosts } from '../tee-proposals'
 import {

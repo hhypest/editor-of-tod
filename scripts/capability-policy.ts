@@ -24,7 +24,7 @@ register(
   'src/domain',
   'public',
   `
-  figure-dimensions road-layout-readiness model import create-scheme edit-details edit-history edit-placements edit-road-nodes
+  figure-dimensions road-layout-readiness model project-schema project-codec import create-scheme edit-details edit-history edit-placements edit-road-nodes
   local-projects similar-project recovery placement-workspace placement-labels post-distance
   road-automation road-layout road-node-draft road-object-link-draft road-notes
   tee-proposals junction-warning-proposals template-rebuild template-profile work-conditions
@@ -36,7 +36,7 @@ register(
   'src/domain',
   'private',
   `
-  detach-road-node legacy-road-layout legacy-v1 migrate-road-layout
+  project-values migrate-title-block detach-road-node legacy-road-layout legacy-v1 migrate-road-layout
   road-automation-layout road-automation-state road-calculation-state speed-evidence-input
 `,
 )

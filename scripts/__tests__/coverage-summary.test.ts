@@ -63,11 +63,11 @@ it.each(['lines', 'branches'] as const)('fails if one covered %s counter is lost
 })
 it('fails on an omitted module and an unmeasured Vue file', () => {
   const report = fixture()
-  delete report[join(root, 'src/domain/model.ts')]
+  delete report[join(root, 'src/domain/project-schema.ts')]
   report[join(root, 'src/App.vue')]!.lines = { covered: 0, total: 0 }
   const result = run(report)
   expect(result.status).toBe(1)
-  expect(result.stdout).toContain('src/domain/model.ts: lines not measured')
+  expect(result.stdout).toContain('src/domain/project-schema.ts: lines not measured')
   expect(result.stdout).toContain('Unmeasured Vue component')
 })
 it('requires a report after successful validation and distinguishes a failed validation', () => {
@@ -75,4 +75,10 @@ it('requires a report after successful validation and distinguishes a failed val
   const failure = run(undefined, 'failure')
   expect(failure.status).toBe(0)
   expect(failure.stdout).toContain('Gate skipped. No coverage report was produced.')
+})
+
+it('requires a new branch in a formerly declarative schema to be covered', () => {
+  const report = fixture()
+  report[join(root, 'src/domain/project-values.ts')]!.branches = { covered: 0, total: 1 }
+  expect(run(report).status).toBe(1)
 })

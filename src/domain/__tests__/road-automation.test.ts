@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createUnlinkedScheme } from '../create-scheme'
-import { schemeSchema, type Scheme } from '../model'
+import { schemeSchema } from '../project-schema'
+import type { Scheme } from '../model'
 import { prepareRoadAutomation, applyRoadAutomation } from '../road-automation'
 import { PROTOTYPE_RULES } from '../normative-parameters'
 import legacyRaw from '../../../tests/fixtures/manual-v1.json?raw'

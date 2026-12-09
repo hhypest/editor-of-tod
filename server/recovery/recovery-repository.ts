@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { RECOVERY_LEASE_MS, recoveryIsActive } from '../../src/application/recovery-session.ts'
-import { schemeSchema, type Scheme } from '../../src/domain/model.ts'
+import { schemeSchema } from '../../src/domain/project-schema.ts'
+import type { Scheme } from '../../src/domain/model.ts'
 import { MAX_LOCAL_PROJECT_BYTES } from '../../src/domain/local-projects.ts'
 import {
   recoveryRecordSchema,

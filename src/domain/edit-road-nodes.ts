@@ -1,6 +1,7 @@
 import { detachRoadNodeObjects } from './detach-road-node'
 import { roadValuesEqual } from './road-calculation-state'
-import { schemeSchema, type Scheme } from './model'
+import { schemeSchema } from './project-schema'
+import type { Scheme } from './model'
 import type { RoadNode } from './road-layout'
 import { roadNodeDraftSchema, type RoadNodeDraft } from './road-node-draft'
 

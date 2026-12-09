@@ -8,14 +8,15 @@
 
 [scripts/architecture-policy.ts](../../scripts/architecture-policy.ts) задаёт именованные, в том числе пересекающиеся, селекторы слоёв. [check-architecture.ts](../../scripts/check-architecture.ts) применяет их при `npm run check:architecture`, входящем в общий check.
 
-| Откуда                           | Запрещённая зависимость                                                 |
-| -------------------------------- | ----------------------------------------------------------------------- |
-| Клиент src/                      | server/                                                                 |
-| Domain/application               | Components, composables, services, presentation, stores и внешний Pinia |
-| Domain                           | Application                                                             |
-| Исторические formats/frozen      | Текущий domain вне frozen                                               |
-| Review-модули                    | sheet-drawing                                                           |
-| Любой разрешённый локальный граф | Цикл, включая type-only и статический dynamic import                    |
+| Откуда                            | Запрещённая зависимость                                                 |
+| --------------------------------- | ----------------------------------------------------------------------- |
+| Клиент src/                       | server/                                                                 |
+| Domain/application                | Components, composables, services, presentation, stores и внешний Pinia |
+| Domain                            | Application                                                             |
+| Предметные функции текущей модели | Исторические DTO, реестр миграций и файловый импорт                     |
+| Исторические formats/frozen       | Текущий domain вне frozen                                               |
+| Review-модули                     | sheet-drawing                                                           |
+| Любой разрешённый локальный граф  | Цикл, включая type-only и статический dynamic import                    |
 
 ESLint отдельно ограничивает Vue, Node-импорты и browser globals в core; корневая сессия не должна возвращать прямые DOM/fetch/таймеры вместо адаптеров. Новую ответственность и новое направление зависимости нужно сначала объяснить, затем согласованно изменить реализацию, политику и её негативные примеры. Отключение проверки не является способом завершить перенос.
 

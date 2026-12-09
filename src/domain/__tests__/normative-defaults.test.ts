@@ -24,7 +24,7 @@ import {
   type ParameterState,
 } from '../normative-parameters'
 import { detailsDraftSchema } from '../recovery'
-import { schemeSchema } from '../model'
+import { schemeSchema } from '../project-schema'
 import { drawableWithoutImage, drawnSignBase } from '../sheet-drawing'
 import { dangerousSectionMetres } from '../template-placements'
 import { reviewScheme } from '../review-scheme'
