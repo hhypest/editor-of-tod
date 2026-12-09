@@ -2,8 +2,7 @@ import { nextTick, watch, type Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useEditorNavigationStore, type EditorNavigationRefs } from '../stores/editor-navigation'
 import type { ImportResult } from '../domain/import'
-import type { ReviewFinding } from '../application/review-report'
-import { mapReviewTarget } from '../presentation/review/map-review-target'
+import { mapReviewTarget, type ReviewLocation } from '../presentation/review/map-review-target'
 import {
   editorStages,
   type EditorView,
@@ -63,7 +62,7 @@ export function useEditorNavigation(
     if (!dirty) findingNotice.value = ''
   })
 
-  async function navigateToFinding(finding: ReviewFinding): Promise<void> {
+  async function navigateToFinding(finding: ReviewLocation): Promise<void> {
     findingNotice.value = ''
     const target = mapReviewTarget(finding)
     if (target.registryTab) registryTab.value = target.registryTab

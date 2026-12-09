@@ -7,7 +7,11 @@ import {
 } from '../services/local-signs'
 import { timed } from '../services/diagnostics'
 import { useNormativeRules } from '../composables/useNormativeRules'
-import { reviewSheetRelease, type ReviewReport } from '../application/review-report'
+import {
+  reviewSheetRelease,
+  type ReviewReport,
+  type ReleaseIssue,
+} from '../application/review-report'
 import { templateLabel } from '../domain/registry'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import type { Scheme } from '../domain/model'
@@ -31,6 +35,8 @@ import {
 } from '../domain/normative-documents'
 import { localCalendarDate } from '../domain/pu66-review'
 import SheetNodes from './SheetNodes.vue'
+import ReleaseChecklist from './ReleaseChecklist.vue'
+import type { ReviewLocation } from '../presentation/review/map-review-target'
 
 const props = defineProps<{
   scheme: Scheme
@@ -41,8 +47,12 @@ const props = defineProps<{
   modifiedSinceLocalSave: boolean
   previewOnly?: boolean
 }>()
-const emit = defineEmits<{ inspectRoadNode: [id: number] }>()
-const { rules: normativeRules } = useNormativeRules()
+const emit = defineEmits<{
+  inspectRoadNode: [id: number]
+  inspectPlacement: [id: number]
+  navigate: [location: ReviewLocation]
+}>()
+const { rules: normativeRules, reload: reloadRules, error: rulesError } = useNormativeRules()
 const sheet = computed(() => projectDraftSheet(props.scheme, normativeRules.value))
 const paper = ref<SVGSVGElement | null>(null)
 const host = ref<HTMLElement | null>(null)
@@ -71,7 +81,7 @@ onUnmounted(() => {
   window.removeEventListener('afterprint', afterPrint)
 })
 const prefix = `sheet-${useId()}`
-const zoom = ref(props.previewOnly ? 0.19 : 0.75)
+const zoom = ref<number | 'fit'>(props.previewOnly ? 0.19 : 'fit')
 const signSizes = ref<Map<string, SignSize>>(new Map())
 const brokenImages = ref<Set<string>>(new Set())
 const catalogState = ref<'loading' | 'ready' | 'partial' | 'unavailable'>('loading')
@@ -136,31 +146,50 @@ const drawnWithoutBase = computed(() =>
 )
 const outsideIds = computed(() => objectsOutside(draftDrawing.value))
 /** Причины, по которым лист нельзя печатать или выгружать; проверяются и при Ctrl+P. */
-const blockers = computed(() => {
-  const list: string[] = []
-  if (props.hasPendingInput) list.push('Сначала примените или отмените изменения в форме.')
-  if (catalogState.value === 'loading') list.push('Каталог знаков ещё загружается.')
+const drawingIssues = computed(() => {
+  const list: ReleaseIssue[] = []
+  if (props.hasPendingInput)
+    list.push({ message: 'Сначала примените или отмените изменения в форме.' })
+  if (catalogState.value === 'loading') list.push({ message: 'Каталог знаков ещё загружается.' })
   else if (catalogState.value !== 'ready')
-    list.push('Для печати нужен полный доступ к локальному каталогу PNG знаков.')
+    list.push({
+      message: 'Для печати нужен полный доступ к локальному каталогу PNG знаков.',
+      path: 'signImages',
+    })
   else if (!catalogSource.value || catalogSource.value.edition === 'не указана')
-    list.push(
-      'Для печати загрузите каталог знаков с указанием версии ГОСТ (из PDF в библиотеке или ZIP).',
-    )
+    list.push({
+      message:
+        'Для печати загрузите каталог знаков с указанием версии ГОСТ (из PDF в библиотеке или ZIP).',
+      path: 'signImages',
+    })
   if (missingSigns.value.length)
-    list.push(
-      `В локальном каталоге нет PNG: ${missingSigns.value.join(', ')}. Обновите каталог знаков или исправьте объекты.`,
-    )
+    list.push({
+      message: `В локальном каталоге нет PNG: ${missingSigns.value.join(', ')}. Обновите каталог знаков или исправьте объекты.`,
+      path: 'signImages',
+    })
   if (outsideIds.value.length)
-    list.push(
-      `Объекты № ${outsideIds.value.join(', ')} выходят за пределы листа. Исправьте их положение.`,
-    )
+    list.push({
+      message: `Объекты № ${outsideIds.value.join(', ')} выходят за пределы листа. Исправьте их положение.`,
+      placementIds: outsideIds.value,
+    })
   const overlap = overlappingPosts(draftDrawing.value)[0]
-  if (overlap) list.push(`Стойки № ${overlap[0]} и № ${overlap[1]} перекрываются. Разведите их.`)
+  if (overlap)
+    list.push({
+      message: `Стойки № ${overlap[0]} и № ${overlap[1]} перекрываются. Разведите их.`,
+      placementIds: overlap,
+    })
   if (draftDrawing.value.overflow.length)
-    list.push(
-      `Текст не помещается на листе: ${draftDrawing.value.overflow.join(', ')}. Сократите реквизиты.`,
-    )
-  list.push(...roadProblems.value.map((problem) => problem.message))
+    list.push({
+      message: `Текст не помещается на листе: ${draftDrawing.value.overflow.join(', ')}. Сократите реквизиты.`,
+      path: 'titleBlock',
+    })
+  list.push(
+    ...roadProblems.value.map(({ message, nodeIds, objectIds }) => ({
+      message,
+      nodeIds,
+      placementIds: objectIds,
+    })),
+  )
   return list
 })
 /** Пункты «Проверить вручную» без действующей отметки: выпуск листа недоступен. */
@@ -169,15 +198,14 @@ const sheetRelease = computed(() =>
   reviewSheetRelease(
     props.report,
     draftDrawing.value.nodes.flatMap((node) => (node.t === 'text' ? [node.text] : [])),
-    blockers.value,
+    drawingIssues.value,
   ),
 )
-const releaseErrors = computed(() => sheetRelease.value.errors)
-/** Повторная проверка непосредственно перед печатью/PNG и при Ctrl+P. */
-const outputBlockers = computed(() => [
-  ...blockers.value,
-  ...(releaseConfirmed.value ? releaseErrors.value : []),
-])
+const issues = computed(() => sheetRelease.value.issues)
+/** A draft still requires a printable drawing. Release also requires its project data checks. */
+const outputBlockers = computed(() =>
+  (releaseConfirmed.value ? issues.value : drawingIssues.value).map((issue) => issue.message),
+)
 /** Выпускной лист только после подтверждения, отметки всех проверок и без блокирующих замечаний. */
 const release = computed(() => releaseConfirmed.value && sheetRelease.value.ready)
 const drawing = computed(() =>
@@ -185,10 +213,14 @@ const drawing = computed(() =>
     ? drawSheet(sheet.value, { ...drawingOptions.value, release: true })
     : draftDrawing.value,
 )
-const previewSize = computed(() => ({
-  width: `${1122.52 * zoom.value}px`,
-  height: `${793.7 * zoom.value}px`,
-}))
+const previewSize = computed(() =>
+  zoom.value === 'fit'
+    ? { width: '100%', height: 'auto' }
+    : {
+        width: `${1122.52 * zoom.value}px`,
+        height: `${793.7 * zoom.value}px`,
+      },
+)
 
 let signLoadGeneration = 0
 async function loadSigns(): Promise<void> {
@@ -253,15 +285,26 @@ async function prepareSheet(): Promise<boolean> {
   printError.value = ''
   const requestedRelease = releaseConfirmed.value
   const openScheme = props.scheme
-  await props.reloadPu66Status()
+  await Promise.all([
+    props.reloadPu66Status(),
+    ...(requestedRelease ? [reloadRules(), loadSigns()] : []),
+  ])
   await nextTick()
   if (props.scheme !== openScheme) {
     printError.value = 'Проект изменился во время проверки. Повторите подготовку листа.'
     return false
   }
   if (requestedRelease && !release.value) {
+    releaseConfirmed.value = false
+    printError.value = props.report.unchecked.some((item) => item.id === 'pu66-status')
+      ? 'Статус карточки изменился или недоступен. Проверьте замечания перед выпуском.'
+      : 'Условия выпуска изменились. Проверьте замечания перед выпуском.'
+    return false
+  }
+  if (requestedRelease && rulesError.value) {
+    releaseConfirmed.value = false
     printError.value =
-      'Статус карточки изменился или недоступен. Проверьте замечания перед выпуском.'
+      'Не удалось повторно проверить нормативные параметры. Повторите выпуск после восстановления доступа.'
     return false
   }
   if (outputBlockers.value.length) {
@@ -296,7 +339,11 @@ async function prepareSheet(): Promise<boolean> {
     printError.value = `Не удалось загрузить PNG: ${missingSigns.value.join(', ')}.`
     return false
   }
-  if (props.scheme !== schemeAtStart || props.hasPendingInput) {
+  if (
+    props.scheme !== schemeAtStart ||
+    props.hasPendingInput ||
+    requestedRelease !== release.value
+  ) {
     printError.value = 'Проект изменился во время подготовки. Проверьте лист и повторите.'
     return false
   }
@@ -339,7 +386,12 @@ async function exportPng(): Promise<void> {
     const blob = await timed('Выгрузка листа PNG', () =>
       sheetToPng(paper.value!, SHEET_WIDTH, SHEET_HEIGHT),
     )
-    if (props.scheme !== schemeAtStart || release.value !== releaseAtStart) {
+    if (
+      props.scheme !== schemeAtStart ||
+      release.value !== releaseAtStart ||
+      props.hasPendingInput ||
+      outputBlockers.value.length
+    ) {
       printError.value = 'Лист изменился во время выгрузки PNG. Проверьте его и повторите.'
       return
     }
@@ -355,21 +407,149 @@ async function exportPng(): Promise<void> {
 <template>
   <section
     ref="host"
-    :class="{ thumbnail: previewOnly }"
+    :class="{ thumbnail: previewOnly, 'release-workspace': !previewOnly }"
     :aria-labelledby="previewOnly ? undefined : 'sheet-title'"
     :aria-hidden="previewOnly ? true : undefined"
   >
-    <div v-if="!previewOnly" class="screen-only">
-      <h2 id="sheet-title">{{ release ? 'Выпускной лист A4' : 'Черновой лист A4' }}</h2>
-      <p class="hint">
-        Лист показывает применённые данные проекта и условные координаты объектов. Он не строит
-        нормативную расстановку и не предназначен для передачи на согласование. Для проверки
-        используйте обезличенные примеры; рабочие листы остаются только на вашем компьютере.
-      </p>
+    <ReleaseChecklist
+      v-if="!previewOnly"
+      class="screen-only"
+      :report="report"
+      :issue-count="issues.length"
+      :ready="sheetRelease.ready"
+      :released="release"
+      @navigate="emit('navigate', $event)"
+    />
+    <div class="paper-panel">
+      <h2 v-if="!previewOnly" class="screen-only" id="sheet-title">
+        {{ release ? 'Выпускной лист A4' : 'Черновой лист A4' }}
+      </h2>
+      <div
+        class="preview-scroll screen-preview"
+        :id="previewOnly ? undefined : 'project-sheet-preview'"
+        :tabindex="previewOnly ? undefined : -1"
+        :class="{ blocked: outputBlockers.length }"
+        aria-label="Просмотр листа A4"
+      >
+        <div class="preview-space" :style="previewSize">
+          <svg
+            ref="paper"
+            class="sheet-paper"
+            xmlns="http://www.w3.org/2000/svg"
+            :viewBox="`0 0 ${SHEET_WIDTH} ${SHEET_HEIGHT}`"
+            :style="previewSize"
+            font-family="Arial, Helvetica, sans-serif"
+            role="img"
+            :aria-label="release ? 'Выпускной лист схемы' : 'Черновой лист схемы'"
+          >
+            <defs>
+              <pattern
+                :id="`${prefix}-hatch`"
+                width="9"
+                height="9"
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(-45)"
+              >
+                <rect width="9" height="9" fill="#fff" />
+                <line x1="0" y1="0" x2="0" y2="9" stroke="#222" stroke-width="1.3" />
+              </pattern>
+              <marker
+                :id="`${prefix}-arrow`"
+                viewBox="0 0 10 10"
+                refX="10"
+                refY="5"
+                markerWidth="9"
+                markerHeight="6"
+                orient="auto-start-reverse"
+                markerUnits="userSpaceOnUse"
+              >
+                <path d="M0,0 L10,5 L0,10 z" fill="#000" />
+              </marker>
+              <symbol :id="`${prefix}-cone`" viewBox="0 0 30 34">
+                <path d="M11 2 L19 2 L27 28 L3 28 Z" fill="#e4032e" />
+                <path d="M9.2 11 L20.8 11 L22.6 17 L7.4 17 Z" fill="#fff" />
+                <rect x="1" y="28" width="28" height="5" fill="#333" />
+              </symbol>
+              <symbol :id="`${prefix}-reg`" viewBox="0 0 60 80">
+                <circle cx="24" cy="10" r="7" fill="#222" />
+                <path
+                  d="M14 20 Q24 16 34 20 L36 50 L12 50 Z"
+                  fill="#ff7a00"
+                  stroke="#222"
+                  stroke-width="1.5"
+                />
+                <rect x="15" y="30" width="18" height="3" fill="#e6e6e6" />
+                <rect x="15" y="38" width="18" height="3" fill="#e6e6e6" />
+                <path d="M14 50 L12 76 L19 76 L23 54 L27 76 L34 76 L34 50 Z" fill="#222" />
+                <path d="M34 24 L48 32" stroke="#222" stroke-width="4" stroke-linecap="round" />
+                <circle cx="54" cy="35" r="5.5" fill="#e30613" stroke="#fff" stroke-width="1.5" />
+                <path d="M14 24 L8 44" stroke="#222" stroke-width="4" stroke-linecap="round" />
+              </symbol>
+              <symbol :id="`${prefix}-truck`" viewBox="0 0 120 50">
+                <rect
+                  x="4"
+                  y="10"
+                  width="72"
+                  height="28"
+                  fill="#f28c00"
+                  stroke="#222"
+                  stroke-width="2"
+                />
+                <rect
+                  x="76"
+                  y="16"
+                  width="30"
+                  height="22"
+                  rx="3"
+                  fill="#f28c00"
+                  stroke="#222"
+                  stroke-width="2"
+                />
+                <rect x="84" y="20" width="16" height="9" fill="#bfe0f5" stroke="#222" />
+                <rect x="30" y="4" width="14" height="6" fill="#ffd200" stroke="#222" />
+                <circle cx="22" cy="40" r="7" fill="#222" />
+                <circle cx="90" cy="40" r="7" fill="#222" />
+              </symbol>
+            </defs>
+            <rect :width="SHEET_WIDTH" :height="SHEET_HEIGHT" fill="#fff" />
+            <SheetNodes
+              :nodes="drawing.nodes"
+              :sign-url="signUrl"
+              :prefix="prefix"
+              @image-error="imageFailed"
+            />
+          </svg>
+        </div>
+      </div>
+    </div>
+    <div v-if="!previewOnly" class="screen-only output-panel" id="release-controls" tabindex="-1">
+      <fieldset class="release">
+        <legend>Выпуск листа</legend>
+        <label class="checkbox">
+          <input
+            v-model="releaseConfirmed"
+            type="checkbox"
+            :disabled="!sheetRelease.ready || exporting"
+          />
+          Я проверил лист: знаки, расстояния, реквизиты и применимость схемы к условиям работ
+        </label>
+        <p class="hint">
+          {{
+            uncheckedItems.length
+              ? `Выпуск недоступен: не отмечены пункты «Проверить вручную» (${uncheckedItems.length}): ${uncheckedItems.map((item) => item.title).join('; ')}.`
+              : issues.length
+                ? 'Исправьте замечания к листу перед выпуском.'
+                : release
+                  ? 'Выпускной лист: без отметки «черновик» и служебных строк. Любое изменение проекта возвращает черновик.'
+                  : 'После отметки лист печатается и выгружается без отметки «черновик». Отметка не сохраняется в проекте и не заменяет согласование.'
+          }}
+        </p>
+      </fieldset>
       <div class="controls">
         <label for="sheet-zoom">
           Масштаб просмотра
           <select id="sheet-zoom" v-model.number="zoom">
+            <option value="fit">По ширине</option>
             <option :value="0.6">60%</option>
             <option :value="0.75">75%</option>
             <option :value="0.9">90%</option>
@@ -396,36 +576,45 @@ async function exportPng(): Promise<void> {
           {{ exporting ? 'Формируется PNG…' : 'Скачать PNG' }}
         </button>
       </div>
-      <fieldset class="release">
-        <legend>Выпуск листа</legend>
-        <label class="checkbox">
-          <input
-            v-model="releaseConfirmed"
-            type="checkbox"
-            :disabled="!sheetRelease.ready || exporting"
-          />
-          Я проверил лист: знаки, расстояния, реквизиты и применимость схемы к условиям работ
-        </label>
-        <p class="hint">
-          {{
-            blockers.length
-              ? 'Выпуск недоступен, пока есть замечания ниже.'
-              : releaseErrors.length
-                ? `Выпуск недоступен: ${releaseErrors.join(' ')}`
-                : uncheckedItems.length
-                  ? `Выпуск недоступен: не отмечены пункты «Проверить вручную» (${uncheckedItems.length}): ${uncheckedItems.map((item) => item.title).join('; ')}.`
-                  : release
-                    ? 'Выпускной лист: без отметки «черновик» и служебных строк. Любое изменение проекта возвращает черновик.'
-                    : 'После отметки лист печатается и выгружается без отметки «черновик». Отметка не сохраняется в проекте и не заменяет согласование.'
-          }}
-        </p>
-      </fieldset>
+      <div v-if="issues.length" class="release-issues">
+        <h3>Что мешает выпуску</h3>
+        <div
+          v-for="(issue, index) in issues"
+          :key="index"
+          class="release-issue"
+          :data-road-problems="issue.nodeIds ? '' : undefined"
+        >
+          {{ issue.message }}
+          <button
+            v-if="issue.path"
+            type="button"
+            @click="emit('navigate', { id: 'release', path: issue.path, title: issue.message })"
+          >
+            {{ issue.path === 'signImages' ? 'Открыть каталог' : 'Открыть в редакторе' }}
+          </button>
+          <button
+            v-for="id in issue.nodeIds"
+            :key="'node-' + id"
+            type="button"
+            :disabled="hasPendingInput"
+            @click="emit('inspectRoadNode', id)"
+          >
+            Изменить узел №{{ id }}
+          </button>
+          <button
+            v-for="id in issue.placementIds"
+            :key="id"
+            type="button"
+            :disabled="hasPendingInput"
+            @click="emit('inspectPlacement', id)"
+          >
+            К объекту № {{ id }}
+          </button>
+        </div>
+      </div>
       <p class="hint">
         Пустые текстовые реквизиты допускается заполнить от руки на бумажном листе. Это не
         распространяется на расстояния, местоположение, типоразмер и объекты схемы.
-      </p>
-      <p v-if="hasPendingInput" class="hint" role="status">
-        Сначала примените или отмените изменения в форме.
       </p>
       <p v-if="catalogState === 'unavailable' || catalogState === 'partial'" class="hint">
         {{
@@ -433,10 +622,6 @@ async function exportPng(): Promise<void> {
             ? 'Локальный каталог знаков недоступен; на листе показаны коды вместо PNG.'
             : 'Каталог содержит не менее 2000 записей: полный список для печати не получен.'
         }}
-      </p>
-      <p v-if="catalogState === 'ready' && missingSigns.length" class="error" role="status">
-        Нет PNG в локальном каталоге: {{ missingSigns.join(', ') }}. Печать заблокирована до
-        исправления.
       </p>
       <p v-if="catalogState === 'ready' && drawnOverBase.length" class="hint" role="status">
         Число нанесено программой поверх изображения стандарта: {{ drawnOverBase.join(', ') }}.
@@ -455,30 +640,9 @@ async function exportPng(): Promise<void> {
             : 'Извлеките знаки из ГОСТ новой версии в «Реестры» → «Импорт Excel и знаков».'
         }}
       </p>
-      <p v-if="outsideIds.length" class="hint">
-        За пределами листа: № {{ outsideIds.join(', ') }}. Их положение нужно исправить перед
-        печатью.
-      </p>
       <p v-if="printError" class="error" role="alert">{{ printError }}</p>
     </div>
 
-    <div v-if="!previewOnly && roadProblems.length" class="road-problems" data-road-problems>
-      <p>Исправить рисунок примыканий:</p>
-      <ul>
-        <li v-for="(problem, index) in roadProblems" :key="index">
-          {{ problem.message }}
-          <button
-            v-for="id in problem.nodeIds"
-            :key="id"
-            type="button"
-            :disabled="hasPendingInput"
-            @click="emit('inspectRoadNode', id)"
-          >
-            Изменить узел №{{ id }}
-          </button>
-        </li>
-      </ul>
-    </div>
     <div v-if="!previewOnly" class="native-print-note">
       <strong>Выпускной лист не напечатан.</strong>
       <p>
@@ -490,107 +654,64 @@ async function exportPng(): Promise<void> {
       <strong>Печать остановлена.</strong>
       <p v-for="reason in outputBlockers" :key="reason">{{ reason }}</p>
     </div>
-    <div
-      class="preview-scroll screen-preview"
-      :id="previewOnly ? undefined : 'project-sheet-preview'"
-      :tabindex="previewOnly ? undefined : -1"
-      :class="{ blocked: outputBlockers.length }"
-      aria-label="Просмотр листа A4"
-    >
-      <div class="preview-space" :style="previewSize">
-        <svg
-          ref="paper"
-          class="sheet-paper"
-          xmlns="http://www.w3.org/2000/svg"
-          :viewBox="`0 0 ${SHEET_WIDTH} ${SHEET_HEIGHT}`"
-          :style="previewSize"
-          font-family="Arial, Helvetica, sans-serif"
-          role="img"
-          aria-label="Черновой лист схемы"
-        >
-          <defs>
-            <pattern
-              :id="`${prefix}-hatch`"
-              width="9"
-              height="9"
-              patternUnits="userSpaceOnUse"
-              patternTransform="rotate(-45)"
-            >
-              <rect width="9" height="9" fill="#fff" />
-              <line x1="0" y1="0" x2="0" y2="9" stroke="#222" stroke-width="1.3" />
-            </pattern>
-            <marker
-              :id="`${prefix}-arrow`"
-              viewBox="0 0 10 10"
-              refX="10"
-              refY="5"
-              markerWidth="9"
-              markerHeight="6"
-              orient="auto-start-reverse"
-              markerUnits="userSpaceOnUse"
-            >
-              <path d="M0,0 L10,5 L0,10 z" fill="#000" />
-            </marker>
-            <symbol :id="`${prefix}-cone`" viewBox="0 0 30 34">
-              <path d="M11 2 L19 2 L27 28 L3 28 Z" fill="#e4032e" />
-              <path d="M9.2 11 L20.8 11 L22.6 17 L7.4 17 Z" fill="#fff" />
-              <rect x="1" y="28" width="28" height="5" fill="#333" />
-            </symbol>
-            <symbol :id="`${prefix}-reg`" viewBox="0 0 60 80">
-              <circle cx="24" cy="10" r="7" fill="#222" />
-              <path
-                d="M14 20 Q24 16 34 20 L36 50 L12 50 Z"
-                fill="#ff7a00"
-                stroke="#222"
-                stroke-width="1.5"
-              />
-              <rect x="15" y="30" width="18" height="3" fill="#e6e6e6" />
-              <rect x="15" y="38" width="18" height="3" fill="#e6e6e6" />
-              <path d="M14 50 L12 76 L19 76 L23 54 L27 76 L34 76 L34 50 Z" fill="#222" />
-              <path d="M34 24 L48 32" stroke="#222" stroke-width="4" stroke-linecap="round" />
-              <circle cx="54" cy="35" r="5.5" fill="#e30613" stroke="#fff" stroke-width="1.5" />
-              <path d="M14 24 L8 44" stroke="#222" stroke-width="4" stroke-linecap="round" />
-            </symbol>
-            <symbol :id="`${prefix}-truck`" viewBox="0 0 120 50">
-              <rect
-                x="4"
-                y="10"
-                width="72"
-                height="28"
-                fill="#f28c00"
-                stroke="#222"
-                stroke-width="2"
-              />
-              <rect
-                x="76"
-                y="16"
-                width="30"
-                height="22"
-                rx="3"
-                fill="#f28c00"
-                stroke="#222"
-                stroke-width="2"
-              />
-              <rect x="84" y="20" width="16" height="9" fill="#bfe0f5" stroke="#222" />
-              <rect x="30" y="4" width="14" height="6" fill="#ffd200" stroke="#222" />
-              <circle cx="22" cy="40" r="7" fill="#222" />
-              <circle cx="90" cy="40" r="7" fill="#222" />
-            </symbol>
-          </defs>
-          <rect :width="SHEET_WIDTH" :height="SHEET_HEIGHT" fill="#fff" />
-          <SheetNodes
-            :nodes="drawing.nodes"
-            :sign-url="signUrl"
-            :prefix="prefix"
-            @image-error="imageFailed"
-          />
-        </svg>
-      </div>
-    </div>
   </section>
 </template>
 
 <style scoped>
+.paper-panel {
+  min-width: 0;
+}
+@media screen {
+  /* Keep the plate labels inside their SVG masks at fractional preview scales. */
+  .sheet-paper :deep([data-drawn-sign] text) {
+    text-rendering: geometricPrecision;
+  }
+  .release-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .release-checklist {
+    grid-row: 1;
+  }
+  .release-workspace > .paper-panel {
+    grid-row: 2;
+  }
+  .output-panel {
+    grid-row: 3;
+  }
+}
+@media screen and (min-width: 1151px) {
+  .release-workspace {
+    grid-template-columns: minmax(14rem, 0.36fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .release-checklist {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .release-workspace > .paper-panel {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .output-panel {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+}
+.release-issue {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.release-issue button {
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.35rem;
+  padding: 0.3rem 0.6rem;
+  font: inherit;
+  cursor: pointer;
+}
 h2 {
   margin: 0 0 0.6rem;
 }
@@ -600,16 +721,6 @@ h2 {
 .hint {
   color: var(--color-text-muted);
   line-height: 1.5;
-}
-.road-problems {
-  padding: 1rem;
-  background: var(--color-warning-surface);
-  border-left: 4px solid var(--color-warning-text);
-}
-@media print {
-  .road-problems {
-    display: none;
-  }
 }
 .error {
   color: var(--color-danger-text);

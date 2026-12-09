@@ -354,6 +354,7 @@ function restoreExcluded(id: number) {
           v-for="item in scheme.placements"
           :key="item.id"
           type="button"
+          :data-placement-choice="item.id"
           :aria-pressed="selectedId === item.id"
           :disabled="blocked || locked"
           @click="selectPlacement(item.id)"

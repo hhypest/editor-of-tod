@@ -3,9 +3,15 @@ import type { NormativeRules } from '../domain/normative-parameters'
 import type { ReviewFinding } from '../shared/review-finding'
 import { reviewScheme } from '../domain/review-scheme'
 import { markState, type MarkState } from '../domain/review-marks'
-import { inspectReleaseData, sheetTextProblems } from '../domain/release-readiness'
+import {
+  inspectReleaseData,
+  sheetTextProblems,
+  type ReleaseIssue,
+} from '../domain/release-readiness'
 
 export type { ReviewFinding } from '../shared/review-finding'
+
+export type { ReleaseIssue } from '../domain/release-readiness'
 
 export interface ReviewReport {
   findings: ReviewFinding[]
@@ -13,7 +19,7 @@ export interface ReviewReport {
   toVerify: { finding: ReviewFinding; state: MarkState }[]
   unchecked: ReviewFinding[]
   markedCount: number
-  releaseData: { problems: string[]; reportedMarkers: string[] }
+  releaseData: ReturnType<typeof inspectReleaseData>
 }
 
 /** Additional findings describe the current local PU-66 status, including pending status reads. */
@@ -42,13 +48,13 @@ export function reviewProject(
 
 /** The sheet supplies its rendered labels and output blockers after layout and catalog checks. */
 export function reviewSheetRelease(
-  report: ReviewReport,
+  report: Pick<ReviewReport, 'releaseData' | 'unchecked'>,
   labels: readonly string[],
-  outputBlockers: readonly string[],
+  drawingIssues: readonly ReleaseIssue[],
 ) {
-  const errors = [
-    ...report.releaseData.problems,
-    ...sheetTextProblems(labels, report.releaseData.reportedMarkers),
-  ]
-  return { errors, ready: !outputBlockers.length && !report.unchecked.length && !errors.length }
+  const textIssues = sheetTextProblems(labels, report.releaseData.reportedMarkers).map(
+    (message) => ({ message }),
+  )
+  const issues: ReleaseIssue[] = [...drawingIssues, ...report.releaseData.issues, ...textIssues]
+  return { issues, ready: issues.length === 0 && report.unchecked.length === 0 }
 }
