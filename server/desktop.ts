@@ -1,10 +1,14 @@
 // Точка входа исполняемого файла (Node.js single executable application).
-// Запускает локальный API и интерфейс на 127.0.0.1 и открывает браузер.
+// Запускает локальный API и интерфейс на 127.0.0.1 и открывает рабочее окно.
 // Без упаковки запускается командой `npm run desktop` и берёт интерфейс из `dist/`.
-import { exec } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { getAsset, isSea } from 'node:sea'
 import { resolveDataDirectory, resolvePort } from './app-paths.ts'
+import { homedir } from 'node:os'
+import { windowHost } from './windows/window-host.ts'
+import { createDesktopSession } from './http/desktop-session.ts'
+import { databaseIdentity } from './database-identity.ts'
 import { DiagnosticsLog } from './diagnostics.ts'
 import { DEFAULT_PORT } from './http/server.ts'
 import type { StaticFiles } from './http/static-files.ts'
@@ -20,26 +24,18 @@ function seaFiles(): StaticFiles {
   return async (filename) => Buffer.from(getAsset(`dist/${filename}`))
 }
 
-function openBrowser(url: string): void {
-  if (noBrowser) return
-  const command =
-    process.platform === 'win32'
-      ? `start "" "${url}"`
-      : process.platform === 'darwin'
-        ? `open "${url}"`
-        : `xdg-open "${url}"`
-  exec(command, () => undefined)
+const windows = process.platform === 'win32'
+
+function openBrowser(url: string) {
+  execFile(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], (error) => {
+    if (error) console.error('Откройте редактор по ссылке: ' + url)
+  })
 }
 
-/** Показывает ошибку и не даёт окну консоли закрыться сразу после двойного щелчка. */
-function fail(message: string): void {
-  console.error(`\n${message}`)
+async function fail(message: string) {
   process.exitCode = 1
-  if (process.platform === 'win32' && process.stdin.isTTY) {
-    console.error('Нажмите Enter, чтобы закрыть окно.')
-    process.stdin.resume()
-    process.stdin.once('data', () => process.exit(1))
-  }
+  console.error(message)
+  if (windows && !noBrowser) await windowHost(['error'], { TOD_WINDOW_MESSAGE: message })
 }
 
 async function main(): Promise<void> {
@@ -59,7 +55,9 @@ async function main(): Promise<void> {
   }
   const databasePath = chosenPath
 
+  const session = createDesktopSession(noBrowser ? process.env.TOD_HEADLESS_LAUNCH_KEY : undefined)
   const launched = await launchDesktop(databasePath, initialPort, {
+    session,
     staticFiles: isSea() ? seaFiles() : undefined,
     diagnostics: () =>
       new DiagnosticsLog(join(dirname(databasePath), 'diagnostics.jsonl'), {
@@ -67,56 +65,65 @@ async function main(): Promise<void> {
         mode: isSea() ? 'exe' : 'npm run desktop',
       }),
   })
-  const url = `http://127.0.0.1:${launched.port}/`
+  const origin = 'http://127.0.0.1:' + launched.port
   if (launched.running) {
-    console.log(`Эта база уже открыта: ${url}\nОткрываю её в браузере.`)
-    openBrowser(url)
+    if (!noBrowser) {
+      if (windows) process.exitCode = await windowHost(['open', String(launched.port)])
+      else openBrowser(origin)
+    }
     return
   }
-  const { server, port, store, release } = launched
-  console.log(`Адрес: ${url}`)
-  console.log(`Данные: ${databasePath}`)
-  const updated = migrationNotice(store)
-  if (updated) console.log(updated)
-  if (port !== initialPort)
-    console.log(`Порт ${initialPort} занят; выбран порт ${port} для этой базы.`)
-  if (portableNote) console.log(portableNote)
-  console.log('Не закрывайте это окно во время работы. Чтобы остановить редактор, закройте его.')
-  openBrowser(url)
-
+  const { server, store, release, port } = launched
+  const notice = [portableNote, migrationNotice(store)].filter(Boolean).join('\n')
+  const url = origin + session.entry
   let closing = false
-  const shutdown = () => {
+  function shutdown() {
     if (closing) return
     closing = true
-    server.close()
-    server.closeAllConnections()
-    release()
-    try {
-      store.close()
-    } finally {
-      process.exit(0)
-    }
+    server.close(() => {
+      try {
+        store.close()
+      } finally {
+        release()
+      }
+    })
   }
-  // SIGHUP приходит при закрытии окна консоли Windows, SIGBREAK — по Ctrl+Break.
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const) {
     process.on(signal, shutdown)
   }
-
-  server.once('error', (error: NodeJS.ErrnoException) => {
-    release()
-    try {
-      store.close()
-    } catch {
-      // база уже закрыта
-    }
-    fail(
-      error.code === 'EADDRINUSE'
-        ? `Порт ${port} занят другой программой. Закройте её или запустите редактор с другим портом, например: set TOD_PORT=4101 и затем editor-of-tod.exe`
-        : `Не удалось запустить локальный сервер: ${error.message}`,
-    )
+  server.once('error', (error) => {
+    shutdown()
+    void fail(error.message)
   })
+  try {
+    if (windows && !noBrowser) {
+      const profile = join(
+        process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'),
+        'editor-of-tod',
+        'private-data',
+        'browser',
+        databaseIdentity(databasePath),
+      )
+      process.exitCode = await windowHost(['run', String(port), String(process.pid)], {
+        TOD_WINDOW_URL: url,
+        TOD_WINDOW_PROFILE: profile,
+        TOD_WINDOW_DATA: dirname(databasePath),
+        TOD_WINDOW_MESSAGE: notice,
+      })
+      shutdown()
+    } else {
+      console.log('Данные: ' + databasePath)
+      if (notice) console.log(notice)
+      if (noBrowser) {
+        if (!process.env.TOD_HEADLESS_LAUNCH_KEY) console.log('Одноразовая ссылка запуска: ' + url)
+      } else openBrowser(url)
+    }
+  } catch (error) {
+    shutdown()
+    throw error
+  }
 }
 
-main().catch((error: unknown) => {
-  fail(`Редактор не запущен: ${error instanceof Error ? error.message : String(error)}`)
-})
+main().catch((error: unknown) =>
+  fail('Редактор не запущен: ' + (error instanceof Error ? error.message : String(error))),
+)

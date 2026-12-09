@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { writeDiagnosticFiles } from './diagnostic-files.ts'
 import { inject } from 'postject'
+import { compileWindowHost } from '../server/windows/compile-window-host.ts'
 import { CHECKSUMS_FILE, writeChecksums } from './release-checksums.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -73,6 +74,11 @@ function files(directory) {
 const assets = Object.fromEntries(
   files(dist).map((path) => [`dist/${relative(dist, path).split(sep).join('/')}`, path]),
 )
+if (windows) {
+  const host = join(work, 'WindowHost.exe')
+  compileWindowHost(join(root, 'server', 'windows', 'WindowHost.cs'), host)
+  assets['WindowHost.exe'] = host
+}
 const blob = join(work, 'sea-prep.blob')
 const config = join(work, 'sea-config.json')
 writeFileSync(
@@ -122,6 +128,16 @@ await inject(output, 'NODE_SEA_BLOB', readFileSync(blob), {
   sentinelFuse: fuse,
   machoSegmentName: process.platform === 'darwin' && target === 'host' ? 'NODE_SEA' : undefined,
 })
+
+// Set the Windows GUI subsystem after SEA injection, before hashing the executable.
+if (windows) {
+  const binary = readFileSync(output)
+  const pe = binary.readUInt32LE(0x3c)
+  if (binary.readUInt32LE(pe) !== 0x4550 || binary.readUInt16LE(pe + 24) !== 0x20b)
+    throw new Error('Ожидался исполняемый файл Windows x64 (PE32+).')
+  binary.writeUInt16LE(2, pe + 24 + 68)
+  writeFileSync(output, binary)
+}
 
 // 5. Лицензии рядом с исполняемым файлом: MIT программы (оригинал и перевод) и тексты
 // лицензий сторонних компонентов, включая встроенную среду Node.js.

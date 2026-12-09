@@ -1,3 +1,4 @@
+import { testOrigin } from '../test-origin'
 import { expect, test, type Page } from './workspace-test'
 import { textPdf } from '../../server/__tests__/pdf-fixture'
 import type { ParameterState } from '../../src/domain/normative-parameters'
@@ -236,7 +237,7 @@ test('a missing quote requires grounds before posting and a server rejection pre
   page,
   request,
 }) => {
-  const headers = { Origin: 'http://127.0.0.1:5173' }
+  const headers = { Origin: testOrigin }
   const body = {
     file: {
       name: 'synthetic.pdf',
@@ -316,7 +317,7 @@ test('a PDF added after preview requires a fresh check and the duplicate cannot 
   await check.click()
   const plan = await response
   const applied = await request.post('http://127.0.0.1:4100/api/documents/apply', {
-    headers: { Origin: 'http://127.0.0.1:5173' },
+    headers: { Origin: testOrigin },
     data: {
       ...plan.request().postDataJSON(),
       expectedFingerprint: (await plan.json()).fingerprint,

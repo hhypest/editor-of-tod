@@ -6,6 +6,7 @@ import type { DiagnosticDatabaseQueries } from '../diagnostic-database.ts'
 import type { NormativeParameterStorage } from '../normative-parameters.ts'
 import { RequestError } from './request-error.ts'
 import { checkRequest } from './security.ts'
+import type { DesktopSession } from './desktop-session.ts'
 import { defaultStaticFiles, serveBuiltApp, type StaticFiles } from './static-files.ts'
 import { parameterRejection, writeHttpError, type ParameterRejection } from './error-mapper.ts'
 import { createProjectRoutes, type ProjectRouteStorage } from './routes/projects.ts'
@@ -42,6 +43,7 @@ export function createHttpServer(
   staticFiles: StaticFiles = defaultStaticFiles(),
   diagnostics = new DiagnosticsLog(null, { version: 'dev', mode: 'test' }),
   instanceId: string = randomUUID(),
+  session?: DesktopSession,
 ) {
   const databaseId = databaseIdentity(dependencies.path)
   const projectRoutes = createProjectRoutes(dependencies.projects, dependencies.createBackup)
@@ -78,6 +80,7 @@ export function createHttpServer(
       const pathname = url.pathname
       route = routeOf(req.method ?? 'GET', pathname)
       checkRequest(req, actualPort)
+      if (session?.authorize(req, res, url, actualPort)) return
       if (await projectRoutes(req, res, url)) return
       if (await recoveryRoutes(req, res, url)) return
       if (await pu66Routes(req, res, url)) return

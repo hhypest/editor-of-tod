@@ -1,4 +1,6 @@
+import { testOrigin } from './tests/test-origin'
 import { mkdtempSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
@@ -7,6 +9,10 @@ const isolatedDirectory = mkdtempSync(join(tmpdir(), 'tod-browser-test-'))
 const databasePath = join(isolatedDirectory, 'registry.sqlite')
 // TOD_E2E_EXE=путь проверяет собранный исполняемый файл вместо `npm run dev`.
 const executable = process.env.TOD_E2E_EXE
+if (executable) {
+  process.env.TOD_HEADLESS_LAUNCH_KEY ??= randomBytes(32).toString('hex')
+  process.env.TOD_E2E_STORAGE ??= join(isolatedDirectory, 'session.json')
+}
 // npm test:e2e runs the browsers in separate processes, each with the database above.
 // Direct Playwright defaults to Chromium; an explicit single --project selects Firefox.
 const arguments_ = process.argv.slice(2)
@@ -24,6 +30,7 @@ if (browser !== 'chromium' && browser !== 'firefox')
 
 export default defineConfig({
   testDir: './tests/e2e',
+  globalSetup: executable ? './tests/desktop-setup.ts' : undefined,
   workers: 1,
   // На агентах GitHub (особенно Windows) обращение к 127.0.0.1 изредка обрывается сетевой
   // ошибкой самого агента (net::ERR_NO_BUFFER_SPACE). Такой сценарий повторяется; прошедший со
@@ -39,9 +46,10 @@ export default defineConfig({
     },
   ],
   use: {
+    storageState: executable ? process.env.TOD_E2E_STORAGE : undefined,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    baseURL: executable ? 'http://127.0.0.1:4100' : 'http://127.0.0.1:5173',
+    baseURL: testOrigin,
   },
   webServer: executable
     ? {

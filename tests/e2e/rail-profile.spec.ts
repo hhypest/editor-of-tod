@@ -1,3 +1,4 @@
+import { testOrigin } from '../test-origin'
 import { expect, test } from './workspace-test'
 import { createSampleWorkbook, sampleCards } from '../../scripts/generate-pu66-samples'
 
@@ -12,7 +13,7 @@ test('regulation uses the strict 250 boundary and limited visibility without rew
     length: 40,
   })
   const files = [{ name: 'rail-profile.xlsx', data: workbook.toString('base64') }]
-  const headers = { Origin: 'http://127.0.0.1:5173' }
+  const headers = { Origin: testOrigin }
   const preview = await request.post('http://127.0.0.1:4100/api/pu66/import/preview', {
     headers,
     data: { files },
