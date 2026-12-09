@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { useAppearanceStore } from '../stores/appearance'
+import { textSizes, useAppearanceStore } from '../stores/appearance'
 import UiButton from './UiButton.vue'
 import UiSelectField from './UiSelectField.vue'
 const appearance = useAppearanceStore()
+const sizes = textSizes.map((value) => ({ value, label: value + ' %' }))
 const palettes = [
   { value: 'forest', label: 'Лес' },
   { value: 'violet', label: 'Фиолетовая' },
@@ -19,6 +20,7 @@ const modes = [
   <section id="appearance-panel" popover aria-label="Оформление">
     <UiSelectField v-model="appearance.palette" label="Палитра" :options="palettes" />
     <UiSelectField v-model="appearance.brightness" label="Тема" :options="modes" />
+    <UiSelectField v-model="appearance.textSize" label="Размер текста" :options="sizes" />
   </section>
 </template>
 
@@ -33,6 +35,8 @@ const modes = [
   margin: 0;
   width: min(17rem, calc(100vw - 2rem));
   box-sizing: border-box;
+  max-height: calc(100dvh - 5rem);
+  overflow: auto;
   padding: 1rem;
   background: var(--color-surface);
   color: var(--color-text);

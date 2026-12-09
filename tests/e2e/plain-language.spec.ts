@@ -138,3 +138,24 @@ test('registry write failures explain recovery and keep the entered card', async
   await expect(registry.getByLabel('Ключ из проекта / ПУ-66')).toHaveValue('TEST-WRITE-ERROR')
   await expect(registry.getByLabel('Место на железной дороге')).toHaveValue('Учебный участок')
 })
+
+test('text size follows other windows and resets to the browser default', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/')
+  const other = await context.newPage()
+  await other.goto('/')
+  await page.getByRole('button', { name: 'Оформление' }).click()
+  const size = page.getByRole('combobox', { name: 'Размер текста' })
+  await expect(size).toHaveValue('100')
+  for (const [value, font] of [
+    ['115', '18.4px'],
+    ['125', '20px'],
+    ['100', '16px'],
+  ] as const) {
+    await size.selectOption(value)
+    await expect(other.locator('html')).toHaveCSS('font-size', font)
+  }
+  await other.close()
+})
