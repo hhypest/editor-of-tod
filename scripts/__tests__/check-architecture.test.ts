@@ -51,10 +51,7 @@ describe('capability boundaries', () => {
     ])
     expect(architectureProblems(sources)).toContain('Capability cycle: project -> sheet -> project')
     sources.set('src/domain/create-scheme.ts', '')
-    sources.set(
-      'src/components/Drawing.vue',
-      '<script setup>import "@/domain/sheet"</script>',
-    )
+    sources.set('src/components/Drawing.vue', '<script setup>import "@/domain/sheet"</script>')
     expect(architectureProblems(sources)).toEqual([])
   })
 
