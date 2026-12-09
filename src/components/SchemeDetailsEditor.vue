@@ -338,7 +338,7 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
 
 <template>
   <section aria-labelledby="details-title">
-    <h2 id="details-title">{{ heading }}</h2>
+    <h2 id="details-title" tabindex="-1">{{ heading }}</h2>
     <p class="hint">
       Перейдите в другое поле, чтобы завершить ввод. В однострочном поле можно нажать Enter.
       Изменение можно отменить в действиях с проектом. Собранный черновой шаблон перестраивается по

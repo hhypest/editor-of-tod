@@ -44,22 +44,30 @@ describe('shared review report', () => {
     const complete = {
       ...report,
       unchecked: [],
-      releaseData: { problems: [], reportedMarkers: [] },
+      releaseData: { issues: [], reportedMarkers: [] },
     }
     expect(reviewSheetRelease(complete, [], []).ready).toBe(true)
-    expect(reviewSheetRelease(complete, [], ['Пересечение объектов']).ready).toBe(false)
+    expect(reviewSheetRelease(complete, [], [{ message: 'Пересечение объектов' }]).ready).toBe(
+      false,
+    )
     expect(reviewSheetRelease({ ...complete, unchecked: report.unchecked }, [], []).ready).toBe(
       false,
     )
     const missingDistance = {
       ...complete,
-      releaseData: { problems: ['Расстояние не задано'], reportedMarkers: ['{d50}'] },
+      releaseData: {
+        issues: [{ message: 'Расстояние не задано', placementIds: [23] }],
+        reportedMarkers: ['{d50}'],
+      },
     }
     const release = reviewSheetRelease(missingDistance, ['{d50}', '{extra}', '{extra}'], [])
     expect(release.ready).toBe(false)
-    expect(release.errors).toEqual([
-      'Расстояние не задано',
-      'В надписях листа осталась незаполненная подстановка {extra}. Замените её значением.',
+    expect(release.issues).toEqual([
+      { message: 'Расстояние не задано', placementIds: [23] },
+      {
+        message:
+          'В надписях листа осталась незаполненная подстановка {extra}. Замените её значением.',
+      },
     ])
   })
 })

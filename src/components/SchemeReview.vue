@@ -47,7 +47,7 @@ function when(iso: string): string {
       </li>
     </ul>
 
-    <h3 aria-live="polite">
+    <h3 aria-live="polite" id="manual-review-title" tabindex="-1">
       Проверить вручную ({{ report.toVerify.length }}) · отмечено {{ report.markedCount }} из
       {{ report.toVerify.length }}
     </h3>

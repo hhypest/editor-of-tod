@@ -848,6 +848,69 @@ test('leaving the form while the card is re-read cancels project creation', asyn
   await expect(page.getByText(/локальная версия № 1/)).toHaveCount(0)
 })
 
+test('release checklist fits beside A4 and opens the exact field and object', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const scheme = importSchemeJson(
+    readFileSync('tests/fixtures/legacy-b34-manual.json', 'utf8'),
+  ).scheme
+  const post = scheme.placements.find((p) => p.kind === 'sign-post')!
+  post.position = { ...post.position, anchor: 'abs', offsetXSvg: 4900 }
+  post.distance = null
+  scheme.parameters.location = 'auto'
+  scheme.titleBlock.developer.organization = ''
+  await page.goto('/')
+  await page
+    .getByRole('group', { name: 'Способ открытия проекта' })
+    .getByRole('button', { name: 'Открыть файл' })
+    .click()
+  await page.locator('#scheme-file').setInputFiles({
+    name: 'Учебный проект.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(exportSchemeJson(scheme)),
+  })
+  const review = page.getByRole('button', { name: /Проверка и лист.*A4 для сверки/ })
+  await review.click()
+  const checklist = page.getByRole('navigation', { name: 'Чек-лист выпуска' })
+  const steps = checklist.getByRole('listitem')
+  await expect(steps).toHaveCount(3)
+  const paper = page.locator('.print-host .sheet-paper')
+  const box = (await paper.boundingBox())!
+  expect(box.width).toBeGreaterThan(600)
+  expect(box.y).toBeLessThan(400)
+  const last = (await steps.last().boundingBox())!
+  expect(last.x + last.width).toBeLessThan(box.x)
+  expect(last.y + last.height).toBeLessThan(768)
+  // 1366 × 768 при масштабе браузера 125 %.
+  await page.setViewportSize({ width: 1092, height: 614 })
+  const compact = (await steps.last().boundingBox())!
+  expect(compact.y + compact.height).toBeLessThan(614)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await checklist.getByRole('button', { name: 'Заполнить реквизиты' }).click()
+  await expect(page.locator('[data-field="titleBlock.developer.organization"]')).toBeFocused()
+  await checklist.getByRole('link', { name: 'К ручным проверкам' }).click()
+  await expect(page.locator('#manual-review-title')).toBeFocused()
+  await checklist.getByRole('link', { name: 'Посмотреть условия выпуска' }).click()
+  await expect(page.locator('#release-controls')).toBeFocused()
+  await page
+    .locator('.release-issue', { hasText: 'Укажите, находится ли место работ' })
+    .getByRole('button')
+    .click()
+  await expect(page.locator('[data-field="parameters.location"]')).toBeFocused()
+  await review.click()
+  await page
+    .getByRole('button', { name: 'К объекту № ' + post.id, exact: true })
+    .first()
+    .click()
+  const choice = page.locator('[data-placement-choice="' + post.id + '"]')
+  await expect(choice).toBeFocused()
+  await expect(choice).toHaveAttribute('aria-pressed', 'true')
+  await review.click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const narrow = (await paper.boundingBox())!
+  expect(narrow.x + narrow.width).toBeLessThanOrEqual(390)
+  expect((await steps.last().boundingBox())!.y).toBeLessThan(narrow.y)
+})
+
 test('release sheet drops the draft mark and downloads a PNG', async ({ page, request }) => {
   const pddState: ParameterState = {
     id: 'pdd-speed-settlement',
@@ -891,17 +954,23 @@ test('release sheet drops the draft mark and downloads a PNG', async ({ page, re
   await expect(host).toContainText('не отмечены пункты «Проверить вручную»')
   const checks = page.locator('.checks li')
   const total = await checks.count()
+  const checklist = page.getByRole('navigation', { name: 'Чек-лист выпуска' })
+  const progress = checklist.getByRole('progressbar')
+  await expect(progress).toHaveAttribute('max', String(total))
   expect(total).toBeGreaterThan(1)
   for (let index = 0; index < total; index++) {
     await checks.nth(index).getByLabel('Проверено').check()
     await expect(checks.nth(index)).toHaveClass(/marked/)
   }
   await expect(page.getByRole('heading', { name: /отмечено (\d+) из \1/ })).toBeVisible()
+  await expect(progress).toHaveAttribute('value', String(total))
+  await expect(checklist).toContainText('Лист можно подтвердить')
   // Снятая отметка снова закрывает выпуск.
   await checks.last().getByLabel('Проверено').uncheck()
   await expect(host.getByLabel(/Я проверил лист/)).toBeDisabled()
   await checks.last().getByLabel('Проверено').check()
   await host.getByLabel(/Я проверил лист/).check()
+  await expect(checklist).toContainText('Выпуск подтверждён')
   await expect(host.getByRole('heading', { name: 'Выпускной лист A4' })).toBeVisible()
   await expect(host.locator('.draft-mark')).toHaveCount(0)
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
@@ -933,6 +1002,21 @@ test('release sheet drops the draft mark and downloads a PNG', async ({ page, re
   const bytes = readFileSync((await file.path())!)
   expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG')
   expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([3528, 2495])
+  await expect(checklist).toContainText('Можно дополнить на бумаге')
+  // The cached rules are insufficient if the fresh read fails before printing.
+  await page.evaluate(() => {
+    delete document.documentElement.dataset.testPrintCompleted
+  })
+  await page.route(
+    '**/api/normative-parameters',
+    (route) => route.fulfill({ status: 503, body: 'offline' }),
+    { times: 1 },
+  )
+  await host.getByRole('button', { name: 'Печать листа A4' }).click()
+  await expect(host.getByRole('alert')).toContainText('повторно проверить нормативные параметры')
+  await expect(page.locator('html')).not.toHaveAttribute('data-test-print-completed', 'true')
+  await expect(host.getByLabel(/Я проверил лист/)).not.toBeChecked()
+  await host.getByLabel(/Я проверил лист/).check()
   // Another process excluded the source after this page loaded. Output must recheck it,
   // cancel the release download and show the same new status in the shared checklist.
   await page.route('**/api/pu66/**/status', (route) =>

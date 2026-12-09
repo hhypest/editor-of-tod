@@ -5,47 +5,71 @@ import { roadLayoutProblem } from './road-layout-readiness'
 import { distanceTitles } from './normative-defaults'
 import { branchPostIds } from './road-layout'
 
+export interface ReleaseIssue {
+  message: string
+  path?: string
+  nodeIds?: number[]
+  placementIds?: number[]
+}
+
 /**
  * Ошибки целостности, которые нельзя принять отметкой составителя. Пустые текстовые
  * реквизиты здесь не блокируются: их допускается заполнить от руки на бумажном листе.
  * Черновик с этими ошибками остаётся доступен для сверки.
  */
 export function inspectReleaseData(scheme: Scheme, rules?: NormativeRules) {
-  const problems: string[] = []
+  const issues: ReleaseIssue[] = []
+  const add = (path: string, message: string) => issues.push({ path, message })
   const roadProblem = roadLayoutProblem(scheme, rules)
-  if (roadProblem) problems.push(roadProblem)
+  if (roadProblem) add('roadLayout.automation', roadProblem)
   if (scheme.roadLayout.notes && scheme.roadLayout.notes.basis !== roadNotesBasis(scheme))
-    problems.push(
+    add(
+      'roadNotesReviewed',
       'Условия примечаний изменились. Проверьте и подтвердите собственную редакцию на этапе оформления.',
     )
   if (
     scheme.roadLayout.automation &&
     !scheme.roadLayout.automation.profile.find((p) => p.id === 'project-road-profile')?.confirmed
   )
-    problems.push(
+    add(
+      'roadLayout.automation.profile',
       'Подтвердите профиль автоматики примыканий в нормативных параметрах и примените полный план.',
     )
-  if (!scheme.placements.length) problems.push('На листе нет объектов схемы.')
+  if (!scheme.placements.length) add('placements', 'На листе нет объектов схемы.')
   if (scheme.parameters.location === 'auto')
-    problems.push('Укажите, находится ли место работ в населённом пункте.')
-  if (scheme.parameters.signSize === 'auto') problems.push('Выберите типоразмер знаков на этапе 2.')
+    add('parameters.location', 'Укажите, находится ли место работ в населённом пункте.')
+  if (scheme.parameters.signSize === 'auto')
+    add('parameters.signSize', 'Выберите типоразмер знаков на этапе 2.')
   // Условия работ печатаются в примечаниях листа: незаполненное значение дало бы там
   // «уточнить» вместо сведений о работах.
   const { workConditions: conditions, regulation } = scheme.parameters
   if (conditions.kind === 'unknown')
-    problems.push('Укажите на этапе 2, краткосрочные работы или долгосрочные.')
+    add(
+      'parameters.workConditions.kind',
+      'Укажите на этапе 2, краткосрочные работы или долгосрочные.',
+    )
   else if (conditions.durationHours === null)
-    problems.push('Укажите на этапе 2 продолжительность работ в часах.')
+    add(
+      'parameters.workConditions.durationHours',
+      'Укажите на этапе 2 продолжительность работ в часах.',
+    )
   if (conditions.daylight === 'unknown')
-    problems.push('Укажите на этапе 2, выполняются ли работы только в светлое время суток.')
+    add(
+      'parameters.workConditions.daylight',
+      'Укажите на этапе 2, выполняются ли работы только в светлое время суток.',
+    )
   const b34 = scheme.template.code === 'b34'
   if (b34 && regulation.mode === 'auto')
-    problems.push('Выберите на этапе 2 способ пропуска транспорта: он указывается в заголовке.')
+    add(
+      'parameters.regulation.mode',
+      'Выберите на этапе 2 способ пропуска транспорта: он указывается в заголовке.',
+    )
   if (
     (!b34 || regulation.mode === 'one' || regulation.mode === 'two') &&
     !conditions.regulatorsPresent
   )
-    problems.push(
+    add(
+      'parameters.workConditions.regulatorsPresent',
       'Подтвердите на этапе 2 постоянное присутствие регулировщиков в течение всего срока работ.',
     )
   const distances = scheme.parameters.signDistancesMetres
@@ -56,7 +80,8 @@ export function inspectReleaseData(scheme: Scheme, rules?: NormativeRules) {
     if (placement.distance?.by === 'marker' && distances[placement.distance.marker] === null) {
       const marker = `{${placement.distance.marker}}`
       reported.add(marker)
-      problems.push(
+      add(
+        'parameters.signDistancesMetres.' + placement.distance.marker,
         `Стойка № ${placement.id}: не заполнено расстояние «${distanceTitles[placement.distance.marker]}» на этапе 2.`,
       )
     }
@@ -66,9 +91,12 @@ export function inspectReleaseData(scheme: Scheme, rules?: NormativeRules) {
     })
     for (const marker of unresolved) reported.add(marker)
     if (unresolved.length)
-      problems.push(`Стойка № ${placement.id}: не заполнено расстояние ${unresolved.join(', ')}.`)
+      issues.push({
+        message: `Стойка № ${placement.id}: не заполнено расстояние ${unresolved.join(', ')}.`,
+        placementIds: [placement.id],
+      })
   }
-  return { problems, reportedMarkers: [...reported] }
+  return { issues, reportedMarkers: [...reported] }
 }
 
 export function sheetTextProblems(
@@ -94,9 +122,9 @@ export function releaseProblems<T extends { t: string; text?: string }>(
   nodes: readonly T[] = [],
   rules?: NormativeRules,
 ): string[] {
-  const { problems, reportedMarkers } = inspectReleaseData(scheme, rules)
+  const { issues, reportedMarkers } = inspectReleaseData(scheme, rules)
   return [
-    ...problems,
+    ...issues.map((issue) => issue.message),
     ...sheetTextProblems(
       nodes.flatMap((node) => (node.t === 'text' && node.text ? [node.text] : [])),
       reportedMarkers,

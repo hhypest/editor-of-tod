@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount } from 'vue'
+import { computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectDocumentStore } from '../../stores/project-document'
 import { useProjectSessionUiStore } from '../../stores/project-session-ui'
 import { useEditorNavigationStore } from '../../stores/editor-navigation'
 import { useCatalogRefreshStore } from '../../stores/catalog-refresh'
 import { templateLabel } from '../../domain/registry'
-import type { ReviewFinding, ReviewReport } from '../../application/review-report'
+import type { ReviewReport } from '../../application/review-report'
+import type { ReviewLocation } from '../../presentation/review/map-review-target'
 import type { EditorWorkspaceCommands } from '../../composables/project-view-commands'
 import StageNavigation from './StageNavigation.vue'
 import type { StageReadiness } from '../../presentation/review/stage-readiness'
@@ -34,7 +35,7 @@ const props = defineProps<{
   reloadPu66Status: () => Promise<void>
   commands: EditorWorkspaceCommands
 }>()
-const emit = defineEmits<{ show: [view: EditorView]; navigate: [finding: ReviewFinding] }>()
+const emit = defineEmits<{ show: [view: EditorView]; navigate: [finding: ReviewLocation] }>()
 const documentStore = useProjectDocumentStore()
 const {
   imported,
@@ -108,6 +109,15 @@ function historyKey(event: KeyboardEvent) {
 }
 onMounted(() => globalThis.window?.addEventListener?.('keydown', historyKey))
 onBeforeUnmount(() => globalThis.window?.removeEventListener?.('keydown', historyKey))
+async function inspectPlacement(id: number) {
+  if (editorDirty.value || localBusy.value) return
+  selectedPlacementId.value = id
+  emit('show', 'objects')
+  await nextTick()
+  const button = document.querySelector<HTMLElement>('[data-placement-choice="' + id + '"]')
+  button?.focus()
+  button?.scrollIntoView({ block: 'center' })
+}
 function inspectRoadNode(id: number) {
   if (editorDirty.value || localBusy.value) return
   selectedRoadNodeId.value = id
@@ -315,22 +325,23 @@ function inspectRoadNode(id: number) {
       <div class="view-heading">
         <p class="eyebrow">Этап 4 из 4</p>
         <h1>Проверка и лист A4</h1>
-        <p>
-          Заполните реквизиты, просмотрите замечания и распечатайте условный черновик для внутренней
-          сверки.
-        </p>
       </div>
-      <SchemeReview
-        :report="report"
-        class="module"
-        :scheme="imported.scheme"
-        :has-pending-input="editorDirty"
-        :locked="localBusy"
-        @navigate="emit('navigate', $event)"
-        @apply="onProjectApplied"
-      />
     </section>
 
+    <SchemeDraftSheet
+      :report="report"
+      :reload-pu66-status="reloadPu66Status"
+      v-show="activeView === 'review'"
+      :key="`sheet-${signCatalogVersion}`"
+      class="module print-host"
+      :scheme="imported.scheme"
+      :has-pending-input="editorDirty"
+      :local-revision="localRevision"
+      :modified-since-local-save="modifiedSinceLocalSave"
+      @navigate="emit('navigate', $event)"
+      @inspect-placement="inspectPlacement"
+      @inspect-road-node="inspectRoadNode"
+    />
     <SchemeDetailsEditor
       v-show="activeView === 'source' || activeView === 'geometry' || activeView === 'review'"
       class="module details-module"
@@ -344,17 +355,15 @@ function inspectRoadNode(id: number) {
       @dirty="(blocked, editing) => documentStore.fieldState('details', blocked, editing)"
       @draft="pendingDetails = $event"
     />
-    <SchemeDraftSheet
-      :report="report"
-      :reload-pu66-status="reloadPu66Status"
+    <SchemeReview
       v-show="activeView === 'review'"
-      :key="`sheet-${signCatalogVersion}`"
-      class="module print-host"
+      :report="report"
+      class="module"
       :scheme="imported.scheme"
       :has-pending-input="editorDirty"
-      :local-revision="localRevision"
-      :modified-since-local-save="modifiedSinceLocalSave"
-      @inspect-road-node="inspectRoadNode"
+      :locked="localBusy"
+      @navigate="emit('navigate', $event)"
+      @apply="onProjectApplied"
     />
     <ProjectDataInspector
       v-show="activeView === 'review'"

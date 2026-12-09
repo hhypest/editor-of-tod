@@ -146,6 +146,7 @@ export const diagnosticProgramFiles = [
   'src/components/Pu66NormsPanel.vue',
   'src/components/Pu66VerificationList.vue',
   'src/components/Pu66WorkbookImport.vue',
+  'src/components/ReleaseChecklist.vue',
   'src/components/RoadAutomation.vue',
   'src/components/RoadLayoutSummary.vue',
   'src/components/RoadNodeEditor.vue',
