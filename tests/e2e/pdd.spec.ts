@@ -53,6 +53,7 @@ test('the light-vehicle reference applies the scalar limit despite a conflicting
   })
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   await page.getByRole('combobox', { name: 'Местоположение', exact: true }).selectOption('out')
+  await page.getByText('Дополнительно', { exact: true }).click()
   await page.getByText('Справочник скорости по ПДД', { exact: true }).click()
   const reference = page.locator('.speed-reference')
   await reference.getByLabel('Вид дороги для сверки скорости').selectOption('ordinary')
@@ -78,6 +79,7 @@ test('conditional speed is applied explicitly and motorway remains a reference',
   })
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   await page.getByRole('combobox', { name: 'Местоположение', exact: true }).selectOption('out')
+  await page.getByText('Дополнительно', { exact: true }).click()
   await page.getByText('Справочник скорости по ПДД', { exact: true }).click()
   const reference = page.locator('.speed-reference')
   await expect(
@@ -186,6 +188,7 @@ test('decision evidence and speed conditions survive SQLite and JSON; changed so
     .click()
   await page.locator('#scheme-file').setInputFiles(file)
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
+  await page.getByText('Дополнительно', { exact: true }).click()
   await page.getByText('Справочник скорости по ПДД', { exact: true }).click()
   const reference = page.locator('.speed-reference')
   await reference.getByLabel('Вид дороги для сверки скорости').selectOption('ordinary')
@@ -226,6 +229,7 @@ test('decision evidence and speed conditions survive SQLite and JSON; changed so
     .click()
   await page.locator('#scheme-file').setInputFiles({ ...file, buffer: exported })
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
+  await page.getByText('Дополнительно', { exact: true }).click()
   await page.getByText('Справочник скорости по ПДД', { exact: true }).click()
   await expect(
     page.locator('.speed-reference').getByLabel('Вид ТС для сверки скорости'),

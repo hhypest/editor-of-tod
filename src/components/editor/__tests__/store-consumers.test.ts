@@ -13,6 +13,7 @@ import { useCatalogRefreshStore } from '../../../stores/catalog-refresh'
 import { useProjectSession } from '../../../composables/useProjectSession'
 import { createRecoveryRepository } from '../../../services/local-projects'
 import { reviewProject } from '../../../application/review-report'
+import { stageReadiness } from '../../../presentation/review/stage-readiness'
 import { PROTOTYPE_RULES } from '../../../domain/normative-parameters'
 import { importSchemeJson } from '../../../domain/import'
 import { createSchemeDetailsDraft } from '../../../domain/edit-details'
@@ -245,6 +246,7 @@ it('keeps pending form objects in the shared document and delegates applied edit
     {
       commands,
       report,
+      readiness: stageReadiness(report),
       reloadPu66Status: vi.fn(),
     },
     pinia,
@@ -301,11 +303,13 @@ it('owns road input separately and locks the other editors without merging node 
   const { pinia, document, navigation } = state()
   const commands = editorCommands()
   navigation.activeView = 'objects'
+  const report = reviewProject(document.imported!.scheme, PROTOTYPE_RULES)
   mount(
     EditorWorkspace,
     {
       commands,
-      report: reviewProject(document.imported!.scheme, PROTOTYPE_RULES),
+      report,
+      readiness: stageReadiness(report),
       reloadPu66Status: vi.fn(),
     },
     pinia,

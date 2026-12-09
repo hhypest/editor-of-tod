@@ -96,16 +96,6 @@
   display: block;
   margin-top: 1rem;
 }
-.stage-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
-  flex-wrap: wrap;
-  margin-top: 1.25rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--color-border);
-}
 @media (max-width: 700px) {
   .project-bar {
     flex-wrap: wrap;
@@ -118,8 +108,7 @@
 @media print {
   .project-bar,
   .details-module,
-  .data-inspector,
-  .stage-controls {
+  .data-inspector {
     display: none !important;
   }
   .print-host {
