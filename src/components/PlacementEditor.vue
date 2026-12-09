@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { useFieldEdits, finishTextField, textControl } from '../composables/useFieldEdits'
 import FieldIssue from './FieldIssue.vue'
-import { listSigns } from '../services/local-signs'
+import SignPalette from './SignPalette.vue'
+import { checkPlacementSigns } from '../presentation/placement-signs'
+import { listSigns, type SignSummary } from '../services/local-signs'
 import { computed, onMounted, ref, watch } from 'vue'
 import {
   createPlacementDraft,
@@ -31,7 +33,6 @@ import {
   standLabels,
 } from '../domain/placement-labels'
 
-type SignMeta = { code: string; width: number; height: number }
 const props = defineProps<{
   scheme: Scheme
   locked?: boolean
@@ -92,18 +93,12 @@ const edits = useFieldEdits<PlacementDraft>({
 })
 const { message: error, field: errorField } = edits
 const status = ref('')
-const catalogError = ref('')
-const catalog = ref<SignMeta[]>([])
-const query = ref('')
+const catalogUnavailable = ref(false)
+const catalog = ref<SignSummary[]>([])
 const knownCodes = computed(() => new Set(catalog.value.map((sign) => sign.code)))
 /** Для предпросмотра — также закреплённые в проекте редакции: вид совпадает с листом. */
 const previewCodes = computed(
   () => new Set([...knownCodes.value, ...Object.keys(props.scheme.signImages.revisions)]),
-)
-const matches = computed(() =>
-  catalog.value
-    .filter((sign) => sign.code.toLowerCase().includes(query.value.trim().toLowerCase()))
-    .slice(0, 12),
 )
 /** Знак можно показать: есть PNG (с учётом 3.24_50 → 3.24) или программа его дорисует. */
 function showable(code: string): boolean {
@@ -124,8 +119,7 @@ onMounted(async () => {
   try {
     catalog.value = await listSigns()
   } catch {
-    catalogError.value =
-      'Не удалось открыть локальный каталог PNG. Для стойки сначала загрузите каталог знаков в «Реестры» → «Импорт Excel и знаков».'
+    catalogUnavailable.value = true
   }
 })
 
@@ -277,21 +271,7 @@ function edit(event: Event, complete: boolean): void {
 }
 
 function validateDraft(value: PlacementDraft): Scheme {
-  if (value.kind === 'sign-post') {
-    const codes = value.signCodes
-      .split(/[,;\n]/)
-      .map((code) => code.trim())
-      .filter(Boolean)
-    // Знаки 3.24 с числом, 8.1.1 с расстоянием и 8.2.1 с протяжённостью программа дорисует сама.
-    const allowed = (code: string) =>
-      knownCodes.value.has(signImageCode(code, knownCodes.value)) || drawableWithoutImage(code)
-    if (!catalog.value.length || codes.some((code) => !allowed(code))) {
-      throw new PlacementEditError(
-        'Выберите только коды из локального каталога знаков.',
-        'placement.signCodes',
-      )
-    }
-  }
+  checkPlacementSigns(value, knownCodes.value)
   return savePlacement(props.scheme, value, compound.value ? 'object' : 'field')
 }
 
@@ -539,37 +519,14 @@ function restoreExcluded(id: number) {
               <figcaption>{{ code }}</figcaption>
             </figure>
           </div>
-          <div class="palette">
-            <h4>Добавить из локального каталога</h4>
-            <p v-if="catalogError" class="hint" role="status">{{ catalogError }}</p>
-            <label
-              >Поиск по коду
-              <input
-                v-model="query"
-                type="search"
-                placeholder="Номер знака"
-                @input.stop
-                @change.stop
-            /></label>
-            <div class="palette-results">
-              <button
-                v-for="sign in matches"
-                :key="sign.code"
-                type="button"
-                @click="appendCode(sign.code)"
-              >
-                <img
-                  :src="`/api/signs/${encodeURIComponent(sign.code)}/image`"
-                  :alt="`Знак ${sign.code}`"
-                  loading="lazy"
-                />
-                {{ sign.code }}
-              </button>
-            </div>
-            <p v-if="!catalogError && !catalog.length" class="hint">
-              В локальной базе пока нет знаков.
-            </p>
-          </div>
+          <SignPalette
+            v-if="compound || blocked"
+            :signs="catalog"
+            :locked="locked"
+            :unavailable="catalogUnavailable"
+            @choose="appendCode"
+          />
+          <a v-else href="#workspace-sign-palette">Выбрать знак в палитре</a>
         </template>
         <template v-else>
           <p>Тип: {{ elementLabels[draft.elementKind] }}</p>
@@ -774,8 +731,7 @@ button:not(:disabled):focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-.previews,
-.palette-results {
+.previews {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
@@ -805,26 +761,6 @@ figcaption {
   min-height: 3.5rem;
   color: var(--color-danger-text);
   font-size: 0.75rem;
-}
-.palette {
-  margin: 1rem 0;
-  padding: 0.8rem;
-  background: var(--color-surface-muted);
-  border-radius: 0.4rem;
-}
-.palette-results button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 5.5rem;
-  overflow-wrap: anywhere;
-  font-size: 0.8rem;
-}
-.palette-results img {
-  background: white;
-  width: 4rem;
-  height: 3.5rem;
-  object-fit: contain;
 }
 @media (max-width: 42rem) {
   .workspace {
