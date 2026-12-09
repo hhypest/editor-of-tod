@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -255,7 +256,7 @@ describe('DeleteNormativeDocument without RegistryStore', () => {
     expect(new DocumentTextRepository(reader).get(other.id)).toEqual(['Preserved text'])
     expect(new ParameterConfirmationRepository(reader, now).list()).toEqual([first, second])
     expect(reader.prepare('SELECT * FROM sign_catalog_batches').all()).toEqual(batches)
-    expect(reader.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+    expect(reader.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
     expect(reader.prepare('PRAGMA foreign_key_check').all()).toEqual([])
   })
 })

@@ -13,6 +13,8 @@ import { documentText } from './v10-v11-document-text.ts'
 import { pu66Lifecycle } from './v11-v12-pu66-lifecycle.ts'
 import { recoveryOwnership } from './v12-v13-recovery-ownership.ts'
 
+import { projectManagement } from './v13-v14-project-management.ts'
+
 export const migrations: readonly Migration[] = [
   initialSchema,
   pu66AndSigns,
@@ -27,4 +29,5 @@ export const migrations: readonly Migration[] = [
   documentText,
   pu66Lifecycle,
   recoveryOwnership,
+  projectManagement,
 ]

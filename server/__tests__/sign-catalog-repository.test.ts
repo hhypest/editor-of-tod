@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -225,7 +226,7 @@ describe('sign catalog without RegistryStore', () => {
     expect(new SignCatalogDocumentReferences(reader).countBatches(document.id)).toBe(1)
     expect(Buffer.from(reopened.getPng(entry.code, false, 1)!)).toEqual(entry.plainPng)
     expect(reopened.getMetadata(entry.code, 1)).toMatchObject({ width: 8, height: 6 })
-    expect(reader.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+    expect(reader.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
     expect(reader.prepare('PRAGMA foreign_key_check').all()).toEqual([])
   })
 

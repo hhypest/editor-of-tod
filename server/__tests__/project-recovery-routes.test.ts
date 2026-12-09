@@ -62,7 +62,7 @@ async function setup() {
   return {
     ...services,
     ...(await serve([
-      createProjectRoutes(services.projects),
+      createProjectRoutes(services.projects, async () => 'sample.sqlite'),
       createRecoveryRoutes(services.recovery),
     ])),
     advance: (milliseconds: number) => {
@@ -83,6 +83,7 @@ const input = () => ({
 const record = { scheme, revision: 1, updatedAt: '2030-01-01T00:00:00.000Z' }
 function projectPorts(): ProjectRouteStorage {
   return {
+    manage: vi.fn(),
     list: vi.fn(() => []),
     get: vi.fn(() => null),
     listRevisions: vi.fn(() => []),
@@ -270,7 +271,7 @@ describe('project/recovery HTTP groups without RegistryStore', () => {
     const projects = projectPorts(),
       recovery = recoveryPorts()
     const { send, fallbacks } = await serve([
-      createProjectRoutes(projects),
+      createProjectRoutes(projects, async () => 'sample.sqlite'),
       createRecoveryRoutes(recovery),
     ])
     for (const path of [

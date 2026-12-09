@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { openTestApplication, type TestApplication } from './test-application'
 import { mkdtempSync, readdirSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -359,7 +360,7 @@ describe('PU-66 lifecycle and preserved data', () => {
     )
     raw.close()
     store = openTestApplication(path, now)
-    expect(store.runtime.schemaVersion()).toBe(13)
+    expect(store.runtime.schemaVersion()).toBe(SCHEMA_VERSION)
     expect(store.pu66.getScheme(first)).toEqual(snapshot)
     expect(store.pu66.list()).toHaveLength(3)
     expect(store.pu66Lifecycle.getStatus(first)).toMatchObject({ excluded: false, event: null })

@@ -157,6 +157,9 @@ describe('ProjectRepository independently of RegistryStore', () => {
       directionLeft: 'Д'.repeat(500),
       directionRight: 'Учебное направление',
       workDescription: '',
+      note: '',
+      archivedAt: null,
+      managementVersion: 0,
     })
     expect(JSON.stringify(rows)).not.toContain('originalJson')
     expect(projects.getRevision(two.id, 1)?.scheme).toEqual(two)

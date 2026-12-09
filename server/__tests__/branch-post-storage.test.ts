@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
@@ -59,7 +60,7 @@ it('stores v13 branch geometry in history and partial branch input in the existi
     recovery.save({ input: { ...input, expectedVersion: 1 }, ownerId })
     expect(() => recovery.save({ input, ownerId })).toThrow(RevisionConflict)
     expect(recovery.get(input.sessionId, { ownerId })?.placementDraft).toEqual(draft)
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
     expect(projects.get(scheme.id)?.scheme).toEqual(scheme)
   } finally {
     db.close()
@@ -126,7 +127,7 @@ it('stores excluded posts in revisions and recovery, with explicit restore and c
     expect(restoreRoadPlacement(recovery.get(input.sessionId, { ownerId })!.scheme, 1)).toEqual(
       restored,
     )
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
   } finally {
     db.close()
   }

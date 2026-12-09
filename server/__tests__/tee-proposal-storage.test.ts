@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
@@ -55,7 +56,7 @@ it('preserves calculated, modified and excluded states in real SQLite history an
         .get(base.id)
         ?.scheme.roadLayout.links.every((link) => link.calculation?.state === 'automatic'),
     ).toBe(true)
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
   } finally {
     db.close()
   }

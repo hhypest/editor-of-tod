@@ -22,21 +22,26 @@ import { cellNumber } from '../domain/pu66-norms'
 import type { SpeedConditions } from '../domain/decision-evidence-schema'
 import { recordSpeedDecision } from '../domain/decision-evidence'
 import type { SchemeDetailsDraft } from '../domain/edit-details'
+import { differentCrossing, type SimilarProjectSettings } from '../domain/similar-project'
 import { settlementSuggestion } from '../domain/settlement-suggestion'
 
-const props = defineProps<{ locked?: boolean; active?: boolean }>()
+const props = defineProps<{
+  locked?: boolean
+  active?: boolean
+  similar?: SimilarProjectSettings | null
+}>()
 const emit = defineEmits<{ create: [scheme: Scheme]; importPu66: [] }>()
 const input = reactive<NewSchemeInput>({
   locationText: '',
   directionLeft: '',
   directionRight: '',
-  frontMetres: '',
-  taperMetres: '',
-  bufferMetres: '',
+  frontMetres: props.similar?.frontMetres ?? '',
+  taperMetres: props.similar?.taperMetres ?? '',
+  bufferMetres: props.similar?.bufferMetres ?? '',
   location: '',
   approachSpeedKmh: '',
   speedStagesKmh: ['', '', ''],
-  yellowTemporarySigns: false,
+  yellowTemporarySigns: props.similar?.yellowTemporarySigns ?? false,
   speedConditions: { road: '', vehicle: '' },
 })
 const steps = ['Карточка', 'Место и размеры', 'Условия и значения'] as const
@@ -60,9 +65,9 @@ function applySpeedReference(value: number) {
 }
 const { rules } = useNormativeRules()
 const workConditions = ref<SchemeDetailsDraft['parameters']['workConditions']>({
-  kind: 'unknown',
-  durationHours: '',
-  daylight: 'unknown',
+  kind: props.similar?.kind ?? 'unknown',
+  durationHours: props.similar?.durationHours ?? '',
+  daylight: props.similar?.daylight ?? 'unknown',
   regulatorsPresent: false,
   sectionMetres: '',
 })
@@ -147,6 +152,14 @@ const { cards, registry, cardKey, card, error, busy, chooseCard, loadCards, crea
     input.frontFromPu66 = false
   })
 
+const eligibleCards = computed(() =>
+  props.similar
+    ? cards.value.filter((entry) =>
+        differentCrossing(props.similar!.referenceId, entry.referenceId),
+      )
+    : cards.value,
+)
+
 const choice = computed(() => {
   const number = draftNumber(input.frontMetres)
   return number !== null && Number.isFinite(number) && number > 0
@@ -183,6 +196,8 @@ function advance() {
 function create(build: boolean) {
   return createWithCard(
     (selected) => {
+      if (props.similar && !differentCrossing(props.similar.referenceId, selected.referenceId))
+        throw new Error('Выберите другую карточку ПУ-66.')
       input.workConditions = conditionsInput()
       input.regulation = {
         ...regulation,
@@ -207,7 +222,13 @@ function create(build: boolean) {
 
 <template>
   <section aria-labelledby="new-scheme-title">
-    <h2 id="new-scheme-title">Новый проект по карточке ПУ-66</h2>
+    <h2 id="new-scheme-title">
+      {{ similar ? 'Создать похожий проект' : 'Новый проект по карточке ПУ-66' }}
+    </h2>
+    <p v-if="similar" class="hint">
+      Из проекта «{{ similar.referenceId }}» подставлены размеры, срок, время работ и фон знаков.
+      Выберите другую карточку ПУ-66 и проверьте условия нового переезда.
+    </p>
 
     <div v-if="registry === 'empty' || registry === 'unavailable'" class="blocked" role="alert">
       <p v-if="registry === 'empty'">
@@ -251,12 +272,18 @@ function create(build: boolean) {
       <fieldset :disabled="locked || busy || registry === 'loading'">
         <NewSchemeCardFields
           v-show="step === 0"
-          :cards="cards"
+          :cards="eligibleCards"
           :card="card"
           :card-key="cardKey"
           :loading="registry === 'loading'"
           @choose="chooseCard"
         />
+        <p
+          v-if="similar && step === 0 && registry === 'ready' && !eligibleCards.length"
+          role="status"
+        >
+          Для похожего проекта нужна карточка другого переезда. Импортируйте её в локальный реестр.
+        </p>
         <template v-if="step === 1">
           <div class="fields">
             <label

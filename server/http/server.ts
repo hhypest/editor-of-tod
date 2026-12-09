@@ -44,7 +44,7 @@ export function createHttpServer(
   instanceId: string = randomUUID(),
 ) {
   const databaseId = databaseIdentity(dependencies.path)
-  const projectRoutes = createProjectRoutes(dependencies.projects)
+  const projectRoutes = createProjectRoutes(dependencies.projects, dependencies.createBackup)
   const recoveryRoutes = createRecoveryRoutes(dependencies.recovery)
   const pu66Routes = createPu66Routes(dependencies.pu66)
   const signRoutes = createSignRoutes(dependencies.signs)

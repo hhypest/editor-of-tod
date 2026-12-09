@@ -83,7 +83,7 @@ describe('local SQLite registries', () => {
     }
     const reopened = openTestApplication(path)
     try {
-      expect(reopened.runtime.schemaVersion()).toBe(13)
+      expect(reopened.runtime.schemaVersion()).toBe(SCHEMA_VERSION)
       expect(reopened.projects.getRevision(scheme.id, 1)?.scheme.decisionEvidence).toEqual(
         scheme.decisionEvidence,
       )
@@ -534,7 +534,7 @@ describe('local SQLite registries', () => {
     }
     const check = new DatabaseSync(path)
     try {
-      expect(check.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+      expect(check.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
       const rows = check
         .prepare('SELECT scheme_json FROM project_revisions ORDER BY revision')
         .all() as { scheme_json: string }[]
@@ -590,7 +590,9 @@ describe('local SQLite registries', () => {
       migrated.runtime.close()
     }
     const database = new DatabaseSync(path)
-    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 13 })
+    expect(database.prepare('PRAGMA user_version').get()).toMatchObject({
+      user_version: SCHEMA_VERSION,
+    })
     database.close()
   })
 

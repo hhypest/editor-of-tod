@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -92,7 +93,11 @@ describe('production runtime without the storage facade', () => {
       raw.close()
     }
     const report = JSON.parse((await send('/api/diagnostics')).body.toString())
-    expect(report.database).toMatchObject({ projects: 1, recoveryCopies: 1, schemaVersion: 13 })
+    expect(report.database).toMatchObject({
+      projects: 1,
+      recoveryCopies: 1,
+      schemaVersion: SCHEMA_VERSION,
+    })
     expect(JSON.stringify(report)).not.toContain(path)
   })
 

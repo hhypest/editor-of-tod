@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { openTestApplication, type TestApplication } from './test-application'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -83,7 +84,7 @@ describe('system/diagnostics/legacy compatibility contracts', () => {
     expect((await report()).database).toMatchObject({
       location: 'память',
       sizeKb: 0,
-      schemaVersion: 13,
+      schemaVersion: SCHEMA_VERSION,
       projects: 'недоступно',
       documents: 0,
       signCatalog: null,

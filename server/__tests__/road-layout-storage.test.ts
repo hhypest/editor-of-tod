@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../database/schema-version'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
@@ -49,7 +50,7 @@ describe('v12 road data through the production SQLite owners', () => {
     const restored = projects.restore(first.id, 1, 2)
     expect(restored).toMatchObject({ revision: 3, scheme: first })
     expect(projects.getRevision(first.id, 2)?.scheme).toEqual(edited)
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 })
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION })
     expect(db.prepare('SELECT COUNT(*) AS count FROM project_sources').get()).toEqual({ count: 1 })
   })
 
