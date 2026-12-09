@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { roadDrawingNodes } from '../domain/road-automation-state'
-import { listSigns } from '../services/local-signs'
+import SignPalette from './SignPalette.vue'
+import { useWorkspaceSignPalette } from '../composables/useWorkspaceSignPalette'
+import { listSigns, type SignSummary } from '../services/local-signs'
 import { elementLabels } from '../domain/placement-labels'
 import { computed, ref, watch } from 'vue'
 import {
@@ -41,8 +43,26 @@ const emit = defineEmits<{
 const zoom = ref(0.5)
 const drag = ref<Drag | null>(null)
 const error = ref('')
-const catalog = ref<Set<string>>(new Set())
 const catalogUnavailable = ref(false)
+const activeSigns = ref<SignSummary[]>([])
+const catalogLoading = ref(true)
+const catalog = computed(
+  () =>
+    new Set([
+      ...activeSigns.value.map((sign) => sign.code),
+      ...Object.keys(props.scheme.signImages.revisions),
+    ]),
+)
+const {
+  posts,
+  target,
+  hovered,
+  notice: paletteNotice,
+  setDrag,
+  add,
+  over,
+  drop,
+} = useWorkspaceSignPalette(props, activeSigns, (scheme) => emit('apply', scheme))
 const layout = computed(() => schemeLayout(props.scheme))
 const roadDrawing = computed(() =>
   drawRoadSheet(
@@ -68,18 +88,20 @@ const outsideCount = computed(
 
 let catalogRequest = 0
 watch(
-  () => JSON.stringify([props.scheme.id, props.scheme.signImages]),
+  () => props.scheme.id,
   async () => {
     const request = ++catalogRequest
-    const pinnedCodes = Object.keys(props.scheme.signImages.revisions)
-    catalog.value = new Set()
+    activeSigns.value = []
+    catalogLoading.value = true
     catalogUnavailable.value = false
     try {
       const signs = await listSigns()
       if (request !== catalogRequest) return
-      catalog.value = new Set([...signs.map((sign) => sign.code), ...pinnedCodes])
+      activeSigns.value = signs
     } catch {
       if (request === catalogRequest) catalogUnavailable.value = true
+    } finally {
+      if (request === catalogRequest) catalogLoading.value = false
     }
   },
   { immediate: true },
@@ -272,6 +294,38 @@ function nameFor(placement: Placement): string {
         </li>
       </ul>
     </div>
+    <div id="workspace-sign-palette" tabindex="-1">
+      <SignPalette
+        v-if="!catalogLoading"
+        :signs="activeSigns"
+        :unavailable="catalogUnavailable"
+        :locked="locked"
+        draggable
+        @choose="add"
+        @drag="setDrag"
+      >
+        <p v-if="activeSigns.length" class="hint">
+          Перетащите знак на стойку на поле или выберите стойку из списка и нажмите на знак.
+        </p>
+        <label v-if="posts.length"
+          >Стойка для добавления знака
+          <select
+            :value="target?.id ?? ''"
+            :disabled="locked"
+            @change="emit('select', Number(($event.target as HTMLSelectElement).value))"
+          >
+            <option value="" disabled>Выберите стойку</option>
+            <option v-for="post in posts" :key="post.id" :value="post.id">
+              {{ nameFor(post) }}
+            </option>
+          </select></label
+        >
+        <p v-else class="hint">
+          Добавьте стойку в свойствах объектов или соберите черновую расстановку.
+        </p>
+      </SignPalette>
+      <p v-if="paletteNotice" role="status">{{ paletteNotice }}</p>
+    </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
     <div class="scroll" aria-label="Прокручиваемая координатная область">
@@ -355,6 +409,10 @@ function nameFor(placement: Placement): string {
             :aria-label="nameFor(placement)"
             :data-branch-post="layout.branch(placement.id)?.nodeId"
             :aria-pressed="selectedId === placement.id"
+            :data-sign-drop-target="hovered === placement.id || undefined"
+            @dragover="over($event, placement)"
+            @dragleave="hovered === placement.id && (hovered = null)"
+            @drop="drop($event, placement)"
             :disabled="locked"
             :title="
               placement.kind === 'sign-post' && (placement.distance || layout.branch(placement.id))
@@ -444,6 +502,7 @@ label {
   font-weight: 600;
 }
 select {
+  max-width: 100%;
   display: block;
   margin-top: 0.3rem;
   padding: 0.4rem;
@@ -652,5 +711,9 @@ select {
   border-style: dashed;
   background: #fffef8;
   white-space: pre-wrap;
+}
+[data-sign-drop-target] {
+  outline: 3px dashed var(--color-focus);
+  outline-offset: 3px;
 }
 </style>
