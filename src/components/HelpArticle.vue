@@ -78,6 +78,8 @@ defineProps<{ section: HelpSection }>()
 </template>
 <style scoped>
 .help-section {
+  min-width: 0;
+  overflow-wrap: anywhere;
   scroll-margin-top: 1rem;
   padding: 1.2rem 1.5rem;
   border: 1px solid var(--color-border);
@@ -101,7 +103,6 @@ defineProps<{ section: HelpSection }>()
   border-radius: 0.25rem;
   background: var(--color-surface-muted);
   font-weight: 600;
-  white-space: nowrap;
 }
 .note,
 .warn {
@@ -140,10 +141,5 @@ dt {
 }
 dd {
   margin: 0;
-}
-@media (max-width: 900px) {
-  .ui {
-    white-space: normal;
-  }
 }
 </style>

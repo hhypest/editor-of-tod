@@ -32,7 +32,10 @@ export default defineConfig({
   projects: [
     {
       name: browser,
-      use: { ...devices[browser === 'chromium' ? 'Desktop Chrome' : 'Desktop Firefox'] },
+      use: {
+        ...devices[browser === 'chromium' ? 'Desktop Chrome' : 'Desktop Firefox'],
+        viewport: { width: 1366, height: 768 },
+      },
     },
   ],
   use: {

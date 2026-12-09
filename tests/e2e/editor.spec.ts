@@ -1,3 +1,4 @@
+import { tabTo, expectWorkplaceToFit } from './workplace-keyboard'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from './workspace-test'
@@ -1641,6 +1642,9 @@ test('downloads a diagnostics file without card data', async ({ page, request })
 })
 
 test('A4 print layout and Chromium single-page PDF', async ({ page, request, browserName }) => {
+  await page.addInitScript(() => {
+    if (location.protocol !== 'about:') localStorage.setItem('tod.text-size', '125')
+  })
   await importSampleSignCatalog(request)
   const scheme = createUnlinkedScheme({
     referenceId: 'TEST-PRINT',
@@ -1678,7 +1682,9 @@ test('A4 print layout and Chromium single-page PDF', async ({ page, request, bro
   })
   await page.getByRole('button', { name: /Проверка и лист.*A4 для сверки/ }).click()
   await expect(page.locator('.print-host .preview-scroll')).not.toHaveClass(/blocked/)
+  await expect(page.locator('html')).toHaveCSS('font-size', '20px')
   await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('html')).toHaveCSS('font-size', '16px')
   await expect(page.locator('.print-host')).toHaveCSS('margin-top', '0px')
   await expect(page.locator('.print-host')).toBeVisible()
   await expect(page.locator('.print-host svg')).toBeVisible()
@@ -2410,3 +2416,110 @@ test('block help preserves the wizard step and explains work dimensions and shee
   await page.getByRole('button', { name: 'Закрыть справку' }).click()
   await expect(page.getByRole('heading', { name: 'Рабочая область объектов' })).toBeVisible()
 })
+
+for (const viewport of [
+  { width: 1366, height: 768 },
+  { width: 1092, height: 614 },
+]) {
+  test(
+    'keyboard workplace creates, reviews, saves and reopens at width ' + viewport.width,
+    async ({ page, request }) => {
+      test.setTimeout(90000)
+      // Standard and 125% browser zoom equivalents, both with the largest interface text.
+      await page.setViewportSize(viewport)
+      await importSampleCards(request)
+      await page.goto('/')
+      const key = (key: string) => page.keyboard.press(key)
+      const button = (name: string) => page.getByRole('button', { name, exact: true })
+      const activate = async (target: ReturnType<typeof button>, backwards = false) => {
+        await tabTo(page, target, backwards)
+        await key('Enter')
+      }
+      await activate(button('Оформление'))
+      const size = page.getByRole('combobox', { name: 'Размер текста' })
+      await tabTo(page, size)
+      await key('End')
+      await expect(page.locator('html')).toHaveCSS('font-size', '20px')
+      await key('Escape')
+      await expect(button('Оформление')).toBeFocused()
+      await activate(
+        page
+          .getByRole('group', { name: 'Способ открытия проекта' })
+          .getByRole('button', { name: 'Новый проект' }),
+      )
+      const search = page.getByLabel('Поиск карточки')
+      await tabTo(page, search)
+      await page.keyboard.insertText('12 км 3 пк')
+      const card = page.getByLabel('Локальная карточка')
+      await tabTo(page, card)
+      await key('ArrowDown')
+      await expect(card).toHaveValue('90001:12:3')
+      await expectWorkplaceToFit(page)
+      const next = button('Далее')
+      await activate(next)
+      for (const [label, value] of [
+        ['Фронт работ, м', '40'],
+        ['Отвод, м', '10'],
+        ['Буфер, м', '10'],
+      ] as const) {
+        await tabTo(page, page.getByLabel(label, { exact: true }))
+        await page.keyboard.insertText(value)
+      }
+      await tabTo(page, page.getByLabel('Вне населённого пункта'))
+      await key('Space')
+      await expectWorkplaceToFit(page)
+      await activate(next)
+      const field = (name: string) =>
+        page.locator('[data-field="parameters.workConditions.' + name + '"]:visible')
+      await tabTo(page, field('kind'))
+      await key('ArrowDown')
+      await tabTo(page, field('durationHours'))
+      await page.keyboard.insertText('5')
+      await tabTo(page, field('daylight'))
+      await key('ArrowDown')
+      await tabTo(page, field('regulatorsPresent'))
+      await key('Space')
+      await expectWorkplaceToFit(page)
+      await activate(button('Создать и собрать схему'))
+      await expect(page.locator('#project-sheet-preview')).toBeFocused()
+      await expectWorkplaceToFit(page)
+      const checklist = page.getByRole('navigation', { name: 'Чек-лист выпуска' })
+      await activate(checklist.getByRole('button', { name: 'Заполнить реквизиты' }), true)
+      const organization = page.locator('[data-field="titleBlock.developer.organization"]')
+      await expect(organization).toBeFocused()
+      await page.keyboard.insertText('Учебная организация')
+      await key('Tab')
+      await activate(button('Сохранить проект'), true)
+      await expect(page.locator('.save-state')).toContainText('Сохран')
+      await page.reload()
+      await key('Tab')
+      const skip = page.getByRole('link', { name: 'Перейти к рабочей области' })
+      await expect(skip).toBeFocused()
+      await key('Enter')
+      await expect(page.locator('#workspace-content')).toBeFocused()
+      await expect(page.locator('html')).toHaveCSS('font-size', '20px')
+      const row = page.locator('.project-list > li').filter({ hasText: '90001:12:3' }).first()
+      await activate(row.getByRole('button', { name: 'Открыть', exact: true }))
+      await expect(organization).toHaveValue('Учебная организация')
+      for (const stage of ['source', 'geometry', 'objects', 'review']) {
+        const target = page.locator('[data-stage="' + stage + '"]')
+        await activate(target, stage === 'source')
+        await expect(target).toHaveAttribute('aria-current', 'step')
+        await expectWorkplaceToFit(page)
+      }
+      await activate(button('Реестры'), true)
+      const registryTabs = page.getByRole('group', { name: 'Раздел реестров' }).getByRole('button')
+      for (const tab of await registryTabs.all()) {
+        await activate(tab)
+        await expect(tab).toHaveAttribute('aria-pressed', 'true')
+        await expectWorkplaceToFit(page)
+      }
+      await activate(
+        page.locator('.top-actions').getByRole('button', { name: 'Справка', exact: true }),
+        true,
+      )
+      await expect(page.locator('[data-help="diagnostics"]')).toHaveClass(/current/)
+      await expectWorkplaceToFit(page)
+    },
+  )
+}

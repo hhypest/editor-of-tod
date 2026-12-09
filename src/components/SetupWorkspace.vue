@@ -128,7 +128,7 @@ onMounted(async () => {
       <div>
         <p class="setup-eyebrow">Подготовка рабочего места</p>
         <HelpLink section="first-run" />
-        <h1 id="setup-workspace-title">Настройка программы</h1>
+        <h1 id="setup-workspace-title" tabindex="-1">Настройка программы</h1>
         <p>Четыре шага — всё необходимое для первой схемы.</p>
       </div>
       <button type="button" class="setup-exit" :disabled="busy" @click="emit('exit')">

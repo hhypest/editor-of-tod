@@ -84,6 +84,12 @@ const readiness = computed(() => report.value && stageReadiness(report.value))
 
 <template>
   <main class="app-shell" :class="{ 'setup-active': setupOpen }">
+    <a
+      class="skip-link"
+      :href="setupOpen && setupStatus ? '#setup-workspace-title' : '#workspace-content'"
+    >
+      Перейти к рабочей области
+    </a>
     <ContextHelpDialog ref="contextHelp" />
     <header class="topbar">
       <div class="brand-line">
@@ -196,7 +202,7 @@ const readiness = computed(() => report.value && stageReadiness(report.value))
         </div>
       </aside>
 
-      <div class="content">
+      <div id="workspace-content" class="content" tabindex="-1">
         <p v-if="localError" class="feedback error" role="alert">{{ localError }}</p>
         <p v-if="localNotice" class="feedback notice" role="status">{{ localNotice }}</p>
         <p v-if="findingNotice" class="feedback notice" role="status">

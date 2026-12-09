@@ -98,7 +98,7 @@ watch(
 <style scoped>
 .help-layout {
   display: grid;
-  grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
+  grid-template-columns: minmax(12rem, min(30%, 17rem)) minmax(0, 1fr);
   gap: 1.2rem;
   align-items: start;
 }
@@ -119,6 +119,9 @@ watch(
   font-weight: 600;
 }
 .search input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 0.45rem;
   border: 1px solid var(--color-border-strong);
   border-radius: 0.35rem;
@@ -154,6 +157,7 @@ watch(
 }
 .help-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   min-width: 0;
 }

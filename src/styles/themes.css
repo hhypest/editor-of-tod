@@ -121,6 +121,14 @@ body {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
+@media screen {
+  :root[data-text-size='115'] {
+    font-size: 115%;
+  }
+  :root[data-text-size='125'] {
+    font-size: 125%;
+  }
+}
 @media print {
   :root[data-theme] {
     color-scheme: light;

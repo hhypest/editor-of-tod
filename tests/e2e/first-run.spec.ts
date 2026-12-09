@@ -1,3 +1,4 @@
+import { tabTo, expectWorkplaceToFit } from './workplace-keyboard'
 import { expect, test, type Page } from './browser-test'
 import {
   parameterDefinitions,
@@ -263,7 +264,12 @@ test('setup can be deferred without blocking existing projects and opened again'
   await page.route('**/api/pu66', (route) => route.fulfill({ json: [] }))
   await page.goto('/')
   const setup = page.getByTestId('setup-workspace')
-  await setup.getByRole('button', { name: 'Продолжить позже' }).click()
+  await page.setViewportSize({ width: 1092, height: 614 })
+  await tabTo(page, page.getByRole('link', { name: 'Перейти к рабочей области' }))
+  await page.keyboard.press('Enter')
+  await expect(setup.getByRole('heading', { name: 'Настройка программы' })).toBeFocused()
+  await tabTo(page, setup.getByRole('button', { name: 'Продолжить позже' }))
+  await page.keyboard.press('Enter')
   await expect(page.getByRole('group', { name: 'Способ открытия проекта' })).toBeVisible()
   await page.reload()
   await expect(setup).not.toBeVisible()
@@ -301,7 +307,11 @@ test('appearance can be changed during setup when browser preferences are unavai
   await page.getByRole('button', { name: 'Оформление' }).click()
   await page.getByRole('combobox', { name: 'Палитра', exact: true }).selectOption('violet')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'violet-dark')
+  await page.setViewportSize({ width: 1092, height: 614 })
+  await page.getByRole('combobox', { name: 'Размер текста' }).selectOption('115')
+  await expect(page.locator('html')).toHaveCSS('font-size', '18.4px')
   await page.keyboard.press('Escape')
+  await expectWorkplaceToFit(page)
   await expect(page.getByRole('button', { name: 'Продолжить позже' })).toBeEnabled()
 })
 

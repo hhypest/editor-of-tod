@@ -67,7 +67,8 @@ function start(event: DragEvent, code: string) {
       В локальной базе пока нет знаков. Загрузите каталог в реестрах.
     </p>
     <p v-else-if="!matches.length" role="status">Совпадений нет. Измените название или код.</p>
-    <div v-else class="sign-results">
+    <!-- The sign buttons are the tab stops, including in browsers that focus scroll containers. -->
+    <div v-else class="sign-results" tabindex="-1">
       <button
         v-for="sign in matches.slice(0, limit)"
         :key="sign.code"
