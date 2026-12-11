@@ -30,6 +30,7 @@ import {
 } from '../domain/sheet'
 import { branchInstallationCaption } from '../domain/project-road-geometry'
 import SheetPaper from './SheetPaper.vue'
+import SheetGroupActions from './SheetGroupActions.vue'
 
 type Placement = Scheme['placements'][number]
 type Drag = {
@@ -54,6 +55,38 @@ const emit = defineEmits<{
   select: [id: number]
   selectRoadNode: [id: number]
 }>()
+const groupIds = ref<number[] | null>(null)
+watch(
+  () => props.scheme,
+  (scheme, previous) => {
+    if (scheme.id !== previous.id) {
+      groupIds.value = null
+      return
+    }
+    if (!groupIds.value) return
+    const present = new Set(scheme.placements.map((p) => p.id))
+    const kept = groupIds.value.filter((id) => present.has(id))
+    if (kept.length !== groupIds.value.length) groupIds.value = kept
+  },
+)
+watch(
+  () => props.selectedId,
+  () => {
+    groupIds.value = null
+  },
+)
+function clickPlacement(event: MouseEvent, id: number) {
+  if (props.locked) return
+  if (groupIds.value !== null || event.ctrlKey || event.metaKey) {
+    const current =
+      groupIds.value ??
+      (props.selectedId !== null && props.selectedId !== id ? [props.selectedId] : [])
+    groupIds.value = current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+    return
+  }
+  selectOnSheet(id, event.detail === 0 || !movedByPointer)
+}
+
 const inspector = ref<HTMLElement | null>(null)
 function showProperties(selector: string, reveal = false) {
   const panel = inspector.value
@@ -202,7 +235,15 @@ watch(
   },
 )
 function beginDrag(event: PointerEvent, placement: Placement): void {
-  if (props.locked || event.button !== 0 || drag.value) return
+  if (
+    props.locked ||
+    event.button !== 0 ||
+    drag.value ||
+    groupIds.value !== null ||
+    event.ctrlKey ||
+    event.metaKey
+  )
+    return
   selectOnSheet(placement.id)
   error.value = ''
   movedByPointer = false
@@ -246,7 +287,11 @@ function applyMovement(id: number, deltaX: number, deltaY: number): void {
 }
 
 function onKeydown(event: KeyboardEvent, placement: Placement): void {
-  if (props.locked || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key))
+  if (
+    props.locked ||
+    groupIds.value !== null ||
+    !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
+  )
     return
   event.preventDefault()
   const step = event.shiftKey ? 10 : 1
@@ -412,13 +457,19 @@ function nameFor(placement: Placement): string {
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-    <div class="drawing-actions">
+    <SheetGroupActions
+      v-model="groupIds"
+      :scheme="scheme"
+      :locked="locked || !!drag"
+      @apply="emit('apply', $event)"
+    />
+    <div v-if="groupIds === null" class="drawing-actions">
       <button type="button" :disabled="locked || !!drag || !pairs.length" @click="separatePosts">
         Развести стойки
       </button>
       <span>Удерживайте Alt для переноса без привязки к линиям.</span>
     </div>
-    <div class="sheet-editor">
+    <div class="sheet-editor" :class="{ grouping: groupIds !== null }">
       <div
         ref="sheetViewport"
         :data-outside="outsideIds.size || undefined"
@@ -477,7 +528,9 @@ function nameFor(placement: Placement): string {
               "
               :aria-label="nameFor(placement)"
               :data-branch-post="layout.branch(placement.id)?.nodeId"
-              :aria-pressed="selectedId === placement.id"
+              :aria-pressed="
+                groupIds === null ? selectedId === placement.id : groupIds.includes(placement.id)
+              "
               :data-sign-drop-target="hovered === placement.id || undefined"
               @dragover="over($event, placement)"
               @dragleave="hovered === placement.id && (hovered = null)"
@@ -489,7 +542,7 @@ function nameFor(placement: Placement): string {
                   ? `${nameFor(placement)} · ${distanceCaption(placement)}`
                   : `${nameFor(placement)} · ${placement.position.anchor}`
               "
-              @click="selectOnSheet(placement.id, $event.detail === 0 || !movedByPointer)"
+              @click="clickPlacement($event, placement.id)"
               @pointerdown="beginDrag($event, placement)"
               @pointermove="updateDrag"
               @pointerup="finishDrag"
@@ -508,7 +561,12 @@ function nameFor(placement: Placement): string {
           </div>
         </div>
       </div>
-      <aside ref="inspector" class="inspector" aria-label="Свойства и действия с объектами">
+      <aside
+        v-show="groupIds === null"
+        ref="inspector"
+        class="inspector"
+        aria-label="Свойства и действия с объектами"
+      >
         <slot />
       </aside>
     </div>
@@ -595,6 +653,12 @@ select {
   grid-template-columns: minmax(0, 1fr) clamp(17rem, 24vw, 22rem);
   gap: 1rem;
   align-items: start;
+}
+.sheet-editor.grouping {
+  grid-template-columns: minmax(0, 1fr);
+}
+.grouping .placement {
+  cursor: pointer;
 }
 .scroll,
 .inspector {

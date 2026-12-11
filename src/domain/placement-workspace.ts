@@ -87,7 +87,7 @@ export function schemeLayout(scheme: Scheme) {
   }
 }
 
-export function movePlacement(scheme: Scheme, id: number, deltaX: number, deltaY: number): Scheme {
+function shiftedPlacement(scheme: Scheme, id: number, deltaX: number, deltaY: number): Scheme {
   if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) {
     throw new Error('Смещение объекта должно быть конечным числом.')
   }
@@ -96,7 +96,7 @@ export function movePlacement(scheme: Scheme, id: number, deltaX: number, deltaY
   if (deltaX === 0 && deltaY === 0) return scheme
   const detached = scheme.roadLayout.detached?.find((item) => item.placementId === id)
   if (detached)
-    return schemeSchema.parse({
+    return {
       ...scheme,
       roadLayout: {
         ...scheme.roadLayout,
@@ -104,10 +104,10 @@ export function movePlacement(scheme: Scheme, id: number, deltaX: number, deltaY
           item.placementId === id ? { ...item, x: item.x + deltaX, y: item.y + deltaY } : item,
         ),
       },
-    })
+    }
   const packed = scheme.roadLayout.automation?.layoutPositions?.find((p) => p.placementId === id)
   if (packed)
-    return schemeSchema.parse({
+    return {
       ...scheme,
       placements: scheme.placements.map((p) =>
         p.id === id ? { ...p, generatedByTemplate: false } : p,
@@ -121,7 +121,7 @@ export function movePlacement(scheme: Scheme, id: number, deltaX: number, deltaY
           ),
         },
       },
-    })
+    }
   const attached = scheme.roadLayout.links.find(
     (link) => link.placementId === id && link.branchPlacement,
   )
@@ -130,7 +130,7 @@ export function movePlacement(scheme: Scheme, id: number, deltaX: number, deltaY
     const alongSvg = branch.alongSvg + (branch.branch === 'up' ? -deltaY : deltaY)
     if (alongSvg < 0)
       throw new Error('Для переноса за ось узла выберите другую ветвь в свойствах стойки.')
-    const result = schemeSchema.safeParse({
+    return {
       ...scheme,
       placements: scheme.placements.map((item) =>
         item.id === id ? { ...item, generatedByTemplate: false } : item,
@@ -150,9 +150,7 @@ export function movePlacement(scheme: Scheme, id: number, deltaX: number, deltaY
         },
         id,
       ),
-    })
-    if (!result.success) throw new Error('Смещение выходит за допустимые условные границы рисунка.')
-    return result.data
+    }
   }
 
   const placements = scheme.placements.map((placement): Placement => {
@@ -199,13 +197,32 @@ export function movePlacement(scheme: Scheme, id: number, deltaX: number, deltaY
     }
   })
 
-  const result = schemeSchema.safeParse({
+  return {
     ...scheme,
     placements,
     roadLayout: markRoadCalculationEdited(scheme.roadLayout, id),
-  })
-  if (!result.success) throw new Error('Не удалось сохранить положение объекта.')
+  }
+}
+
+/** Validate once after all moves; a failure leaves the input scheme and history intact. */
+export function movePlacements(
+  scheme: Scheme,
+  moves: readonly { id: number; dx: number; dy: number }[],
+): Scheme {
+  let next = scheme
+  for (const { id, dx, dy } of moves) next = shiftedPlacement(next, id, dx, dy)
+  if (next === scheme) return scheme
+  const result = schemeSchema.safeParse(next)
+  if (!result.success) {
+    if (result.error.issues.some((issue) => issue.path.includes('branchPlacement')))
+      throw new Error('Смещение выходит за допустимые условные границы рисунка.')
+    throw new Error('Не удалось сохранить положение объекта.')
+  }
   return result.data
+}
+
+export function movePlacement(scheme: Scheme, id: number, deltaX: number, deltaY: number): Scheme {
+  return movePlacements(scheme, [{ id, dx: deltaX, dy: deltaY }])
 }
 
 /**
