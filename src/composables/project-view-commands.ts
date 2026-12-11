@@ -27,7 +27,11 @@ export interface RecoveryCommands {
 }
 
 export interface TemplateCommands {
-  onDetailsApplied(scheme: Scheme, cancelled?: () => void): void
+  onDetailsApplied(
+    scheme: Scheme,
+    cancelled?: () => void,
+    blockedLayer?: (next: Scheme) => string | undefined,
+  ): void
   buildDraftTemplate(): void
   pinCurrentSigns(): Promise<void>
 }

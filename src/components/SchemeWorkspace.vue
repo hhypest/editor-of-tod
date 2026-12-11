@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { placementLayer, layerEditable, type SheetLayers } from '../presentation/sheet-layers'
+import { removePlacements } from '../domain/edit-placements'
 import TermHint from './TermHint.vue'
 import HelpLink from './HelpLink.vue'
 import SignPalette from './SignPalette.vue'
@@ -9,6 +11,7 @@ import { elementLabels } from '../domain/placement-labels'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   movePlacement,
+  movePlacements,
   schemeLayout,
   stepPostDistance,
   WORKSPACE_HEIGHT,
@@ -45,6 +48,7 @@ type Drag = {
 
 const props = defineProps<{
   scheme: Scheme
+  layers?: SheetLayers
   selectedId: number | null
   locked: boolean
   localRevision: number | null
@@ -55,20 +59,26 @@ const emit = defineEmits<{
   select: [id: number]
   selectRoadNode: [id: number]
 }>()
+function visible(p: Placement) {
+  const layer = placementLayer(p)
+  return !layer || props.layers?.[layer].visible !== false
+}
+function editable(p: Placement) {
+  return layerEditable(props.layers, placementLayer(p))
+}
+const signsEditable = computed(() => layerEditable(props.layers, 'signs'))
+const choices = computed(() => props.scheme.placements.filter(editable))
 const groupIds = ref<number[] | null>(null)
-watch(
-  () => props.scheme,
-  (scheme, previous) => {
-    if (scheme.id !== previous.id) {
-      groupIds.value = null
-      return
-    }
-    if (!groupIds.value) return
-    const present = new Set(scheme.placements.map((p) => p.id))
-    const kept = groupIds.value.filter((id) => present.has(id))
-    if (kept.length !== groupIds.value.length) groupIds.value = kept
-  },
-)
+watch([choices, () => props.scheme.id], ([available, id], [, previous]) => {
+  if (id !== previous) {
+    groupIds.value = null
+    return
+  }
+  if (!groupIds.value) return
+  const present = new Set(available.map((p) => p.id))
+  const kept = groupIds.value.filter((id) => present.has(id))
+  if (kept.length !== groupIds.value.length) groupIds.value = kept
+})
 watch(
   () => props.selectedId,
   () => {
@@ -80,7 +90,11 @@ function clickPlacement(event: MouseEvent, id: number) {
   if (groupIds.value !== null || event.ctrlKey || event.metaKey) {
     const current =
       groupIds.value ??
-      (props.selectedId !== null && props.selectedId !== id ? [props.selectedId] : [])
+      (props.selectedId !== null &&
+      props.selectedId !== id &&
+      choices.value.some((p) => p.id === props.selectedId)
+        ? [props.selectedId]
+        : [])
     groupIds.value = current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
     return
   }
@@ -149,19 +163,34 @@ const {
   add,
   over,
   drop,
-} = useWorkspaceSignPalette(props, activeSigns, (scheme) => emit('apply', scheme))
+} = useWorkspaceSignPalette(
+  {
+    get scheme() {
+      return props.scheme
+    },
+    get selectedId() {
+      return props.selectedId
+    },
+    get locked() {
+      return props.locked || !signsEditable.value
+    },
+  },
+  activeSigns,
+  (scheme) => emit('apply', scheme),
+)
 const layout = computed(() => schemeLayout(props.scheme))
 const { rules } = useNormativeRules()
 const dimensions = computed(() => figureDimensions(props.scheme, rules.value))
 const guides = ['L0', 'L1', 'Z0', 'Z1', 'E', 'AX'] as const
-const options = computed(() =>
-  sheetOptions(
+const options = computed(() => ({
+  editorLayers: true,
+  ...sheetOptions(
     signSizes.value,
     catalogSource.value,
     props.localRevision,
     props.modifiedSinceLocalSave,
   ),
-)
+}))
 const baseSheet = computed(() => projectDraftSheet(props.scheme, rules.value))
 const editorGeometry = computed(() => sheetEditorGeometry(baseSheet.value, options.value))
 function render(scheme: Scheme) {
@@ -195,19 +224,30 @@ const drawing = computed(() =>
     ? editorGeometry.value.drawing
     : render(displayedScheme.value),
 )
+const paperDrawing = computed(() => {
+  const source = drawing.value
+  const byId = new Map(props.scheme.placements.map((p) => [p.id, p]))
+  const nodes = source.nodes.filter((node) => {
+    if (node.editorLayer && props.layers?.[node.editorLayer].visible === false) return false
+    const placement =
+      node.t === 'group' && node.objectId !== undefined ? byId.get(node.objectId) : undefined
+    return !placement || visible(placement)
+  })
+  return { ...source, nodes }
+})
 const pairs = computed(() => overlappingPosts(drawing.value))
 const overlappingIds = computed(() => new Set(pairs.value.flat()))
 const outsideIds = computed(() => new Set(objectsOutside(drawing.value)))
-const separationMessage = ref('')
+const actionMessage = ref('')
 watch(
   () => props.scheme,
   () => {
-    separationMessage.value = ''
+    actionMessage.value = ''
   },
   { flush: 'sync' },
 )
 async function separatePosts() {
-  if (props.locked || drag.value || !pairs.value.length) return
+  if (props.locked || !signsEditable.value || drag.value || !pairs.value.length) return
   const next = separateSheetPosts(
     props.scheme,
     editorGeometry.value.drawing,
@@ -216,7 +256,7 @@ async function separatePosts() {
   )
   if (next !== props.scheme) emit('apply', next)
   await nextTick()
-  separationMessage.value = pairs.value.length
+  actionMessage.value = pairs.value.length
     ? 'Для оставшихся стоек требуется ручное размещение.'
     : 'Стойки разведены. Перемещения можно отменить одним действием.'
 }
@@ -224,12 +264,12 @@ const targets = computed(() => {
   const placements = new Map(props.scheme.placements.map((p) => [p.id, p]))
   return drawing.value.objectBoxes.flatMap(({ id, box }) => {
     const placement = placements.get(id)
-    return placement ? [{ placement, box }] : []
+    return placement && visible(placement) ? [{ placement, box }] : []
   })
 })
 
 watch(
-  () => [props.scheme, props.locked, zoom.value],
+  () => [props.scheme, props.locked, zoom.value, choices.value],
   () => {
     drag.value = null
   },
@@ -237,6 +277,7 @@ watch(
 function beginDrag(event: PointerEvent, placement: Placement): void {
   if (
     props.locked ||
+    !editable(placement) ||
     event.button !== 0 ||
     drag.value ||
     groupIds.value !== null ||
@@ -286,37 +327,71 @@ function applyMovement(id: number, deltaX: number, deltaY: number): void {
   }
 }
 
-function onKeydown(event: KeyboardEvent, placement: Placement): void {
+function moveWithKeys(selected: Placement[], dx: number, dy: number, largeStep: boolean) {
+  let scheme = props.scheme
+  const moves = []
+  for (const p of selected) {
+    if (dx && p.kind === 'sign-post' && p.distance && !layout.value.branch(p.id)) {
+      scheme = stepPostDistance(scheme, p.id, Math.sign(dx) * (largeStep ? 10 : 5))
+    } else moves.push({ id: p.id, dx, dy })
+  }
+  return moves.length ? movePlacements(scheme, moves) : scheme
+}
+
+async function onKeydown(event: KeyboardEvent, placement: Placement) {
   if (
     props.locked ||
-    groupIds.value !== null ||
-    !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
+    !editable(placement) ||
+    drag.value ||
+    event.isComposing ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey
   )
     return
+  const deleting = event.key === 'Delete'
+  if (!deleting && !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
+  const ids = groupIds.value ?? [placement.id]
+  if (!ids.includes(placement.id)) return
   event.preventDefault()
+  if (deleting && event.repeat) return
   const step = event.shiftKey ? 10 : 1
-  const deltaX = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0
-  const deltaY = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0
-  emit('select', placement.id)
-  // У стойки с расстоянием стрелки влево и вправо меняют расстояние: 5 м, с Shift — 10 м.
-  if (
-    placement.kind === 'sign-post' &&
-    placement.distance &&
-    !layout.value.branch(placement.id) &&
-    deltaX !== 0
-  ) {
-    try {
-      emit(
-        'apply',
-        stepPostDistance(props.scheme, placement.id, Math.sign(deltaX) * (event.shiftKey ? 10 : 5)),
-      )
-      error.value = ''
-    } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : 'Не удалось переместить объект.'
+  const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0
+  const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0
+  const group = new Set(ids)
+  const index = choices.value.findIndex((p) => p.id === placement.id)
+  const nextFocus =
+    choices.value.slice(index + 1).find((p) => !group.has(p.id)) ??
+    choices.value
+      .slice(0, index)
+      .reverse()
+      .find((p) => !group.has(p.id))
+  try {
+    const selected = choices.value.filter((p) => group.has(p.id))
+    if (selected.length !== group.size) return
+    const next = deleting
+      ? removePlacements(props.scheme, ids)
+      : moveWithKeys(selected, dx, dy, event.shiftKey)
+    if (!groupIds.value) emit('select', placement.id)
+    if (next !== props.scheme) emit('apply', next)
+    error.value = ''
+    if (deleting) {
+      await nextTick()
+      actionMessage.value =
+        'С листа убрано объектов: ' + ids.length + '. Ctrl+Z возвращает их на место.'
+      const button =
+        nextFocus &&
+        sheetViewport.value?.querySelector<HTMLButtonElement>(
+          '[data-placement-id="' + nextFocus.id + '"]',
+        )
+      if (button && nextFocus) {
+        if (!groupIds.value) selectOnSheet(nextFocus.id)
+        button.focus()
+      } else sheetViewport.value?.focus()
     }
-    return
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Не удалось изменить объекты листа.'
   }
-  applyMovement(placement.id, deltaX, deltaY)
 }
 
 /**
@@ -365,7 +440,8 @@ function nameFor(placement: Placement): string {
           начала работ: перенос влево или вправо меняет его, а стрелки сдвигают на 5 м (с Shift — на
           10 м). Изменение попадёт в историю и сохранится после сохранения проекта. В полном плане
           примыканий перетаскивание упакованных стоек меняет только условный рисунок; метры задаются
-          в свойствах или стрелками.
+          в свойствах или стрелками. Delete удаляет объект в фокусе или выбранную группу. Ctrl+Z
+          отменяет изменение, Ctrl+Y повторяет его.
         </p>
       </div>
       <label for="workspace-zoom">
@@ -425,6 +501,7 @@ function nameFor(placement: Placement): string {
     </div>
     <SheetGroupActions
       v-model="groupIds"
+      :choices="choices"
       :scheme="scheme"
       :locked="locked || !!drag"
       @apply="emit('apply', $event)"
@@ -434,7 +511,7 @@ function nameFor(placement: Placement): string {
         v-if="!catalogLoading"
         :signs="activeSigns"
         :unavailable="catalogUnavailable"
-        :locked="locked"
+        :locked="locked || !signsEditable"
         draggable
         @choose="add"
         @drag="setDrag"
@@ -446,7 +523,7 @@ function nameFor(placement: Placement): string {
           >Стойка для добавления знака
           <select
             :value="target?.id ?? ''"
-            :disabled="locked"
+            :disabled="locked || !signsEditable"
             @change="emit('select', Number(($event.target as HTMLSelectElement).value))"
           >
             <option value="" disabled>Выберите стойку</option>
@@ -464,7 +541,11 @@ function nameFor(placement: Placement): string {
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
     <div v-if="groupIds === null" class="drawing-actions">
-      <button type="button" :disabled="locked || !!drag || !pairs.length" @click="separatePosts">
+      <button
+        type="button"
+        :disabled="locked || !signsEditable || !!drag || !pairs.length"
+        @click="separatePosts"
+      >
         Развести стойки
       </button>
       <span>Удерживайте Alt для переноса без привязки к линиям.</span>
@@ -472,6 +553,7 @@ function nameFor(placement: Placement): string {
     <div class="sheet-editor" :class="{ grouping: groupIds !== null }">
       <div
         ref="sheetViewport"
+        tabindex="-1"
         :data-outside="outsideIds.size || undefined"
         class="scroll"
         aria-label="Редактирование листа A4"
@@ -490,7 +572,7 @@ function nameFor(placement: Placement): string {
           >
             <SheetPaper
               @click="selectDrawingNode"
-              :drawing="drawing"
+              :drawing="paperDrawing"
               :release="false"
               :sign-url="signUrl"
               @image-error="imageFailed"
@@ -535,7 +617,7 @@ function nameFor(placement: Placement): string {
               @dragover="over($event, placement)"
               @dragleave="hovered === placement.id && (hovered = null)"
               @drop="drop($event, placement)"
-              :disabled="locked"
+              :disabled="locked || !editable(placement)"
               :title="
                 placement.kind === 'sign-post' &&
                 (placement.distance || layout.branch(placement.id))
@@ -577,7 +659,7 @@ function nameFor(placement: Placement): string {
       <span v-if="outsideIds.size" data-sheet-outside
         >За границей листа объекты № {{ [...outsideIds].join(', ') }}.</span
       >
-      <span>{{ separationMessage }}</span>
+      <span>{{ actionMessage }}</span>
     </div>
     <slot name="proposals" />
   </section>

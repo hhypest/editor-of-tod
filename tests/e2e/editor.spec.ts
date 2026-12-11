@@ -2228,9 +2228,23 @@ test('stage 2 edits rebuild a built template in one undoable step and report the
   await page.getByRole('button', { name: 'Собрать черновой шаблон' }).click()
   expect(await count()).toBe(built)
 
-  // Отказ сохраняет прежний выбор. Подтверждение меняет параметры и стойки вместе.
-  await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
+  await page.locator('summary').filter({ hasText: 'Слои листа' }).press('Enter')
+  const lockSigns = page.getByRole('checkbox', { name: 'Заблокировать слой «Знаки»' })
+  await lockSigns.press('Space')
+  const geometry = page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ })
+  await geometry.press('Enter')
   const location = page.locator('[data-field="parameters.location"]:visible')
+  await location.selectOption('in')
+  await expect(location).toHaveValue('out')
+  await expect(page.locator('[data-test="template-notice"]')).toContainText(
+    'заблокированный слой «Знаки»',
+  )
+  expect(await count()).toBe(built)
+  await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).press('Enter')
+  await lockSigns.press('Space')
+  await geometry.press('Enter')
+
+  // Отказ сохраняет прежний выбор. Подтверждение меняет параметры и стойки вместе.
   page.once('dialog', async (dialog) => {
     expect(dialog.message()).toContain('скорость в зоне слева')
     await dialog.dismiss()

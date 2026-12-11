@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import HelpLink from './HelpLink.vue'
 import { computed, ref, watch, useId } from 'vue'
+import { layerEditable, placementLayer, type SheetLayers } from '../presentation/sheet-layers'
 import type { Scheme } from '../domain/model'
 import {
   createRoadNodeDraft,
@@ -17,6 +18,7 @@ import RoadLayoutSummary from './RoadLayoutSummary.vue'
 const props = defineProps<{
   scheme: Scheme
   locked?: boolean
+  layers?: SheetLayers
   selectedNodeId: number | null
   recovery?: { roadNode?: RoadNodeDraft | null } | null
 }>()
@@ -28,6 +30,19 @@ const emit = defineEmits<{
 }>()
 const titleId = useId()
 const selectedId = ref(props.selectedNodeId)
+const linkedLayerProtected = computed(() => {
+  const links = props.scheme.roadLayout.links.filter((link) => link.nodeId === selectedId.value)
+  return (
+    links.some((link) => {
+      const placement = props.scheme.placements.find((p) => p.id === link.placementId)
+      return placement && !layerEditable(props.layers, placementLayer(placement))
+    }) ||
+    (props.scheme.roadObjectExclusions?.objects.some(
+      (item) => item.link.nodeId === selectedId.value,
+    ) &&
+      !layerEditable(props.layers, 'signs'))
+  )
+})
 const initial = props.scheme.roadLayout.nodes.find((node) => node.id === selectedId.value)
 const draft = ref<RoadNodeDraft | null>(initial ? createRoadNodeDraft(initial) : null)
 const dirty = ref(false)
@@ -121,7 +136,7 @@ function discard() {
   status.value = ''
 }
 function apply() {
-  if (!draft.value || !dirty.value || props.locked) return
+  if (!draft.value || !dirty.value || props.locked || linkedLayerProtected.value) return
   try {
     const id = draft.value.id ?? props.scheme.roadLayout.nextNodeId
     const result = saveRoadNode(props.scheme, draft.value)
@@ -138,7 +153,7 @@ function apply() {
   }
 }
 function remove() {
-  if (selectedId.value === null || dirty.value || props.locked) return
+  if (selectedId.value === null || dirty.value || props.locked || linkedLayerProtected.value) return
   try {
     const result = removeRoadNode(props.scheme, selectedId.value)
     selectedId.value = null
@@ -182,8 +197,11 @@ function remove() {
       </button>
     </div>
     <p v-if="locked" class="hint">Сначала примените или отмените ввод в другой форме.</p>
+    <p v-if="linkedLayerProtected" role="status">
+      Для правки узла покажите и разблокируйте слой связанных объектов.
+    </p>
     <form v-if="draft" @submit.prevent="apply" @input="markDirty" @change="markDirty">
-      <fieldset :disabled="locked">
+      <fieldset :disabled="locked || linkedLayerProtected">
         <legend>
           {{ draft.nodeKind === 'junction' ? 'Параметры примыкания' : 'Параметры Т-перекрёстка' }}
         </legend>
