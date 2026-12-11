@@ -1,3 +1,4 @@
+import { taperDrawing } from './taper-cones'
 import { drawRoadSheet, roadObjectProblems, type RoadSheetProblem } from './road-sheet'
 import { rotatePostBox } from './branch-post-geometry'
 import { decimalComma } from './number-format'
@@ -23,8 +24,7 @@ export { SHEET_WIDTH, SHEET_HEIGHT } from './sheet-space'
 
 /** Верх и низ проезжей части, линия ограждения зоны и кромка полосы (как в рабочей области). */
 const CARRIAGEWAY_BOTTOM = 520
-const ZONE_LINE = 466
-const LANE_EDGE = 512
+const { zoneY: ZONE_LINE, edgeY: LANE_EDGE } = taperDrawing
 const DIMENSION_Y = 722
 const SIGN_HEIGHT = 38
 const POLE_BAR = 11
@@ -666,15 +666,15 @@ function sheetGeometry(sheet: DraftSheet, options: SheetOptions) {
     })
   const cones: Array<[number, number]> = []
   const taperSteps = shortFront ? 6 : 4
-  for (let index = 0; index <= taperSteps; index++)
+  for (let index = 0; !sheet.coneRows?.entry && index <= taperSteps; index++)
     cones.push([
       L0 + ((L1 - L0) * index) / taperSteps,
       LANE_EDGE + ((ZONE_LINE - LANE_EDGE) * index) / taperSteps,
     ])
   const along = Math.max(1, Math.round((Z1 - L1) / 18))
-  for (let index = 1; index <= along; index++)
+  for (let index = 1; index <= along - (sheet.coneRows?.exit && !shortFront ? 1 : 0); index++)
     cones.push([L1 + ((Z1 - L1) * index) / along, ZONE_LINE])
-  if (!shortFront)
+  if (!shortFront && !sheet.coneRows?.exit)
     for (let index = 1; index <= 4; index++)
       cones.push([Z1 + ((E - Z1) * index) / 4, ZONE_LINE + ((LANE_EDGE - ZONE_LINE) * index) / 4])
   cones

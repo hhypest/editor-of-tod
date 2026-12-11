@@ -1,3 +1,4 @@
+import { isTaperCone } from './taper-cones'
 import type { Scheme } from './model'
 import type { ParameterBasis } from './decision-evidence-schema'
 import { roadCalculationBasis } from './road-calculation-state'
@@ -21,7 +22,7 @@ export function roadAutomationBasis(
       ...(scheme.placements ?? []),
       ...(scheme.roadObjectExclusions?.objects ?? []).map((item) => item.post),
     ]
-      .filter((post) => post.templateSlot)
+      .filter((post) => post.templateSlot && !isTaperCone(post))
       .sort((a, b) => a.id - b.id),
     profile,
   })

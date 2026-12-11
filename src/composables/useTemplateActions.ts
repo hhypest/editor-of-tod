@@ -5,7 +5,12 @@ import type { ImportResult } from '../domain/import'
 import type { Scheme } from '../domain/model'
 import type { NormativeRules } from '../domain/normative-rules'
 import { prepareTemplateEdit } from '../application/project-template-edit'
-import { rebuildTemplatePlacements, TemplateBuildError } from '../domain/template-placements'
+import {
+  hasDraftTemplate,
+  planTemplateRebuild,
+  previewTemplateRebuild,
+} from '../domain/template-rebuild'
+import { TemplateBuildError } from '../domain/template-placements'
 import { usedSignCodes } from '../domain/sign-images'
 import { PinProjectSigns, type SignCatalogRepository } from '../application/sign-pinning'
 import { reportError } from '../services/diagnostics'
@@ -41,7 +46,7 @@ export function useTemplateActions(
    * Правки этапа 2: если шаблон уже собран и изменились параметры раскладки, типовые объекты
    * перестраиваются в том же действии истории (П5, issue #106). Ручные объекты не трогаются.
    */
-  function onDetailsApplied(scheme: Scheme): void {
+  function onDetailsApplied(scheme: Scheme, cancelled?: () => void): void {
     if (!imported.value) return
     let edit: ReturnType<typeof prepareTemplateEdit>
     try {
@@ -62,6 +67,13 @@ export function useTemplateActions(
           'Правки применены, но типовые объекты не перестроены и остались прежними. Соберите шаблон на этапе 3.',
       }
     }
+    if (
+      edit.message &&
+      !window.confirm(previewTemplateRebuild(imported.value.scheme, edit.scheme))
+    ) {
+      cancelled?.()
+      return
+    }
     onProjectApplied(edit.scheme)
     if (edit.clearSelection) selectedPlacementId.value = null
     templateMessage.value = edit.message
@@ -75,11 +87,16 @@ export function useTemplateActions(
     try {
       const {
         scheme: rebuilt,
-        keptSlots,
-        staleSlots,
-      } = rebuildTemplatePlacements(imported.value.scheme, normativeRules.value)
-      onProjectApplied(rebuilt)
-      selectedPlacementId.value = null
+        changes: { keptSlots, staleSlots },
+      } = planTemplateRebuild(imported.value.scheme, normativeRules.value)
+      if (
+        hasDraftTemplate(imported.value.scheme) &&
+        !window.confirm(previewTemplateRebuild(imported.value.scheme, rebuilt))
+      )
+        return
+      if (rebuilt !== imported.value.scheme) onProjectApplied(rebuilt)
+      if (!rebuilt.placements.some((p) => p.id === selectedPlacementId.value))
+        selectedPlacementId.value = null
       templateMessage.value =
         'Черновая расстановка обновлена; ручные объекты сохранены. Сверьте каждый знак, место и расстояние.' +
         (keptSlots

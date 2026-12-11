@@ -2221,9 +2221,24 @@ test('stage 2 edits rebuild a built template in one undoable step and report the
   const built = await count()
   expect(built).toBeGreaterThan(10)
 
-  // Этап 2: в населённом пункте — выбор в списке сразу перестраивает шаблон.
+  page.once('dialog', async (dialog) => {
+    expect(dialog.message()).toContain('Состав и положение объектов остаются прежними.')
+    await dialog.dismiss()
+  })
+  await page.getByRole('button', { name: 'Собрать черновой шаблон' }).click()
+  expect(await count()).toBe(built)
+
+  // Отказ сохраняет прежний выбор. Подтверждение меняет параметры и стойки вместе.
   await page.getByRole('button', { name: /Схема движения.*Размеры и вариант/ }).click()
   const location = page.locator('[data-field="parameters.location"]:visible')
+  page.once('dialog', async (dialog) => {
+    expect(dialog.message()).toContain('скорость в зоне слева')
+    await dialog.dismiss()
+  })
+  await location.selectOption('in')
+  await expect(location).toHaveValue('out')
+  expect(await count()).toBe(built)
+  page.once('dialog', (dialog) => dialog.accept())
   await location.selectOption('in')
   const notice = page.locator('[data-test="template-notice"]')
   await expect(notice).toContainText('Типовые объекты перестроены по новым параметрам')
@@ -2522,3 +2537,42 @@ for (const viewport of [
     },
   )
 }
+
+test('places taper cones and applies a post composition from the project', async ({
+  page,
+  request,
+}) => {
+  await page.route('**/api/signs', (route) =>
+    route.fulfill({
+      json: ['3.24', '3.24_70', '3.20', '1.20.2', '1.20.3']
+        .flatMap((code) => [code, code + '_ж'])
+        .map((code) => ({ code, width: 8, height: 8, revision: 1 })),
+    }),
+  )
+  await importSampleCards(request)
+  await page.goto('/')
+  await fillNewProject(page, '12 км 3 пк', '90001:12:3')
+  await page.getByRole('button', { name: 'Создать проект без сборки' }).click()
+  await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()
+  const step = page.getByLabel('Шаг конусов, м')
+  await step.fill('0')
+  await page.getByRole('button', { name: 'Расставить конусы' }).click()
+  await expect(page.getByText('Введите положительный шаг конусов в метрах.')).toBeVisible()
+  await step.fill('4')
+  await page.getByRole('button', { name: 'Расставить конусы' }).click()
+  await expect(page.locator('.print-host .placed-object.cone')).toHaveCount(4)
+  await step.fill('10')
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await page.getByRole('button', { name: 'Заменить ряд конусов' }).click()
+  await expect(page.locator('.print-host .placed-object.cone')).toHaveCount(4)
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Заменить ряд конусов' }).click()
+  await expect(page.locator('.print-host .placed-object.cone')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Добавить стойку' }).click()
+  await page.getByRole('button', { name: /Сужение и ограничение скорости/ }).click()
+  const field = page.getByLabel('Коды знаков через запятую')
+  await expect(field).toHaveValue(/^1\.20\.2.*?, 3\.24/)
+  await page.locator('[data-field="placement.distanceMetres"]').fill('40')
+  await page.getByRole('button', { name: 'Создать объект' }).click()
+  await expect(page.locator('.print-host .placed-object.sign-post')).toHaveCount(1)
+})

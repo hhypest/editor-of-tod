@@ -1,3 +1,4 @@
+import { isTaperCone } from './taper-cones'
 import { roadLayoutProblem } from './road-layout-readiness'
 import { schemeSchema } from './project-schema'
 import type { Scheme } from './model'
@@ -16,6 +17,34 @@ export class TemplateBuildError extends Error {
     super(message)
     this.name = 'TemplateBuildError'
   }
+}
+
+function templateSignCodes(temporary: boolean) {
+  const yellow = (code: string): string => (temporary ? `${code}_ж` : code)
+  // В архиве знак 3.24 со значением 50 хранится как «3.24», остальные — «3.24_N».
+  const speed = (kmh: number): string => {
+    if (!Number.isInteger(kmh))
+      throw new TemplateBuildError('Скорости для знаков 3.24 укажите целыми числами км/ч.')
+    return yellow(kmh === 50 ? '3.24' : `3.24_${kmh}`)
+  }
+  return { yellow, speed }
+}
+
+export function postCompositions(parameters: Scheme['parameters'], approach: 'left' | 'right') {
+  const { yellow, speed } = templateSignCodes(parameters.yellowTemporarySigns)
+  const [first, second] = parameters.speedStagesKmh
+  return [
+    {
+      title: 'Ступень скорости и запрет обгона',
+      codes: Number.isInteger(first) ? [speed(first), yellow('3.20')] : [],
+    },
+    {
+      title: 'Сужение и ограничение скорости',
+      codes: Number.isInteger(second)
+        ? [yellow(approach === 'left' ? '1.20.2' : '1.20.3'), speed(second)]
+        : [],
+    },
+  ]
 }
 
 /** Два регулировщика: Б.33 всегда, Б.34 — при выбранном регулировании двумя регулировщиками. */
@@ -139,13 +168,7 @@ export function buildBaseTemplatePlacements(
   const { parameters, template } = scheme
   const shortFront = template.code === 'b34'
   const priority = shortFront && parameters.regulation.mode === 'signs'
-  const yellow = (code: string): string => (parameters.yellowTemporarySigns ? `${code}_ж` : code)
-  // В архиве знак 3.24 со значением 50 хранится как «3.24», остальные — «3.24_N».
-  const speed = (kmh: number): string => {
-    if (!Number.isInteger(kmh))
-      throw new TemplateBuildError('Скорости для знаков 3.24 укажите целыми числами км/ч.')
-    return yellow(kmh === 50 ? '3.24' : `3.24_${kmh}`)
-  }
+  const { yellow, speed } = templateSignCodes(parameters.yellowTemporarySigns)
   const [first, second, zone] = parameters.speedStagesKmh
   const zonePlate = zonePlateCode(scheme)
   const entry = priority ? [yellow('2.6'), zonePlate, '1.25'] : [zonePlate, '1.25']
@@ -341,7 +364,9 @@ export function rebuildTemplatePlacements(
   staleSlots: number
 } {
   const manual = scheme.placements.filter((placement) => !placement.generatedByTemplate)
-  const taken = new Set(manual.flatMap((placement) => placement.templateSlot ?? []))
+  const taken = new Set(
+    manual.filter((p) => !isTaperCone(p)).flatMap((placement) => placement.templateSlot ?? []),
+  )
   const built = buildTemplatePlacements({ ...scheme, placements: manual }, rules)
   const current = new Set(built.flatMap((placement) => placement.templateSlot ?? []))
   const generated = built.filter(

@@ -55,7 +55,7 @@ const props = defineProps<{
   templateNoticeError?: boolean
 }>()
 const emit = defineEmits<{
-  apply: [scheme: Scheme]
+  apply: [scheme: Scheme, cancelled?: () => void]
   dirty: [blocked: boolean, editing?: boolean]
   draft: [value: SchemeDetailsDraft | null]
 }>()
@@ -75,7 +75,7 @@ const edits = useFieldEdits({
   base: () => createSchemeDetailsDraft(props.scheme),
   scheme: () => props.scheme,
   validate: validateDraft,
-  commit: (scheme) => emit('apply', scheme),
+  commit: applyEdit,
   pending(pending, blockedInput) {
     dirty.value = pending
     blocked.value = blockedInput
@@ -201,21 +201,31 @@ const advice = computed(() => regulationPreview(props.scheme, draft.value, norma
 const front = computed(() =>
   workFrontView(props.scheme, draft.value.parameters.workZones, normativeRules.value),
 )
+let editCancelled = false
+function applyEdit(scheme: Scheme): boolean {
+  editCancelled = false
+  emit('apply', scheme, () => {
+    editCancelled = true
+    draft.value = edits.refresh(createSchemeDetailsDraft(props.scheme))!
+    status.value = 'Пересборка отменена.'
+  })
+  return !editCancelled
+}
 function switchPartial(): void {
   if (props.locked || blocked.value || !front.value.canSwitchToPartial) return
-  emit('apply', switchToPartialB34(props.scheme, normativeRules.value))
+  if (!applyEdit(switchToPartialB34(props.scheme, normativeRules.value))) return
   status.value =
     'Выбрана Б.34 с частичным фронтом. Сплошной фронт при этой длине недоступен. Проверьте размеры, способ пропуска и перестроенный лист.'
 }
 function switchSolid(): void {
   if (props.locked || blocked.value || !front.value.canSwitchToSolid) return
-  emit('apply', switchToSolidB33(props.scheme, normativeRules.value))
+  if (!applyEdit(switchToSolidB33(props.scheme, normativeRules.value))) return
   status.value =
     'Выбрана Б.33 со сплошным фронтом. Проверьте размеры, способ пропуска и перестроенный лист.'
 }
 function switchTemplate(): void {
   if (props.locked || blocked.value || !front.value.ruleTemplate) return
-  emit('apply', switchTemplateToRule(props.scheme, normativeRules.value))
+  if (!applyEdit(switchTemplateToRule(props.scheme, normativeRules.value))) return
   status.value =
     'Вариант сменён по правилу проекта. Собранный шаблон перестраивается под новый вариант (итог — ниже); если шаблон ещё не собирали, соберите его на этапе 3. Сохраните проект.'
 }
@@ -225,8 +235,7 @@ const { taperOffer, taperUndo, applyTaperOffer, undoTaperOffer } = useTaperSugge
   draft,
   normativeRules,
   (message) => {
-    finish()
-    if (message) status.value = message
+    if (finish() && message) status.value = message
   },
 )
 
@@ -272,8 +281,7 @@ function recordDecision(kind: 'speed' | 'regulation') {
         ? recordSpeedDecision(candidate, normativeRules.value, decisionNotes.value.speed)
         : recordRegulationDecision(candidate, normativeRules.value, decisionNotes.value.regulation)
     draft.value.decisionEvidence = updated.decisionEvidence
-    finish()
-    if (!error.value) status.value = 'Основания записаны в проект.'
+    if (finish() && !error.value) status.value = 'Основания записаны в проект.'
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Не удалось записать основания.'
   }
@@ -312,8 +320,11 @@ function markDirty(): void {
   if (!props.locked) dirty.value = true
 }
 
-function finish(event?: Event): void {
-  if (!props.locked) edits.finish(event)
+function finish(event?: Event): boolean {
+  if (props.locked) return false
+  editCancelled = false
+  edits.finish(event)
+  return !editCancelled
 }
 
 function discard(): void {

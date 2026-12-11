@@ -8,6 +8,7 @@ import { newSignDraft, savePlacement } from '../edit-placements'
 import { projectDraftSheet } from '../draft-sheet'
 import { importSchemeJson } from '../import'
 import { linkPu66Card } from '../link-pu66'
+import { placeTaperCones } from '../taper-cones'
 import { movePlacement } from '../placement-workspace'
 import {
   drawableWithoutImage,
@@ -87,6 +88,30 @@ describe('vector A4 sheet', () => {
     expect(drawableWithoutImage('1.25')).toBe(false)
   })
 
+  it.each([b33, b34])('draws each custom taper cone once on the shared sheet', (raw) => {
+    const original = importSchemeJson(raw).scheme
+    const base = { ...original, placements: [] }
+    const zone = base.parameters.workZones[base.template.code]!
+    const projected = projectDraftSheet(placeTaperCones(base, zone.taperMetres / 2))
+    const { L0, L1, Z1, E } = projected.anchors
+    for (const release of [false, true]) {
+      const nodes = flatten(drawSheet(projected, { ...options, release }).nodes)
+      const centres = nodes.flatMap((n) =>
+        n.t === 'symbol' && n.id === 'cone' && n.w === 12 ? [n.x + 6] : [],
+      )
+      expect(centres.filter((x) => x >= L0 && x <= L1).sort((a, b) => a - b)).toEqual([
+        L0,
+        (L0 + L1) / 2,
+        L1,
+      ])
+      if (base.template.code === 'b33')
+        expect(centres.filter((x) => x >= Z1 && x <= E).sort((a, b) => a - b)).toEqual([
+          Z1,
+          (Z1 + E) / 2,
+          E,
+        ])
+    }
+  })
   it('draws the road, the axis, cones along the taper and a dimension per part of the chain', () => {
     const drawing = drawSheet(projectDraftSheet(scheme()), options)
     const nodes = flatten(drawing.nodes)
