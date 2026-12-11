@@ -117,7 +117,7 @@ test('explicit association edits preserve metres, plate and drawing, undo togeth
   await fields.getByLabel('Точка отсчёта установки').selectOption('L0')
   await fields.getByLabel('Расстояние установки стойки, м').fill('50,5')
   await expect(page.getByRole('button', { name: 'Сохранить проект', exact: true })).toBeDisabled()
-  await page.getByLabel('Масштаб просмотра').focus()
+  await page.getByRole('combobox', { name: /Масштаб просмотра/ }).focus()
   await expect(page.getByRole('button', { name: 'Сохранить проект', exact: true })).toBeEnabled()
   await fields.screenshot({ path: testInfo.outputPath('manual-road-link.png') })
   await fields.getByLabel('Расстояние установки стойки, м').fill('55')
