@@ -7,7 +7,18 @@ import type { Scheme } from '../model'
 import { PROTOTYPE_RULES } from '../normative-rules'
 import { movePlacement } from '../placement-workspace'
 import { rebuildTemplatePlacements } from '../template-placements'
-import { autoRebuildTemplate, describeTemplateChanges, slotTitle } from '../template-rebuild'
+import { roadAutomationBasis } from '../road-automation-state'
+import { placeTaperCones, taperConeRow } from '../taper-cones'
+import { postCompositions } from '../template-placements'
+import { projectDraftSheet } from '../sheet'
+import {
+  hasDraftTemplate,
+  planTemplateRebuild,
+  previewTemplateRebuild,
+  autoRebuildTemplate,
+  describeTemplateChanges,
+  slotTitle,
+} from '../template-rebuild'
 
 type Mode = Scheme['parameters']['regulation']['mode']
 
@@ -256,5 +267,60 @@ describe('automatic rebuild of template objects on stage 2 edits (#106)', () => 
     ).toBe(
       'Типовые объекты проверены по новым параметрам: изменений нет. Ручные объекты сохранены.',
     )
+  })
+})
+
+describe('placement automation', () => {
+  it.each([
+    [18, 1],
+    [34, 2],
+  ])('places cones from measured length on front %i', (front, rows) => {
+    const scheme = example(front, 'out', 'two')
+    const note = newTextDraft()
+    if (note.kind !== 'element') throw new Error('Expected text')
+    note.text = 'Учебная пометка'
+    const withNote = savePlacement(scheme, note)
+    const placed = placeTaperCones(withNote, 4)
+    expect(placed.placements[0]).toEqual(withNote.placements[0])
+    expect(hasDraftTemplate(placed)).toBe(false)
+    expect(roadAutomationBasis(placed, [])).toBe(roadAutomationBasis(withNote, []))
+    expect(planTemplateRebuild(placed, PROTOTYPE_RULES).changes.staleSlots).toBe(0)
+    const sheet = projectDraftSheet(placed)
+    expect(sheet.coneRows).toEqual({ entry: true, exit: rows === 2 })
+    expect(placed.placements.filter(taperConeRow)).toHaveLength(4 * rows)
+    const xs = sheet.placements
+      .slice(1, 5)
+      .map((p) => (p.x + 6 - sheet.anchors.L0) / (sheet.anchors.L1 - sheet.anchors.L0))
+    for (const [i, fraction] of [0, 0.4, 0.8, 1].entries()) expect(xs[i]).toBeCloseTo(fraction)
+    const again = placeTaperCones(schemeSchema.parse(JSON.parse(JSON.stringify(placed))), 4)
+    expect(again).toEqual(placed)
+    const wider = placeTaperCones(again, 15)
+    expect(wider.placements.filter(taperConeRow)).toHaveLength(2 * rows)
+    expect(wider.nextPlacementId).toBe(placed.nextPlacementId)
+    for (const invalid of [0, -1, NaN, Infinity, 1e-10])
+      expect(() => placeTaperCones(placed, invalid)).toThrow()
+  })
+
+  it('uses the project speeds, yellow flag and narrowing direction', () => {
+    const { parameters } = example(18, 'out', 'two')
+    expect(postCompositions(parameters, 'left').map((x) => x.codes)).toEqual([
+      ['3.24_70_ж', '3.20_ж'],
+      ['1.20.2_ж', '3.24_ж'],
+    ])
+    expect(
+      postCompositions({ ...parameters, yellowTemporarySigns: false }, 'right')[1]!.codes,
+    ).toEqual(['1.20.3', '3.24'])
+  })
+
+  it('previews the same IDs it applies and preserves manually changed slots', () => {
+    const scheme = builtWithManualEdits(18, 'two')
+    const changed = { ...scheme, parameters: { ...scheme.parameters, yellowTemporarySigns: false } }
+    const plan = planTemplateRebuild(changed, PROTOTYPE_RULES)
+    const preview = previewTemplateRebuild(scheme, plan.scheme)
+    const right = scheme.placements.find((p) => p.templateSlot === 'post2:R:speed1')!
+    expect(preview).toContain('Изменить №' + right.id + ' первая ступень 3.24 справа')
+    const manual = scheme.placements.find((p) => p.templateSlot === 'post2:L:speed1')!
+    expect(preview).not.toContain('Изменить №' + manual.id + ' ')
+    expect(planTemplateRebuild(plan.scheme, PROTOTYPE_RULES).scheme).toBe(plan.scheme)
   })
 })

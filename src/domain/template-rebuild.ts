@@ -1,3 +1,4 @@
+import { isTaperCone } from './taper-cones'
 import { schemeSchema } from './project-schema'
 import type { Scheme } from './model'
 import type { NormativeRules } from './normative-rules'
@@ -98,10 +99,13 @@ function diff(before: readonly Placement[], after: readonly Placement[]) {
       [...now.keys()].filter((slot) => !old.has(slot)),
       now,
     ),
-    removed: titles(
-      [...old.keys()].filter((slot) => !now.has(slot)),
-      old,
-    ),
+    removed: [
+      ...before.filter((p) => p.generatedByTemplate && !p.templateSlot).map(slotTitle),
+      ...titles(
+        [...old.keys()].filter((slot) => !now.has(slot)),
+        old,
+      ),
+    ],
   }
 }
 
@@ -169,24 +173,11 @@ export function autoRebuildTemplate(
   next: Scheme,
   rules: NormativeRules,
 ): AutoRebuild {
-  if (!next.placements.some((placement) => placement.generatedByTemplate || placement.templateSlot))
-    return { kind: 'none' }
+  if (!hasDraftTemplate(next)) return { kind: 'none' }
   if (!templateInputsChanged(previous, next)) return { kind: 'none' }
   try {
-    const rebuilt = rebuildTemplatePlacements(next, rules)
-    const placements = keepSlotIds(next.placements, rebuilt.scheme.placements)
-    const changes: TemplateChanges = {
-      ...diff(next.placements, placements),
-      keptSlots: rebuilt.keptSlots,
-      staleSlots: rebuilt.staleSlots,
-    }
-    const objectsChanged = Boolean(
-      changes.changed.length || changes.added.length || changes.removed.length,
-    )
+    const { scheme, changes, objectsChanged } = planTemplateRebuild(next, rules)
     if (!objectsChanged && !changes.keptSlots && !changes.staleSlots) return { kind: 'none' }
-    // Повторная проверка схемы: номера объектов остаются уникальными.
-    // Если нужны только предупреждения о ручных правках, объекты и счётчик номеров прежние.
-    const scheme = objectsChanged ? schemeSchema.parse({ ...rebuilt.scheme, placements }) : next
     return { kind: 'rebuilt', scheme, changes, message: describeTemplateChanges(changes) }
   } catch (cause) {
     if (!(cause instanceof TemplateBuildError)) throw cause
@@ -195,4 +186,56 @@ export function autoRebuildTemplate(
       message: `Правки применены, но типовые объекты не перестроены и остались прежними: ${cause.message} После исправления соберите шаблон на этапе 3.`,
     }
   }
+}
+
+export function hasDraftTemplate(scheme: Scheme): boolean {
+  return scheme.placements.some((p) => p.generatedByTemplate || (p.templateSlot && !isTaperCone(p)))
+}
+
+/** Список, который видит составитель, и применяемая схема строятся по одному плану. */
+export function planTemplateRebuild(scheme: Scheme, rules: NormativeRules) {
+  const rebuilt = rebuildTemplatePlacements(scheme, rules)
+  const placements = keepSlotIds(scheme.placements, rebuilt.scheme.placements)
+  const changes: TemplateChanges = {
+    ...diff(scheme.placements, placements),
+    keptSlots: rebuilt.keptSlots,
+    staleSlots: rebuilt.staleSlots,
+  }
+  const objectsChanged = Boolean(
+    changes.changed.length || changes.added.length || changes.removed.length,
+  )
+  return {
+    scheme:
+      objectsChanged ||
+      rebuilt.scheme.template.projectionVersion !== scheme.template.projectionVersion
+        ? schemeSchema.parse({ ...rebuilt.scheme, placements })
+        : scheme,
+    changes,
+    objectsChanged,
+  }
+}
+
+export function previewTemplateRebuild(before: Scheme, after: Scheme): string {
+  const prior = new Map(before.placements.map((p) => [p.id, p]))
+  const next = new Set(after.placements.map((p) => p.id))
+  const label = (p: Placement) =>
+    '№' +
+    p.id +
+    ' ' +
+    slotTitle(p) +
+    (p.kind === 'sign-post' ? ' (' + p.signIds.join(', ') + ')' : '')
+  const lines: string[] = []
+  for (const p of after.placements) {
+    if (!p.generatedByTemplate) continue
+    const old = prior.get(p.id)
+    if (!old) lines.push('Добавить ' + label(p))
+    else if (content(old) !== content(p)) lines.push('Изменить ' + label(p))
+  }
+  for (const p of before.placements) if (!next.has(p.id)) lines.push('Убрать ' + label(p))
+  return [
+    'Предпросмотр пересборки шаблона',
+    ...(lines.length ? lines : ['Состав и положение объектов остаются прежними.']),
+    'Ручные объекты сохраняются.',
+    'Применить изменения?',
+  ].join('\n')
 }

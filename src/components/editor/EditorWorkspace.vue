@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TaperConeControls from '../TaperConeControls.vue'
 import HelpLink from '../HelpLink.vue'
 import { computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -277,6 +278,12 @@ function inspectRoadNode(id: number) {
             <button type="button" :disabled="editorDirty || localBusy" @click="pinCurrentSigns">
               Закрепить версии PNG
             </button>
+            <TaperConeControls
+              :key="imported.scheme.id"
+              :scheme="imported.scheme"
+              :locked="editorDirty || localBusy"
+              @apply="onProjectApplied"
+            />
             <p v-if="templateMessage" role="status">{{ templateMessage }}</p>
             <p v-if="templateError" class="error" role="alert">{{ templateError }}</p>
           </section>

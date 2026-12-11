@@ -1,3 +1,4 @@
+import { taperConeRow } from './taper-cones'
 import { roadSheetNotes } from './road-notes'
 import { branchInstallationCaption, type RoadSheet } from './project-road-geometry'
 import { decimalComma, decimalCommaInMeasures } from './number-format'
@@ -62,6 +63,7 @@ export type DraftSheet = {
   hourlyTraffic: string
   directions: { left: string; right: string }
   front: number
+  coneRows?: { entry: boolean; exit: boolean }
   taper: number
   buffer: number
   zoneLabels: { taper: string; buffer: string; work: string }
@@ -184,6 +186,10 @@ export function projectDraftSheet(
     hourlyTraffic: scheme.parameters.regulation.hourly,
     directions: { ...scheme.parameters.directions },
     front: zone.workMetres,
+    coneRows: {
+      entry: scheme.placements.some((p) => taperConeRow(p) === 'L0'),
+      exit: scheme.placements.some((p) => taperConeRow(p) === 'Z1'),
+    },
     taper: zone.taperMetres,
     buffer: zone.bufferMetres,
     zoneLabels: { ...zone.labels },

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { postCompositions } from '../domain/template-placements'
 import HelpLink from './HelpLink.vue'
 import { useFieldEdits, finishTextField, textControl } from '../composables/useFieldEdits'
 import FieldIssue from './FieldIssue.vue'
@@ -251,6 +252,13 @@ function createNew(kind: 'sign-post' | 'text' | 'reg' | 'car' | 'cone' | 'comple
 function discard(): void {
   draft.value = edits.refresh(originalDraft())
   status.value = ''
+}
+
+function setComposition(codes: string[]): void {
+  if (draft.value?.kind !== 'sign-post' || props.locked || !codes.length) return
+  draft.value.signCodes = codes.join(', ')
+  if (compound.value) markDirty()
+  else edits.finish()
 }
 
 function appendCode(code: string): void {
@@ -529,6 +537,26 @@ function restoreExcluded(id: number) {
               placeholder="Например, 1.25, 3.24_40_ж"
             />
           </label>
+          <fieldset>
+            <legend>Заменить состав стойки</legend>
+            <button
+              v-for="preset in postCompositions(
+                scheme.parameters,
+                draft.distanceMode === 'none'
+                  ? draft.side === 'down'
+                    ? 'left'
+                    : 'right'
+                  : draft.approach,
+              )"
+              :key="preset.title"
+              type="button"
+              :disabled="locked || !preset.codes.length"
+              @click="setComposition(preset.codes)"
+            >
+              {{ preset.title }} ·
+              {{ preset.codes.join(' + ') || 'Укажите целую скорость на этапе 2' }}
+            </button>
+          </fieldset>
           <div v-if="currentCodes.length" class="previews">
             <figure v-for="(code, index) in currentCodes" :key="`${index}-${code}`">
               <div v-if="!showable(code)" class="missing">Нет PNG в локальном каталоге</div>
