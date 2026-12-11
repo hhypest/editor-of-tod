@@ -154,7 +154,7 @@ const readiness = computed(() => report.value && stageReadiness(report.value))
     <div
       v-show="!setupOpen"
       class="app-layout"
-      :class="{ 'review-layout': activeView === 'review' }"
+      :class="{ 'sheet-layout': activeView === 'review' || activeView === 'objects' }"
     >
       <aside class="sidebar" aria-label="Этапы работы">
         <p class="sidebar-caption">{{ imported ? 'Схема · 4 этапа' : 'Начало работы' }}</p>
@@ -240,7 +240,11 @@ const readiness = computed(() => report.value && stageReadiness(report.value))
         />
       </div>
 
-      <aside v-show="activeView !== 'review'" class="preview" aria-label="Предпросмотр схемы">
+      <aside
+        v-show="activeView !== 'review' && activeView !== 'objects'"
+        class="preview"
+        aria-label="Предпросмотр схемы"
+      >
         <template v-if="imported && report">
           <div class="preview-heading">
             <strong>Лист схемы</strong

@@ -102,7 +102,7 @@ async function open(page: Page, scheme: Scheme) {
   await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()
 }
 async function apply(page: Page) {
-  await page.getByRole('button', { name: 'Применить объект', exact: true }).click()
+  await page.getByRole('button', { name: 'Сохранить привязку', exact: true }).click()
 }
 async function save(page: Page) {
   await page.getByRole('button', { name: 'Сохранить проект', exact: true }).click()
