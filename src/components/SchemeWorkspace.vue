@@ -20,7 +20,14 @@ import type { Scheme } from '../domain/model'
 import { figureDimensions } from '../domain/figure-dimensions'
 import { templateLabel } from '../domain/registry'
 import { useNormativeRules } from '../composables/useNormativeRules'
-import { projectDraftSheet, drawSheet, objectsOutside } from '../domain/sheet'
+import { canShiftDrawingX, snapMovement, separateSheetPosts } from '../presentation/sheet-editing'
+import {
+  projectDraftSheet,
+  drawSheet,
+  objectsOutside,
+  overlappingPosts,
+  sheetEditorGeometry,
+} from '../domain/sheet'
 import { branchInstallationCaption } from '../domain/project-road-geometry'
 import SheetPaper from './SheetPaper.vue'
 
@@ -28,6 +35,7 @@ type Placement = Scheme['placements'][number]
 type Drag = {
   id: number
   pointerId: number
+  free: boolean
   clientX: number
   clientY: number
   deltaX: number
@@ -113,26 +121,72 @@ const layout = computed(() => schemeLayout(props.scheme))
 const { rules } = useNormativeRules()
 const dimensions = computed(() => figureDimensions(props.scheme, rules.value))
 const guides = ['L0', 'L1', 'Z0', 'Z1', 'E', 'AX'] as const
+const options = computed(() =>
+  sheetOptions(
+    signSizes.value,
+    catalogSource.value,
+    props.localRevision,
+    props.modifiedSinceLocalSave,
+  ),
+)
+const baseSheet = computed(() => projectDraftSheet(props.scheme, rules.value))
+const editorGeometry = computed(() => sheetEditorGeometry(baseSheet.value, options.value))
+function render(scheme: Scheme) {
+  return drawSheet(projectDraftSheet(scheme, rules.value), options.value)
+}
+const snapped = computed(() => {
+  const move = drag.value
+  const placement = move && props.scheme.placements.find((p) => p.id === move.id)
+  if (!move || !placement) return { offset: { x: 0, y: 0 }, active: [] }
+  const delta = { x: move.deltaX, y: move.deltaY }
+  if (move.free) return { offset: delta, active: [] }
+  return snapMovement(
+    layout.value.coordinates(placement),
+    delta,
+    editorGeometry.value.guides,
+    zoom.value,
+    canShiftDrawingX(props.scheme, placement),
+  )
+})
 const displayedScheme = computed(() => {
   const move = drag.value
   if (!move || (!move.deltaX && !move.deltaY)) return props.scheme
   try {
-    return movePlacement(props.scheme, move.id, move.deltaX, move.deltaY)
+    return movePlacement(props.scheme, move.id, snapped.value.offset.x, snapped.value.offset.y)
   } catch {
     return props.scheme
   }
 })
 const drawing = computed(() =>
-  drawSheet(
-    projectDraftSheet(displayedScheme.value, rules.value),
-    sheetOptions(
-      signSizes.value,
-      catalogSource.value,
-      props.localRevision,
-      props.modifiedSinceLocalSave,
-    ),
-  ),
+  displayedScheme.value === props.scheme
+    ? editorGeometry.value.drawing
+    : render(displayedScheme.value),
 )
+const pairs = computed(() => overlappingPosts(drawing.value))
+const overlappingIds = computed(() => new Set(pairs.value.flat()))
+const outsideIds = computed(() => new Set(objectsOutside(drawing.value)))
+const separationMessage = ref('')
+watch(
+  () => props.scheme,
+  () => {
+    separationMessage.value = ''
+  },
+  { flush: 'sync' },
+)
+async function separatePosts() {
+  if (props.locked || drag.value || !pairs.value.length) return
+  const next = separateSheetPosts(
+    props.scheme,
+    editorGeometry.value.drawing,
+    editorGeometry.value.obstacles,
+    render,
+  )
+  if (next !== props.scheme) emit('apply', next)
+  await nextTick()
+  separationMessage.value = pairs.value.length
+    ? 'Для оставшихся стоек требуется ручное размещение.'
+    : 'Стойки разведены. Перемещения можно отменить одним действием.'
+}
 const targets = computed(() => {
   const placements = new Map(props.scheme.placements.map((p) => [p.id, p]))
   return drawing.value.objectBoxes.flatMap(({ id, box }) => {
@@ -140,7 +194,7 @@ const targets = computed(() => {
     return placement ? [{ placement, box }] : []
   })
 })
-const outsideCount = computed(() => objectsOutside(drawing.value).length)
+
 watch(
   () => [props.scheme, props.locked, zoom.value],
   () => {
@@ -155,6 +209,7 @@ function beginDrag(event: PointerEvent, placement: Placement): void {
   drag.value = {
     id: placement.id,
     pointerId: event.pointerId,
+    free: event.altKey,
     clientX: event.clientX,
     clientY: event.clientY,
     deltaX: 0,
@@ -165,6 +220,7 @@ function beginDrag(event: PointerEvent, placement: Placement): void {
 
 function updateDrag(event: PointerEvent): void {
   if (!drag.value || drag.value.pointerId !== event.pointerId) return
+  drag.value.free = event.altKey
   drag.value.deltaX = Math.round((event.clientX - drag.value.clientX) / zoom.value)
   drag.value.deltaY = Math.round((event.clientY - drag.value.clientY) / zoom.value)
 }
@@ -174,9 +230,10 @@ function finishDrag(event: PointerEvent): void {
   if (event.type === 'pointerup') updateDrag(event)
   const { id, deltaX, deltaY } = drag.value
   movedByPointer = Boolean(deltaX || deltaY)
+  const { x, y } = snapped.value.offset
   drag.value = null
   if (props.locked || event.type !== 'pointerup' || (!deltaX && !deltaY)) return
-  applyMovement(id, deltaX, deltaY)
+  if (x || y) applyMovement(id, x, y)
 }
 
 function applyMovement(id: number, deltaX: number, deltaY: number): void {
@@ -304,10 +361,6 @@ function nameFor(placement: Placement): string {
     <p v-if="catalogUnavailable" class="hint" role="status">
       Локальный каталог знаков недоступен; на местах изображений показаны коды.
     </p>
-    <p v-if="outsideCount" class="hint" role="status">
-      За пределами области: {{ outsideCount }}. Координаты сохранены; объект доступен в списке и
-      форме свойств.
-    </p>
     <div v-if="drawing.roadProblems?.length" class="notice" data-road-problems>
       <p>Замечания к рисунку примыканий:</p>
       <ul>
@@ -359,8 +412,19 @@ function nameFor(placement: Placement): string {
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
+    <div class="drawing-actions">
+      <button type="button" :disabled="locked || !!drag || !pairs.length" @click="separatePosts">
+        Развести стойки
+      </button>
+      <span>Удерживайте Alt для переноса без привязки к линиям.</span>
+    </div>
     <div class="sheet-editor">
-      <div ref="sheetViewport" class="scroll" aria-label="Редактирование листа A4">
+      <div
+        ref="sheetViewport"
+        :data-outside="outsideIds.size || undefined"
+        class="scroll"
+        aria-label="Редактирование листа A4"
+      >
         <div
           class="viewport"
           :style="{ width: `${WORKSPACE_WIDTH * zoom}px`, height: `${WORKSPACE_HEIGHT * zoom}px` }"
@@ -380,6 +444,22 @@ function nameFor(placement: Placement): string {
               :sign-url="signUrl"
               @image-error="imageFailed"
             />
+            <svg
+              v-if="snapped.active.length && displayedScheme !== scheme"
+              class="snap-guides"
+              aria-hidden="true"
+              :viewBox="`0 0 ${WORKSPACE_WIDTH} ${WORKSPACE_HEIGHT}`"
+            >
+              <line
+                v-for="line in snapped.active"
+                :key="line.axis"
+                :data-snap-guide="line.label"
+                :x1="line.axis === 'x' ? line.value : line.start"
+                :x2="line.axis === 'x' ? line.value : line.end"
+                :y1="line.axis === 'y' ? line.value : line.start"
+                :y2="line.axis === 'y' ? line.value : line.end"
+              />
+            </svg>
             <button
               v-for="{ placement, box } in targets"
               :key="placement.id"
@@ -392,6 +472,9 @@ function nameFor(placement: Placement): string {
                 height: Math.max(1, box[3]) + 'px',
               }"
               :data-placement-id="placement.id"
+              :data-sheet-conflict="
+                overlappingIds.has(placement.id) || outsideIds.has(placement.id) || undefined
+              "
               :aria-label="nameFor(placement)"
               :data-branch-post="layout.branch(placement.id)?.nodeId"
               :aria-pressed="selectedId === placement.id"
@@ -428,6 +511,15 @@ function nameFor(placement: Placement): string {
       <aside ref="inspector" class="inspector" aria-label="Свойства и действия с объектами">
         <slot />
       </aside>
+    </div>
+    <div class="drawing-feedback" aria-live="polite">
+      <span v-if="pairs.length" data-sheet-overlaps
+        >Перекрываются стойки № {{ [...overlappingIds].join(', ') }}.</span
+      >
+      <span v-if="outsideIds.size" data-sheet-outside
+        >За границей листа объекты № {{ [...outsideIds].join(', ') }}.</span
+      >
+      <span>{{ separationMessage }}</span>
     </div>
     <slot name="proposals" />
   </section>
@@ -559,6 +651,47 @@ select {
   outline: 3px solid #1662ba;
   outline-offset: 2px;
   z-index: 1;
+}
+.drawing-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.6rem;
+}
+.drawing-feedback {
+  min-height: 2.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-danger-text);
+}
+.snap-guides {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.snap-guides line {
+  stroke: #08665c;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+.scroll[data-outside] {
+  box-shadow:
+    inset 0 0 0 2px var(--color-danger-text),
+    0 0 0 2px var(--color-danger-text);
+}
+.placement[data-sheet-conflict]:focus-visible {
+  box-shadow: inset 0 0 0 2px #1662ba;
+}
+.placement[data-sheet-conflict] {
+  outline: 3px dashed #aa2031;
+  outline-offset: 1px;
+  background: rgba(200, 24, 42, 0.14);
 }
 .placement:active {
   cursor: grabbing;

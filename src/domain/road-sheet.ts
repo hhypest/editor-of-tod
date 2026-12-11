@@ -1,5 +1,11 @@
 import type { RoadSheet, RoadSheetNode } from './project-road-geometry'
-import { SHEET_WIDTH as WIDTH, SHEET_HEIGHT } from './sheet-space'
+import {
+  SHEET_WIDTH as WIDTH,
+  SHEET_HEIGHT,
+  ROAD_TOP as TOP,
+  ROAD_BOTTOM as BOTTOM,
+  type SheetGuide,
+} from './sheet-space'
 import type { SheetNode } from './sheet-nodes'
 import { decimalComma } from './number-format'
 import { textWidth, wrapText } from './sheet-text'
@@ -14,8 +20,6 @@ export type RoadSheetProblem = {
 export type RoadNodeBox = { id: number; branch: Box; caption: Box }
 
 // Conditional drawing units only. These widths/lengths are not physical dimensions or rules.
-const TOP = 380
-const BOTTOM = 540
 const BRANCH_TOP = 276
 const BRANCH_BOTTOM = 650
 
@@ -28,8 +32,16 @@ export function drawRoadSheet(sheet: RoadSheet): {
   nodes: SheetNode[]
   boxes: RoadNodeBox[]
   problems: RoadSheetProblem[]
+  edges: SheetGuide[]
 } {
   const nodes: SheetNode[] = []
+  const edges: SheetGuide[] = []
+  function edge(axis: 'x' | 'y', value: number, start: number, end: number): SheetNode {
+    edges.push({ axis, value, start, end, label: 'Кромка проезжей части' })
+    return axis === 'y'
+      ? { t: 'line', x1: start, y1: value, x2: end, y2: value, stroke: '#fff', sw: 3 }
+      : { t: 'line', x1: value, y1: start, x2: value, y2: end, stroke: '#fff', sw: 3 }
+  }
   const boxes: RoadNodeBox[] = []
   const problems: RoadSheetProblem[] = []
   const problemKeys = new Set<string>()
@@ -77,21 +89,11 @@ export function drawRoadSheet(sheet: RoadSheet): {
       .sort((a, b) => a[0] - b[0])
     let cursor = laneStart
     for (const [left, right] of gaps) {
-      if (left > cursor)
-        nodes.push({
-          t: 'line',
-          x1: cursor,
-          y1: y,
-          x2: Math.min(left, laneEnd),
-          y2: y,
-          stroke: '#fff',
-          sw: 3,
-        })
+      if (left > cursor) nodes.push(edge('y', y, cursor, Math.min(left, laneEnd)))
       cursor = Math.max(cursor, right)
       if (cursor >= laneEnd) break
     }
-    if (cursor < laneEnd)
-      nodes.push({ t: 'line', x1: cursor, y1: y, x2: laneEnd, y2: y, stroke: '#fff', sw: 3 })
+    if (cursor < laneEnd) nodes.push(edge('y', y, cursor, laneEnd))
   }
   nodes.push({
     t: 'line',
@@ -130,24 +132,8 @@ export function drawRoadSheet(sheet: RoadSheet): {
       children.push(
         { t: 'rect', x: x - half, y, w: half * 2, h: bottom - y, fill: '#e7e7e7' },
         { t: 'rect', x: x - laneHalf, y, w: laneHalf * 2, h: bottom - y, fill: '#bdbdbd' },
-        {
-          t: 'line',
-          x1: x - laneHalf + 1.5,
-          y1: y,
-          x2: x - laneHalf + 1.5,
-          y2: bottom,
-          stroke: '#fff',
-          sw: 3,
-        },
-        {
-          t: 'line',
-          x1: x + laneHalf - 1.5,
-          y1: y,
-          x2: x + laneHalf - 1.5,
-          y2: bottom,
-          stroke: '#fff',
-          sw: 3,
-        },
+        edge('x', x - laneHalf + 1.5, y, bottom),
+        edge('x', x + laneHalf - 1.5, y, bottom),
         {
           t: 'text',
           x,
@@ -316,7 +302,7 @@ export function drawRoadSheet(sheet: RoadSheet): {
       message:
         'Показаны первые 100 замечаний к примыканиям. Исправьте их; остальные будут показаны после пересчёта.',
     })
-  return { nodes, boxes, problems }
+  return { nodes, boxes, problems, edges }
 }
 
 /** Layout conflicts only, not normative conclusions. Preserved objects are never relocated/deleted. */

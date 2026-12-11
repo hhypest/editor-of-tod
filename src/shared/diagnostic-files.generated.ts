@@ -333,6 +333,7 @@ export const diagnosticProgramFiles = [
   'src/presentation/review/map-review-target.ts',
   'src/presentation/review/stage-readiness.ts',
   'src/presentation/scheme-form.ts',
+  'src/presentation/sheet-editing.ts',
   'src/presentation/sheet-options.ts',
   'src/presentation/sign-documents.ts',
   'src/presentation/sign-names.ts',
