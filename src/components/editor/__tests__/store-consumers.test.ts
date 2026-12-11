@@ -75,6 +75,7 @@ vi.mock('../../Pu66Lifecycle.vue', () => ({ default: leaves.component('Pu66Lifec
 vi.mock('../../Pu66Linker.vue', () => ({ default: leaves.component('Pu66Linker') }))
 vi.mock('../../TemplateChoice.vue', () => ({ default: leaves.component('TemplateChoice') }))
 vi.mock('../../SchemeWorkspace.vue', () => ({ default: leaves.component('SchemeWorkspace') }))
+vi.mock('../../SheetLayersPanel.vue', () => ({ default: leaves.component('SheetLayersPanel') }))
 vi.mock('../../TaperConeControls.vue', () => ({ default: leaves.component('TaperConeControls') }))
 vi.mock('../../PlacementEditor.vue', () => ({ default: leaves.component('PlacementEditor') }))
 vi.mock('../../RoadNodeEditor.vue', () => ({ default: leaves.component('RoadNodeEditor') }))

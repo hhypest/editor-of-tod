@@ -5,6 +5,7 @@ import { schemeSchema } from '../project-schema'
 import { schemeV13Schema } from '../formats/frozen/project-v13'
 import {
   removePlacement,
+  removePlacements,
   restoreRoadPlacement,
   newSignDraft,
   savePlacement,
@@ -21,6 +22,22 @@ const options = { signSizes: new Map(), catalogLabel: '', revisionLabel: '' }
 const example = () => importSchemeJson(raw).scheme
 
 describe('reversible road-post exclusion, v14', () => {
+  it('excludes a group atomically and restores its original order', () => {
+    const scheme = example()
+    const first = scheme.placements[0]!
+    const link = scheme.roadLayout.links[0]!
+    const id = scheme.nextPlacementId
+    scheme.placements.push({ ...first, id })
+    scheme.roadLayout.links.push({ ...link, placementId: id })
+    scheme.nextPlacementId++
+    expect(() => removePlacements(scheme, [first.id, id + 1])).toThrow()
+    const excluded = removePlacements(scheme, [id, first.id])
+    expect(excluded.roadObjectExclusions?.objects.map((item) => item.post.id)).toEqual([
+      first.id,
+      id,
+    ])
+    expect(restoreRoadPlacement(restoreRoadPlacement(excluded, id), first.id)).toEqual(scheme)
+  })
   it('freezes v13 and changes only the envelope when opening an old project', () => {
     const old = schemeV13Schema.parse(JSON.parse(raw)),
       current = example()

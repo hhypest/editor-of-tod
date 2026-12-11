@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { postCompositions } from '../domain/template-placements'
+import { layerEditable, placementLayer, type SheetLayers } from '../presentation/sheet-layers'
 import HelpLink from './HelpLink.vue'
 import { useFieldEdits, finishTextField, textControl } from '../composables/useFieldEdits'
 import FieldIssue from './FieldIssue.vue'
@@ -38,6 +39,7 @@ import {
 const props = defineProps<{
   scheme: Scheme
   locked?: boolean
+  layers?: SheetLayers
   selectedPlacementId: number | null
   recovery?: { placement: PlacementDraft | null } | null
 }>()
@@ -47,6 +49,11 @@ const emit = defineEmits<{
   select: [id: number | null]
   draft: [value: PlacementDraft | null]
 }>()
+function visibleObject(p: Scheme['placements'][number]) {
+  const layer = placementLayer(p)
+  return !layer || props.layers?.[layer].visible !== false
+}
+const visibleObjects = computed(() => props.scheme.placements.filter(visibleObject))
 const selectedId = ref<number | null>(props.selectedPlacementId)
 const detached = computed(() =>
   props.scheme.roadLayout.detached?.find((item) => item.placementId === selectedId.value),
@@ -61,6 +68,9 @@ const initialPlacement = props.scheme.placements.find(
 )
 const draft = ref<PlacementDraft | null>(
   initialPlacement ? createPlacementDraft(initialPlacement, props.scheme.roadLayout) : null,
+)
+const draftEditable = computed(
+  () => !draft.value || layerEditable(props.layers, placementLayer(draft.value)),
 )
 const dirty = ref(false)
 // Creating an object and assigning its node, branch and installation form a single operation.
@@ -130,7 +140,7 @@ watch(
   (scheme) => {
     const selected =
       scheme.placements.find((placement) => placement.id === selectedId.value) ??
-      scheme.placements[0]
+      visibleObjects.value[0]
     selectedId.value = selected?.id ?? null
     if (selectedId.value !== props.selectedPlacementId) emit('select', selectedId.value)
     draft.value = edits.refresh(originalDraft())
@@ -353,10 +363,18 @@ function restoreExcluded(id: number) {
     </p>
     <p v-if="locked" class="hint" role="status">Завершите или отмените ввод в открытой форме.</p>
     <div class="actions">
-      <button type="button" :disabled="blocked || locked" @click="createNew('sign-post')">
+      <button
+        type="button"
+        :disabled="blocked || locked || !layerEditable(layers, 'signs')"
+        @click="createNew('sign-post')"
+      >
         Добавить стойку
       </button>
-      <button type="button" :disabled="blocked || locked" @click="createNew('text')">
+      <button
+        type="button"
+        :disabled="blocked || locked || !layerEditable(layers, 'notes')"
+        @click="createNew('text')"
+      >
         Добавить надпись
       </button>
       <button type="button" :disabled="blocked || locked" @click="createNew('reg')">
@@ -365,7 +383,11 @@ function restoreExcluded(id: number) {
       <button type="button" :disabled="blocked || locked" @click="createNew('car')">
         Добавить машину прикрытия
       </button>
-      <button type="button" :disabled="blocked || locked" @click="createNew('cone')">
+      <button
+        type="button"
+        :disabled="blocked || locked || !layerEditable(layers, 'cones')"
+        @click="createNew('cone')"
+      >
         Добавить конус
       </button>
       <button type="button" :disabled="blocked || locked" @click="createNew('pit')">
@@ -378,9 +400,9 @@ function restoreExcluded(id: number) {
 
     <div class="workspace">
       <nav aria-label="Объекты открытого проекта" class="object-list">
-        <p v-if="!scheme.placements.length" class="hint">Объектов пока нет.</p>
+        <p v-if="!visibleObjects.length" class="hint">Объектов пока нет.</p>
         <button
-          v-for="item in scheme.placements"
+          v-for="item in visibleObjects"
           :key="item.id"
           type="button"
           :data-placement-choice="item.id"
@@ -392,8 +414,11 @@ function restoreExcluded(id: number) {
         </button>
       </nav>
 
+      <p v-if="draft && !draftEditable" role="status">
+        Для правки объекта покажите и разблокируйте его слой.
+      </p>
       <form
-        v-if="draft"
+        v-if="draft && draftEditable"
         class="properties"
         :inert="locked"
         @submit.prevent="compound && !locked && edits.finish(undefined, false)"
@@ -656,7 +681,7 @@ function restoreExcluded(id: number) {
     <p v-if="!draft && error" class="error" role="alert">{{ error }}</p>
     <ExcludedRoadPosts
       :exclusions="scheme.roadObjectExclusions"
-      :locked="Boolean(locked || blocked)"
+      :locked="Boolean(locked || blocked || !layerEditable(layers, 'signs'))"
       @restore="restoreExcluded"
     />
   </section>

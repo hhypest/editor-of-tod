@@ -46,7 +46,11 @@ export function useTemplateActions(
    * Правки этапа 2: если шаблон уже собран и изменились параметры раскладки, типовые объекты
    * перестраиваются в том же действии истории (П5, issue #106). Ручные объекты не трогаются.
    */
-  function onDetailsApplied(scheme: Scheme, cancelled?: () => void): void {
+  function onDetailsApplied(
+    scheme: Scheme,
+    cancelled?: () => void,
+    blockedLayer?: (next: Scheme) => string | undefined,
+  ): void {
     if (!imported.value) return
     let edit: ReturnType<typeof prepareTemplateEdit>
     try {
@@ -66,6 +70,16 @@ export function useTemplateActions(
         error:
           'Правки применены, но типовые объекты не перестроены и остались прежними. Соберите шаблон на этапе 3.',
       }
+    }
+    const layer = blockedLayer?.(edit.scheme)
+    if (layer) {
+      cancelled?.()
+      templateError.value =
+        'Правка затрагивает заблокированный слой «' +
+        layer +
+        '». Разблокируйте его на этапе «Знаки и объекты».'
+      templateMessage.value = ''
+      return
     }
     if (
       edit.message &&

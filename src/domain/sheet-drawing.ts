@@ -55,6 +55,8 @@ export type SheetDrawing = {
 }
 
 export type SheetOptions = {
+  /** Добавить к узлам рабочего листа метки для переключателей видимости. */
+  editorLayers?: boolean
   /** Размеры PNG активного каталога по коду; без записи знак рисуется квадратом. */
   signSizes: ReadonlyMap<string, SignSize>
   /** Строка источника изображений знаков для условных обозначений. */
@@ -491,6 +493,8 @@ export function sheetEditorGeometry(sheet: DraftSheet, options: SheetOptions) {
 }
 
 function sheetGeometry(sheet: DraftSheet, options: SheetOptions) {
+  const layer = (name: NonNullable<SheetNode['editorLayer']>) =>
+    options.editorLayers ? { editorLayer: name } : undefined
   const available = new Set(options.signSizes.keys())
   const nodes: SheetNode[] = []
   const overflow: string[] = []
@@ -630,10 +634,18 @@ function sheetGeometry(sheet: DraftSheet, options: SheetOptions) {
   )
     overflow.push('Направление справа')
   if (sheet.directions.left.trim() && tee?.position.approach !== 'left')
-    nodes.push({ t: 'text', x: 10, y: 372, text: `← ${sheet.directions.left.trim()}`, size: 14 })
+    nodes.push({
+      t: 'text',
+      ...layer('notes'),
+      x: 10,
+      y: 372,
+      text: `← ${sheet.directions.left.trim()}`,
+      size: 14,
+    })
   if (sheet.directions.right.trim() && tee?.position.approach !== 'right')
     nodes.push({
       t: 'text',
+      ...layer('notes'),
       x: SHEET_WIDTH - 10,
       y: 560,
       text: `${sheet.directions.right.trim()} →`,
@@ -680,7 +692,15 @@ function sheetGeometry(sheet: DraftSheet, options: SheetOptions) {
   cones
     .sort((a, b) => a[1] - b[1])
     .forEach(([cx, cy]) =>
-      nodes.push({ t: 'symbol', id: 'cone', x: cx - 6, y: cy - 6.5, w: 12, h: 13.6 }),
+      nodes.push({
+        t: 'symbol',
+        id: 'cone',
+        ...layer('cones'),
+        x: cx - 6,
+        y: cy - 6.5,
+        w: 12,
+        h: 13.6,
+      }),
     )
 
   // Ось переезда, подписи и ширина проезжей части из закреплённой карточки.
@@ -688,7 +708,16 @@ function sheetGeometry(sheet: DraftSheet, options: SheetOptions) {
   nodes.push({ t: 'rect', x: AX - 1.5, y: 370, w: 3, h: 180, fill: '#111' })
   const addAxisLabel = (x: number, text: string) => {
     const length = textWidth(text, 12.5)
-    nodes.push({ t: 'text', x, y: 368, text, size: 12.5, anchor: 'start', rotate: -90 })
+    nodes.push({
+      t: 'text',
+      ...layer('notes'),
+      x,
+      y: 368,
+      text,
+      size: 12.5,
+      anchor: 'start',
+      rotate: -90,
+    })
     annotations.push([x - 13, 368 - length, 17, length])
   }
   addAxisLabel(AX - 10, 'ось ж/д переезда')
@@ -704,6 +733,7 @@ function sheetGeometry(sheet: DraftSheet, options: SheetOptions) {
       t: 'text',
       x: AX + 25,
       y: 432,
+      ...layer('dimensions'),
       text: `ширина проезжей части ${width} м`,
       size: 14,
     })
@@ -714,7 +744,15 @@ function sheetGeometry(sheet: DraftSheet, options: SheetOptions) {
     ...sheet.dimensionChain.map((part) => part.endX),
   ]
   edges.forEach((x) => {
-    nodes.push({ t: 'line', x1: x, y1: CARRIAGEWAY_BOTTOM, x2: x, y2: 735, sw: 1.3 })
+    nodes.push({
+      t: 'line',
+      ...layer('dimensions'),
+      x1: x,
+      y1: CARRIAGEWAY_BOTTOM,
+      x2: x,
+      y2: 735,
+      sw: 1.3,
+    })
     annotations.push([x - 1, CARRIAGEWAY_BOTTOM, 2, 735 - CARRIAGEWAY_BOTTOM])
   })
   sheet.dimensionChain.forEach((part) => {
@@ -722,6 +760,7 @@ function sheetGeometry(sheet: DraftSheet, options: SheetOptions) {
     nodes.push(
       {
         t: 'line',
+        ...layer('dimensions'),
         x1: part.startX + 1,
         y1: DIMENSION_Y,
         x2: part.endX - 1,
@@ -731,6 +770,7 @@ function sheetGeometry(sheet: DraftSheet, options: SheetOptions) {
       },
       {
         t: 'text',
+        ...layer('dimensions'),
         x: (part.startX + part.endX) / 2,
         y: DIMENSION_Y - 8,
         text: metres(part.enteredMetres),

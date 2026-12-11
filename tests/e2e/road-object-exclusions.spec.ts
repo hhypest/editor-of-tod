@@ -92,6 +92,13 @@ test('exclusion saves the complete branch post and image pins; explicit restorat
 }) => {
   const scheme = project()
   await open(page, scheme)
+  const branchPost = page.locator('[data-placement-id="1"]')
+  await branchPost.press('Delete')
+  await expect(branchPost).toHaveCount(0)
+  await expect(page.locator('[data-excluded-post="1"]')).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await expect(branchPost).toHaveCount(1)
+  await branchPost.press('Enter')
   await page.getByRole('button', { name: 'Исключить стойку', exact: true }).click()
   await expect(page.locator('[data-branch-post]')).toHaveCount(0)
   await expect(page.locator('[data-excluded-post="1"]')).toContainText('9.99')

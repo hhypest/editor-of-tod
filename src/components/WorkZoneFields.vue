@@ -18,7 +18,7 @@ function addZone() {
 }
 </script>
 <template>
-  <div>
+  <fieldset :disabled="locked">
     <HelpLink section="stage-geometry" />
     <h3>Зона {{ templateLabel(code) }}</h3>
     <button v-if="!zone" type="button" :disabled="locked" @click="addZone">
@@ -73,7 +73,7 @@ function addZone() {
       /></label>
     </div>
     <slot />
-  </div>
+  </fieldset>
 </template>
 <style scoped src="../styles/scheme-details-fields.css" />
 <style scoped>

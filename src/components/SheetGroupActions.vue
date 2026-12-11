@@ -8,11 +8,11 @@ import {
 } from '../domain/placement-groups'
 import { placementTitle } from '../domain/placement-labels'
 import UiButton from './UiButton.vue'
-const props = defineProps<{ scheme: Scheme; locked: boolean }>()
+const props = defineProps<{ scheme: Scheme; locked: boolean; choices?: Scheme['placements'] }>()
 const ids = defineModel<number[] | null>({ required: true })
 const emit = defineEmits<{ apply: [scheme: Scheme] }>()
 const selected = computed(() => {
-  const byId = new Map(props.scheme.placements.map((p) => [p.id, p]))
+  const byId = new Map((props.choices ?? props.scheme.placements).map((p) => [p.id, p]))
   return (ids.value ?? []).flatMap((id) => byId.get(id) ?? [])
 })
 const mirrorProblem = computed(() => groupActionProblem(props.scheme, selected.value, 'opposite'))
@@ -30,7 +30,7 @@ function toggle(id: number) {
   ids.value = current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
 }
 async function run(action: GroupAction) {
-  if (props.locked || ids.value === null) return
+  if (props.locked || ids.value === null || ids.value.length !== selected.value.length) return
   try {
     const next = applyPlacementGroup(props.scheme, ids.value, action)
     if (next === props.scheme) {
@@ -65,7 +65,7 @@ async function run(action: GroupAction) {
       <details>
         <summary>Выбрать из списка</summary>
         <div class="choices">
-          <label v-for="p in scheme.placements" :key="p.id">
+          <label v-for="p in choices ?? scheme.placements" :key="p.id">
             <input
               type="checkbox"
               :checked="ids.includes(p.id)"

@@ -372,17 +372,27 @@ export function savePlacement(
 }
 
 export function removePlacement(scheme: Scheme, id: number): Scheme {
-  const post = scheme.placements.find((placement) => placement.id === id)
-  if (!post) {
-    throw new PlacementEditError(`Объект ${id} не найден.`)
-  }
-  const link = scheme.roadLayout.links.find((item) => item.placementId === id)
+  return removePlacements(scheme, [id])
+}
+
+/** Preserve every linked post and its original order before validating the complete selection. */
+export function removePlacements(scheme: Scheme, ids: readonly number[]): Scheme {
+  if (!ids.length) return scheme
+  const selected = new Set(ids)
+  const present = new Set(scheme.placements.map((p) => p.id))
+  for (const id of selected)
+    if (!present.has(id)) throw new PlacementEditError(`Объект ${id} не найден.`)
+  const links = new Map(scheme.roadLayout.links.map((link) => [link.placementId, link]))
+  const excluded = scheme.placements.flatMap((post) => {
+    const link = links.get(post.id)
+    return selected.has(post.id) && post.kind === 'sign-post' && link ? [{ post, link }] : []
+  })
   return checked({
     ...scheme,
-    ...(post.kind === 'sign-post' && link
+    ...(excluded.length
       ? {
           roadObjectExclusions: {
-            objects: [...(scheme.roadObjectExclusions?.objects ?? []), { post, link }],
+            objects: [...(scheme.roadObjectExclusions?.objects ?? []), ...excluded],
             placementOrder: retainedOrder(
               scheme.roadObjectExclusions?.placementOrder,
               scheme.placements.map((item) => item.id),
@@ -396,10 +406,10 @@ export function removePlacement(scheme: Scheme, id: number): Scheme {
           },
         }
       : {}),
-    placements: scheme.placements.filter((placement) => placement.id !== id),
+    placements: scheme.placements.filter((placement) => !selected.has(placement.id)),
     roadLayout: {
       ...scheme.roadLayout,
-      links: scheme.roadLayout.links.filter((link) => link.placementId !== id),
+      links: scheme.roadLayout.links.filter((link) => !selected.has(link.placementId)),
     },
   })
 }

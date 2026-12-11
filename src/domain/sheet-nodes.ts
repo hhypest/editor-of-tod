@@ -1,4 +1,4 @@
-export type SheetNode =
+export type SheetNode = { editorLayer?: 'dimensions' | 'cones' | 'notes' } & (
   | {
       t: 'rect'
       x: number
@@ -47,3 +47,4 @@ export type SheetNode =
       box?: [number, number, number, number]
       children: SheetNode[]
     }
+)

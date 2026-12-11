@@ -48,6 +48,7 @@ import { schemeSettlementSuggestion } from '../domain/settlement-suggestion'
 const props = defineProps<{
   scheme: Scheme
   locked?: boolean
+  dimensionsLocked?: boolean
   mode?: 'source' | 'geometry' | 'title'
   recovery?: { details: SchemeDetailsDraft | null } | null
   /** Итог перестройки типовых объектов после применения правок (issue #106). */
@@ -415,19 +416,31 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
             правиле. Смена варианта сохраняет объекты и снимает отметки проверки; шаблон соберите
             заново на этапе 3.
           </p>
-          <button type="button" :disabled="locked || blocked" @click="switchTemplate">
+          <button
+            type="button"
+            :disabled="locked || blocked || dimensionsLocked"
+            @click="switchTemplate"
+          >
             Сменить вариант на {{ templateLabel(front.ruleTemplate) }}
           </button>
           <p v-if="dirty" class="hint">Завершите или отмените ввод поля.</p>
         </div>
         <div v-if="front.canSwitchToPartial" class="hint">
-          <button type="button" :disabled="locked || blocked" @click="switchPartial">
+          <button
+            type="button"
+            :disabled="locked || blocked || dimensionsLocked"
+            @click="switchPartial"
+          >
             Выбрать Б.34 с частичным фронтом
           </button>
           <p v-if="dirty">Завершите или отмените ввод поля.</p>
         </div>
         <div v-if="front.canSwitchToSolid" class="hint">
-          <button type="button" :disabled="locked || blocked" @click="switchSolid">
+          <button
+            type="button"
+            :disabled="locked || blocked || dimensionsLocked"
+            @click="switchSolid"
+          >
             Выбрать Б.33 со сплошным фронтом
           </button>
           <p v-if="dirty">Завершите или отмените ввод поля.</p>
@@ -435,7 +448,7 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
         <button
           v-if="(frontLimit(scheme) ?? 0) > 0"
           type="button"
-          :disabled="locked"
+          :disabled="locked || dimensionsLocked"
           @click="usePu66Front"
         >
           Взять фронт из п. 8 ПУ-66
@@ -596,12 +609,15 @@ function validateDraft(value: SchemeDetailsDraft): Scheme {
           @hourly="useHourly"
           @typesize="useTypesize"
         />
+        <p v-if="dimensionsLocked" role="status">
+          Слой «Размеры» заблокирован. Разблокируйте его в разделе «Знаки и объекты».
+        </p>
         <WorkZoneFields
           v-for="code in zoneCodes"
           :key="code"
           :code="code"
           v-model="draft.parameters.workZones[code]"
-          :locked="locked"
+          :locked="locked || dimensionsLocked"
           @edited="finish"
           @manual-front="manualFront"
         >

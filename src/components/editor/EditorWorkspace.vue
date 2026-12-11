@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import TaperConeControls from '../TaperConeControls.vue'
 import HelpLink from '../HelpLink.vue'
-import { computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import SheetLayersPanel from '../SheetLayersPanel.vue'
+import {
+  initialSheetLayers,
+  layerEditable,
+  lockedLayerChange,
+} from '../../presentation/sheet-layers'
+import { ref, watch, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectDocumentStore } from '../../stores/project-document'
 import { useProjectSessionUiStore } from '../../stores/project-session-ui'
@@ -81,6 +87,22 @@ const detailsMode = computed<'source' | 'geometry' | 'title'>(() =>
   activeView.value === 'source' ? 'source' : activeView.value === 'geometry' ? 'geometry' : 'title',
 )
 const activeStage = computed(() => editorStages.find((stage) => stage === activeView.value))
+const layers = ref(initialSheetLayers())
+watch(
+  () => imported.value?.scheme.id,
+  () => {
+    layers.value = initialSheetLayers()
+  },
+)
+const signsEditable = computed(() => layerEditable(layers.value, 'signs'))
+const conesEditable = computed(() => layerEditable(layers.value, 'cones'))
+function applyDetails(scheme: Parameters<typeof onDetailsApplied>[0], cancelled?: () => void) {
+  if (Object.values(layers.value).some((layer) => layer.locked) && imported.value) {
+    const before = imported.value.scheme
+    onDetailsApplied(scheme, cancelled, (next) => lockedLayerChange(before, next, layers.value))
+  } else if (cancelled) onDetailsApplied(scheme, cancelled)
+  else onDetailsApplied(scheme)
+}
 const inProject = computed(() => !!activeStage.value)
 function historyKey(event: KeyboardEvent) {
   if (
@@ -255,6 +277,7 @@ function inspectRoadNode(id: number) {
         class="module"
         :scheme="imported.scheme"
         :selected-id="selectedPlacementId"
+        :layers="layers"
         :locked="editorDirty || localBusy"
         @apply="onProjectApplied"
         @select="selectedPlacementId = $event"
@@ -263,6 +286,7 @@ function inspectRoadNode(id: number) {
         @select-road-node="selectedRoadNodeId = $event"
       >
         <template #setup>
+          <SheetLayersPanel v-model="layers" :disabled="editorDirty || localBusy" />
           <section class="module" aria-label="Черновая расстановка">
             <HelpLink section="stage-objects" />
             <h2>Черновая расстановка по Б.33/Б.34</h2>
@@ -272,7 +296,11 @@ function inspectRoadNode(id: number) {
               дороги и применимость каждого знака. Повторная сборка заменит только объекты шаблона,
               ручные правки останутся.
             </p>
-            <button type="button" :disabled="editorDirty || localBusy" @click="buildDraftTemplate">
+            <button
+              type="button"
+              :disabled="editorDirty || localBusy || !signsEditable"
+              @click="buildDraftTemplate"
+            >
               Собрать черновой шаблон
             </button>
             <button type="button" :disabled="editorDirty || localBusy" @click="pinCurrentSigns">
@@ -281,7 +309,7 @@ function inspectRoadNode(id: number) {
             <TaperConeControls
               :key="imported.scheme.id"
               :scheme="imported.scheme"
-              :locked="editorDirty || localBusy"
+              :locked="editorDirty || localBusy || !conesEditable"
               @apply="onProjectApplied"
             />
             <p v-if="templateMessage" role="status">{{ templateMessage }}</p>
@@ -294,6 +322,7 @@ function inspectRoadNode(id: number) {
           :scheme="imported.scheme"
           :locked="detailsDirty || roadNodeDirty || localBusy"
           :selected-placement-id="selectedPlacementId"
+          :layers="layers"
           :recovery="recoverySeed"
           @apply="onProjectApplied"
           @dirty="(blocked, editing) => documentStore.fieldState('placement', blocked, editing)"
@@ -305,6 +334,7 @@ function inspectRoadNode(id: number) {
           class="module"
           :scheme="imported.scheme"
           :locked="detailsDirty || placementDirty || localBusy"
+          :layers="layers"
           :selected-node-id="selectedRoadNodeId"
           :recovery="recoverySeed"
           @apply="onProjectApplied"
@@ -315,20 +345,20 @@ function inspectRoadNode(id: number) {
         <template #proposals>
           <RoadAutomation
             :scheme="imported.scheme"
-            :locked="editorDirty || localBusy"
+            :locked="editorDirty || localBusy || !signsEditable"
             @apply="onProjectApplied"
           />
           <JunctionWarningProposals
             v-if="!imported.scheme.roadLayout.automation"
             :scheme="imported.scheme"
-            :locked="editorDirty || localBusy"
+            :locked="editorDirty || localBusy || !signsEditable"
             @apply="onProjectApplied"
           />
           <TeeProposals
             v-if="!imported.scheme.roadLayout.automation"
             class="module"
             :scheme="imported.scheme"
-            :locked="editorDirty || localBusy"
+            :locked="editorDirty || localBusy || !signsEditable"
             @apply="onProjectApplied"
           />
         </template>
@@ -365,11 +395,12 @@ function inspectRoadNode(id: number) {
       class="module details-module"
       :scheme="imported.scheme"
       :mode="detailsMode"
+      :dimensions-locked="layers.dimensions.locked"
       :recovery="recoverySeed"
       :locked="placementDirty || roadNodeDirty || localBusy"
       :template-notice="templateError || templateMessage"
       :template-notice-error="Boolean(templateError)"
-      @apply="onDetailsApplied"
+      @apply="applyDetails"
       @dirty="(blocked, editing) => documentStore.fieldState('details', blocked, editing)"
       @draft="pendingDetails = $event"
     />
