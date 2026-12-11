@@ -423,7 +423,13 @@ function nameFor(placement: Placement): string {
         </li>
       </ul>
     </div>
-    <div id="workspace-sign-palette" tabindex="-1">
+    <SheetGroupActions
+      v-model="groupIds"
+      :scheme="scheme"
+      :locked="locked || !!drag"
+      @apply="emit('apply', $event)"
+    />
+    <div v-show="groupIds === null" id="workspace-sign-palette" tabindex="-1">
       <SignPalette
         v-if="!catalogLoading"
         :signs="activeSigns"
@@ -457,12 +463,6 @@ function nameFor(placement: Placement): string {
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-    <SheetGroupActions
-      v-model="groupIds"
-      :scheme="scheme"
-      :locked="locked || !!drag"
-      @apply="emit('apply', $event)"
-    />
     <div v-if="groupIds === null" class="drawing-actions">
       <button type="button" :disabled="locked || !!drag || !pairs.length" @click="separatePosts">
         Развести стойки
