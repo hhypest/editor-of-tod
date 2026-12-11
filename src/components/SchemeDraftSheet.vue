@@ -23,6 +23,7 @@ import {
 } from '../domain/sheet'
 import { downloadBlob, sheetFileName, sheetToPng } from '../services/sheet-png'
 import { documentLabel } from '../domain/normative-documents'
+import { sheetOptions } from '../presentation/sheet-options'
 import SheetPaper from './SheetPaper.vue'
 import ReleaseChecklist from './ReleaseChecklist.vue'
 import type { ReviewLocation } from '../presentation/review/map-review-target'
@@ -66,20 +67,14 @@ watch(
   },
 )
 
-const revisionLabel = computed(() =>
-  props.localRevision === null
-    ? 'Проект ещё не сохранён на этом компьютере.'
-    : props.modifiedSinceLocalSave
-      ? `Проект изменён после версии № ${props.localRevision}.`
-      : `Версия проекта № ${props.localRevision}.`,
+const drawingOptions = computed(() =>
+  sheetOptions(
+    signSizes.value,
+    catalogSource.value,
+    props.localRevision,
+    props.modifiedSinceLocalSave,
+  ),
 )
-const drawingOptions = computed(() => ({
-  signSizes: signSizes.value,
-  catalogLabel: catalogSource.value
-    ? `Знаки: PNG локального каталога · ${catalogSource.value.documentCode}, версия ${catalogSource.value.edition}.`
-    : 'Знаки: версия каталога не указана.',
-  revisionLabel: revisionLabel.value,
-}))
 /** Черновая раскладка: по ней выполняются все проверки (выпуск отличается только подписями). */
 const draftDrawing = computed(() => drawSheet(sheet.value, drawingOptions.value))
 const roadProblems = computed(() => draftDrawing.value.roadProblems ?? [])

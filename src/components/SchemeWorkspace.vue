@@ -3,9 +3,10 @@ import TermHint from './TermHint.vue'
 import HelpLink from './HelpLink.vue'
 import SignPalette from './SignPalette.vue'
 import { useWorkspaceSignPalette } from '../composables/useWorkspaceSignPalette'
-import { listSigns, type SignSummary } from '../services/local-signs'
+import { useSheetCatalog } from '../composables/useSheetCatalog'
+import { sheetOptions } from '../presentation/sheet-options'
 import { elementLabels } from '../domain/placement-labels'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   movePlacement,
   schemeLayout,
@@ -19,11 +20,9 @@ import type { Scheme } from '../domain/model'
 import { figureDimensions } from '../domain/figure-dimensions'
 import { templateLabel } from '../domain/registry'
 import { useNormativeRules } from '../composables/useNormativeRules'
-import { drawRoadSheet } from '../domain/sheet'
+import { projectDraftSheet, drawSheet, objectsOutside } from '../domain/sheet'
 import { branchInstallationCaption } from '../domain/project-road-geometry'
-import SheetNodes from './SheetNodes.vue'
-import RoadworkSymbol from './RoadworkSymbol.vue'
-import SignPreview from './SignPreview.vue'
+import SheetPaper from './SheetPaper.vue'
 
 type Placement = Scheme['placements'][number]
 type Drag = {
@@ -35,25 +34,71 @@ type Drag = {
   deltaY: number
 }
 
-const props = defineProps<{ scheme: Scheme; selectedId: number | null; locked: boolean }>()
+const props = defineProps<{
+  scheme: Scheme
+  selectedId: number | null
+  locked: boolean
+  localRevision: number | null
+  modifiedSinceLocalSave: boolean
+}>()
 const emit = defineEmits<{
   apply: [scheme: Scheme]
   select: [id: number]
   selectRoadNode: [id: number]
 }>()
-const zoom = ref(0.5)
+const inspector = ref<HTMLElement | null>(null)
+function showProperties(selector: string, reveal = false) {
+  const panel = inspector.value
+  const target = panel?.querySelector<HTMLElement>(selector)
+  if (!panel || !target) return
+  if (reveal && matchMedia('(max-width: 850px)').matches) {
+    target.scrollIntoView({ block: 'nearest' })
+    return
+  }
+  // Keep the pointer over the drawing during drag.
+  if (getComputedStyle(panel).overflowY === 'auto' && panel.scrollHeight > panel.clientHeight)
+    panel.scrollTop += target.getBoundingClientRect().top - panel.getBoundingClientRect().top
+}
+function selectOnSheet(id: number, reveal = false) {
+  emit('select', id)
+  void nextTick(() => showProperties('.properties', reveal))
+}
+function selectRoadNode(id: number) {
+  if (props.locked) return
+  emit('selectRoadNode', id)
+  void nextTick(() => showProperties('[data-road-node-editor]', true))
+}
+function selectDrawingNode(event: MouseEvent) {
+  const node = event.target instanceof Element ? event.target.closest('[data-road-node-id]') : null
+  if (node) selectRoadNode(Number(node.getAttribute('data-road-node-id')))
+}
+const sheetViewport = ref<HTMLElement | null>(null)
+const fitZoom = ref(0.5)
+const zoomChoice = ref<number | 'fit'>('fit')
+const zoom = computed(() => (zoomChoice.value === 'fit' ? fitZoom.value : zoomChoice.value))
+let viewportObserver: ResizeObserver | undefined
+let resizeFrame = 0
+onMounted(() => {
+  viewportObserver = new ResizeObserver(([entry]) => {
+    cancelAnimationFrame(resizeFrame)
+    if (entry && entry.contentRect.width > 0)
+      resizeFrame = requestAnimationFrame(() => {
+        fitZoom.value = Math.min(1, entry.contentRect.width / WORKSPACE_WIDTH)
+      })
+  })
+  if (sheetViewport.value) viewportObserver.observe(sheetViewport.value)
+})
+onUnmounted(() => {
+  viewportObserver?.disconnect()
+  cancelAnimationFrame(resizeFrame)
+})
 const drag = ref<Drag | null>(null)
+let movedByPointer = false
 const error = ref('')
-const catalogUnavailable = ref(false)
-const activeSigns = ref<SignSummary[]>([])
-const catalogLoading = ref(true)
-const catalog = computed(
-  () =>
-    new Set([
-      ...activeSigns.value.map((sign) => sign.code),
-      ...Object.keys(props.scheme.signImages.revisions),
-    ]),
-)
+const { activeSigns, signSizes, catalogState, catalogSource, signUrl, imageFailed } =
+  useSheetCatalog(() => props.scheme)
+const catalogUnavailable = computed(() => catalogState.value === 'unavailable')
+const catalogLoading = computed(() => catalogState.value === 'loading')
 const {
   posts,
   target,
@@ -65,68 +110,48 @@ const {
   drop,
 } = useWorkspaceSignPalette(props, activeSigns, (scheme) => emit('apply', scheme))
 const layout = computed(() => schemeLayout(props.scheme))
-const roadDrawing = computed(() => drawRoadSheet(layout.value.roadSheet))
-const anchors = computed(() => layout.value.anchors)
 const { rules } = useNormativeRules()
 const dimensions = computed(() => figureDimensions(props.scheme, rules.value))
-const guides = computed(() =>
-  (['L0', 'L1', 'Z0', 'Z1', 'E', 'AX'] as const).map((name) => ({
-    name,
-    x: anchors.value[name],
-  })),
+const guides = ['L0', 'L1', 'Z0', 'Z1', 'E', 'AX'] as const
+const displayedScheme = computed(() => {
+  const move = drag.value
+  if (!move || (!move.deltaX && !move.deltaY)) return props.scheme
+  try {
+    return movePlacement(props.scheme, move.id, move.deltaX, move.deltaY)
+  } catch {
+    return props.scheme
+  }
+})
+const drawing = computed(() =>
+  drawSheet(
+    projectDraftSheet(displayedScheme.value, rules.value),
+    sheetOptions(
+      signSizes.value,
+      catalogSource.value,
+      props.localRevision,
+      props.modifiedSinceLocalSave,
+    ),
+  ),
 )
-const outsideCount = computed(
-  () =>
-    props.scheme.placements.filter((placement) => {
-      const { x, y } = layout.value.coordinates(placement)
-      return x < 0 || x > WORKSPACE_WIDTH || y < 0 || y > WORKSPACE_HEIGHT
-    }).length,
-)
-
-let catalogRequest = 0
+const targets = computed(() => {
+  const placements = new Map(props.scheme.placements.map((p) => [p.id, p]))
+  return drawing.value.objectBoxes.flatMap(({ id, box }) => {
+    const placement = placements.get(id)
+    return placement ? [{ placement, box }] : []
+  })
+})
+const outsideCount = computed(() => objectsOutside(drawing.value).length)
 watch(
-  () => props.scheme.id,
-  async () => {
-    const request = ++catalogRequest
-    activeSigns.value = []
-    catalogLoading.value = true
-    catalogUnavailable.value = false
-    try {
-      const signs = await listSigns()
-      if (request !== catalogRequest) return
-      activeSigns.value = signs
-    } catch {
-      if (request === catalogRequest) catalogUnavailable.value = true
-    } finally {
-      if (request === catalogRequest) catalogLoading.value = false
-    }
+  () => [props.scheme, props.locked, zoom.value],
+  () => {
+    drag.value = null
   },
-  { immediate: true },
 )
-
-function left(placement: Placement): number {
-  return (
-    layout.value.coordinates(placement).x +
-    (drag.value?.id === placement.id ? drag.value.deltaX : 0)
-  )
-}
-
-function top(placement: Placement): number {
-  const baselineAdjustment =
-    placement.kind === 'element' && placement.elementKind === 'text'
-      ? (placement.fontSizeSvg ?? 14)
-      : 0
-  return (
-    layout.value.coordinates(placement).y -
-    baselineAdjustment +
-    (drag.value?.id === placement.id ? drag.value.deltaY : 0)
-  )
-}
-
 function beginDrag(event: PointerEvent, placement: Placement): void {
-  if (props.locked || event.button !== 0) return
-  emit('select', placement.id)
+  if (props.locked || event.button !== 0 || drag.value) return
+  selectOnSheet(placement.id)
   error.value = ''
+  movedByPointer = false
   drag.value = {
     id: placement.id,
     pointerId: event.pointerId,
@@ -146,9 +171,11 @@ function updateDrag(event: PointerEvent): void {
 
 function finishDrag(event: PointerEvent): void {
   if (!drag.value || drag.value.pointerId !== event.pointerId) return
+  if (event.type === 'pointerup') updateDrag(event)
   const { id, deltaX, deltaY } = drag.value
+  movedByPointer = Boolean(deltaX || deltaY)
   drag.value = null
-  if (event.type === 'pointercancel' || (!deltaX && !deltaY)) return
+  if (props.locked || event.type !== 'pointerup' || (!deltaX && !deltaY)) return
   applyMovement(id, deltaX, deltaY)
 }
 
@@ -231,16 +258,18 @@ function nameFor(placement: Placement): string {
         <HelpLink section="stage-objects" />
         <h2 id="workspace-title">Рабочая область объектов</h2>
         <p class="hint">
-          Перетащите объект или выделите его и нажмите стрелку (Shift + стрелка — 10 единиц). У
-          стойки подписано расстояние до начала работ: перенос влево или вправо меняет его, а
-          стрелки сдвигают на 5 м (с Shift — на 10 м). Изменение попадёт в историю и сохранится
-          после сохранения проекта. В полном плане примыканий перетаскивание упакованных стоек
-          меняет только условный рисунок; метры задаются в свойствах или стрелками.
+          Выберите объект на листе A4, чтобы открыть его свойства рядом с рисунком. Перетащите
+          объект или нажмите стрелку (Shift + стрелка — 10 единиц). У стойки подписано расстояние до
+          начала работ: перенос влево или вправо меняет его, а стрелки сдвигают на 5 м (с Shift — на
+          10 м). Изменение попадёт в историю и сохранится после сохранения проекта. В полном плане
+          примыканий перетаскивание упакованных стоек меняет только условный рисунок; метры задаются
+          в свойствах или стрелками.
         </p>
       </div>
       <label for="workspace-zoom">
         Масштаб просмотра
-        <select id="workspace-zoom" v-model.number="zoom">
+        <select id="workspace-zoom" v-model="zoomChoice">
+          <option value="fit">По ширине листа</option>
           <option :value="0.35">35%</option>
           <option :value="0.5">50%</option>
           <option :value="0.75">75%</option>
@@ -248,8 +277,9 @@ function nameFor(placement: Placement): string {
         </select>
       </label>
     </div>
+    <slot name="setup" />
     <p class="notice">
-      Цветные участки показывают введённую размерную цепочку рисунка
+      Размеры этапа 2 для рисунка
       {{ templateLabel(scheme.template.code) }}: отвод, участок перед фронтом, фронт работ{{
         scheme.template.code === 'b33' ? ' и выходной отвод' : ''
       }}. Масштаб условный; расстановка знаков и применимость схемы требуют предметной сверки.
@@ -261,6 +291,9 @@ function nameFor(placement: Placement): string {
         }}){{ part.agreesWithFigure ? '' : ' — сверить' }}
       </li>
     </ol>
+    <div class="guide" aria-label="Опорные точки рисунка">
+      <TermHint v-for="name in guides" :key="name" :term="name">{{ name }}</TermHint>
+    </div>
     <p v-if="scheme.roadLayout.links.some((link) => link.branchPlacement)" class="hint">
       Стойки на ветвях перемещаются в условных единицах листа. Замер установки в метрах
       редактируется отдельно и при переносе сохраняется.
@@ -275,17 +308,17 @@ function nameFor(placement: Placement): string {
       За пределами области: {{ outsideCount }}. Координаты сохранены; объект доступен в списке и
       форме свойств.
     </p>
-    <div v-if="roadDrawing.problems.length" class="notice" data-road-problems>
+    <div v-if="drawing.roadProblems?.length" class="notice" data-road-problems>
       <p>Замечания к рисунку примыканий:</p>
       <ul>
-        <li v-for="(problem, index) in roadDrawing.problems" :key="index">
+        <li v-for="(problem, index) in drawing.roadProblems" :key="index">
           {{ problem.message }}
           <button
             v-for="id in problem.nodeIds"
             :key="id"
             type="button"
             :disabled="locked"
-            @click="emit('selectRoadNode', id)"
+            @click="selectRoadNode(id)"
           >
             Изменить узел №{{ id }}
           </button>
@@ -326,149 +359,77 @@ function nameFor(placement: Placement): string {
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-    <div class="scroll" aria-label="Прокручиваемая координатная область">
-      <div
-        class="viewport"
-        :style="{ width: `${WORKSPACE_WIDTH * zoom}px`, height: `${WORKSPACE_HEIGHT * zoom}px` }"
-      >
+    <div class="sheet-editor">
+      <div ref="sheetViewport" class="scroll" aria-label="Редактирование листа A4">
         <div
-          class="sheet"
-          :style="{
-            width: `${WORKSPACE_WIDTH}px`,
-            height: `${WORKSPACE_HEIGHT}px`,
-            transform: `scale(${zoom})`,
-          }"
+          class="viewport"
+          :style="{ width: `${WORKSPACE_WIDTH * zoom}px`, height: `${WORKSPACE_HEIGHT * zoom}px` }"
         >
-          <svg
-            v-if="scheme.roadLayout.nodes.length"
-            class="road-drawing"
-            :viewBox="`0 0 ${WORKSPACE_WIDTH} ${WORKSPACE_HEIGHT}`"
-            aria-label="Условный рисунок примыканий"
-          >
-            <SheetNodes
-              :nodes="roadDrawing.nodes"
-              :sign-url="() => null"
-              prefix="workspace-roads"
-            />
-          </svg>
-          <div class="axis" aria-hidden="true"><span>Y = 466</span></div>
           <div
-            v-for="part in dimensions"
-            :key="part.part"
-            class="dimension-segment"
-            :class="`segment-${part.part}`"
-            :style="{ left: `${part.startX}px`, width: `${part.endX - part.startX}px` }"
-            aria-hidden="true"
-          />
-          <div
-            v-for="guide in guides"
-            :key="guide.name"
-            class="guide"
-            :style="{ left: `${guide.x}px` }"
-          >
-            <TermHint :term="guide.name">{{ guide.name }}</TermHint>
-          </div>
-
-          <button
-            v-for="placement in scheme.placements"
-            :key="placement.id"
-            type="button"
-            class="placement"
-            :class="[
-              placement.kind === 'sign-post' ? 'post' : 'element',
-              placement.kind === 'sign-post' && placement.stand === 'right' ? 'stand-right' : '',
-              placement.kind === 'element' && placement.elementKind === 'text' ? 'text-item' : '',
-            ]"
+            class="sheet"
             :style="{
-              left: `${left(placement)}px`,
-              top: `${top(placement)}px`,
-              ...(placement.kind === 'sign-post' && layout.branch(placement.id)
-                ? {
-                    transform: `${placement.stand === 'right' ? 'translate(-100%, -50%)' : 'translateY(-50%)'} rotate(${layout.branch(placement.id)!.rotation}deg) scale(${layout.branch(placement.id)!.link.branchPlacement?.scale ?? 1})`,
-                    transformOrigin: placement.stand === 'right' ? '100% 50%' : '0 50%',
-                  }
-                : {}),
-              ...(placement.kind === 'sign-post' &&
-              !layout.branch(placement.id) &&
-              layout.drawingScale(placement.id) !== 1
-                ? {
-                    transform: `${placement.stand === 'right' ? 'translate(-100%, -50%)' : 'translateY(-50%)'} scale(${layout.drawingScale(placement.id)})`,
-                    transformOrigin: placement.stand === 'right' ? '100% 50%' : '0 50%',
-                  }
-                : {}),
-              ...(placement.kind === 'element' && placement.elementKind !== 'text'
-                ? {
-                    minWidth: `${Math.max(placement.sizeSvg.width, 28)}px`,
-                    minHeight: `${Math.max(placement.sizeSvg.height, 28)}px`,
-                  }
-                : {}),
+              width: WORKSPACE_WIDTH + 'px',
+              height: WORKSPACE_HEIGHT + 'px',
+              transform: `scale(${zoom})`,
             }"
-            :aria-label="nameFor(placement)"
-            :data-branch-post="layout.branch(placement.id)?.nodeId"
-            :aria-pressed="selectedId === placement.id"
-            :data-sign-drop-target="hovered === placement.id || undefined"
-            @dragover="over($event, placement)"
-            @dragleave="hovered === placement.id && (hovered = null)"
-            @drop="drop($event, placement)"
-            :disabled="locked"
-            :title="
-              placement.kind === 'sign-post' && (placement.distance || layout.branch(placement.id))
-                ? `${nameFor(placement)} · ${distanceCaption(placement)}`
-                : `${nameFor(placement)} · ${placement.position.anchor}`
-            "
-            @click="emit('select', placement.id)"
-            @pointerdown="beginDrag($event, placement)"
-            @pointermove="updateDrag"
-            @pointerup="finishDrag"
-            @pointercancel="finishDrag"
-            @keydown="onKeydown($event, placement)"
           >
-            <template v-if="placement.kind === 'sign-post'">
-              <span v-if="placement.stand === 'left'" class="pin" aria-hidden="true" />
-              <span v-for="(code, index) in placement.signIds" :key="index" class="sign">
-                <SignPreview
-                  :code="code"
-                  :known="catalog"
-                  :revisions="scheme.signImages.revisions"
-                  :height="38"
-                />
-              </span>
-              <span v-if="placement.stand === 'right'" class="pin" aria-hidden="true" />
-              <small class="object-id">№ {{ placement.id }}</small>
-              <small
+            <SheetPaper
+              @click="selectDrawingNode"
+              :drawing="drawing"
+              :release="false"
+              :sign-url="signUrl"
+              @image-error="imageFailed"
+            />
+            <button
+              v-for="{ placement, box } in targets"
+              :key="placement.id"
+              type="button"
+              class="placement"
+              :style="{
+                left: box[0] + 'px',
+                top: box[1] + 'px',
+                width: Math.max(1, box[2]) + 'px',
+                height: Math.max(1, box[3]) + 'px',
+              }"
+              :data-placement-id="placement.id"
+              :aria-label="nameFor(placement)"
+              :data-branch-post="layout.branch(placement.id)?.nodeId"
+              :aria-pressed="selectedId === placement.id"
+              :data-sign-drop-target="hovered === placement.id || undefined"
+              @dragover="over($event, placement)"
+              @dragleave="hovered === placement.id && (hovered = null)"
+              @drop="drop($event, placement)"
+              :disabled="locked"
+              :title="
+                placement.kind === 'sign-post' &&
+                (placement.distance || layout.branch(placement.id))
+                  ? `${nameFor(placement)} · ${distanceCaption(placement)}`
+                  : `${nameFor(placement)} · ${placement.position.anchor}`
+              "
+              @click="selectOnSheet(placement.id, $event.detail === 0 || !movedByPointer)"
+              @pointerdown="beginDrag($event, placement)"
+              @pointermove="updateDrag"
+              @pointerup="finishDrag"
+              @pointercancel="finishDrag"
+              @lostpointercapture="finishDrag"
+              @keydown="onKeydown($event, placement)"
+            >
+              <span
                 v-if="distanceCaption(placement)"
-                class="post-distance"
+                class="distance-tip"
                 :class="{ moving: drag?.id === placement.id && drag.deltaX !== 0 }"
                 data-post-distance
+                >{{ distanceCaption(placement) }}</span
               >
-                {{ distanceCaption(placement) }}
-              </small>
-            </template>
-            <template v-else-if="placement.elementKind === 'text'">
-              <span
-                :style="{
-                  fontSize: `${placement.fontSizeSvg ?? 14}px`,
-                  fontWeight: placement.bold ? 700 : 400,
-                }"
-              >
-                {{ placement.text }}
-              </span>
-              <small class="object-id">№ {{ placement.id }}</small>
-            </template>
-            <template v-else>
-              <RoadworkSymbol
-                :kind="placement.elementKind"
-                :width="placement.sizeSvg.width"
-                :height="placement.sizeSvg.height"
-                :known-signs="catalog"
-                :revisions="scheme.signImages.revisions"
-              />
-              <small class="object-id">№ {{ placement.id }}</small>
-            </template>
-          </button>
+            </button>
+          </div>
         </div>
       </div>
+      <aside ref="inspector" class="inspector" aria-label="Свойства и действия с объектами">
+        <slot />
+      </aside>
     </div>
+    <slot name="proposals" />
   </section>
 </template>
 
@@ -531,186 +492,101 @@ select {
   color: var(--color-danger-text);
   font-weight: 600;
 }
-.scroll {
-  width: 100%;
-  max-height: 43rem;
+
+.guide {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.sheet-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(17rem, 24vw, 22rem);
+  gap: 1rem;
+  align-items: start;
+}
+.scroll,
+.inspector {
+  min-width: 0;
+  max-height: 75vh;
   overflow: auto;
   border: 1px solid var(--color-border);
   border-radius: 0.4rem;
+}
+.inspector {
+  padding: 0.8rem;
+  background: var(--color-surface);
+}
+.scroll {
   background: var(--color-surface-muted);
 }
 .viewport {
   position: relative;
+  overflow: clip;
 }
 .sheet {
-  color-scheme: light;
-  color: #192534;
   position: absolute;
   inset: 0 auto auto 0;
   transform-origin: top left;
-  background-color: #fff;
-  background-image:
-    linear-gradient(#e9eef4 1px, transparent 1px),
-    linear-gradient(90deg, #e9eef4 1px, transparent 1px);
-  background-size: 50px 50px;
+  background: white;
+  color: black;
+  color-scheme: light;
 }
-.road-drawing {
-  position: absolute;
-  inset: 0;
+.sheet-paper {
+  display: block;
   width: 100%;
   height: 100%;
-  pointer-events: none;
 }
-.axis {
-  position: absolute;
-  top: 466px;
-  left: 0;
-  width: 100%;
-  border-top: 2px solid #9baec1;
-  color: #53677a;
+.sheet-paper :deep(text) {
+  white-space: pre;
 }
-.axis span {
-  margin-left: 10px;
-  padding: 0.15rem;
-  background: #fff;
-  font-size: 13px;
-}
-.dimension-segment {
-  position: absolute;
-  top: 470px;
-  height: 38px;
-  box-sizing: border-box;
-  border: 2px solid #9b6b23;
-  background: repeating-linear-gradient(45deg, #f4bb6a88 0 10px, #fff7e988 10px 20px);
-  pointer-events: none;
-}
-.segment-buffer {
-  border-color: #427e9e;
-  background: #9ecbd088;
-}
-.segment-front {
-  border: 3px dashed #a76a04;
-  background: #f59e0b66;
-}
-.guide {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  border-left: 2px dashed #b1c9df;
-  color: #356187;
-}
-.guide :deep(.term-hint) {
-  position: absolute;
-  top: 9px;
-  left: 3px;
-  padding: 2px;
-  background: #fff;
-  font-size: 13px;
-  font-weight: 700;
+.sheet-paper :deep([data-drawn-sign] text) {
+  text-rendering: geometricPrecision;
 }
 .placement {
   position: absolute;
-  z-index: 1;
-  box-sizing: border-box;
-  border: 2px solid #5b7895;
-  border-radius: 4px;
-  background: #fff;
-  color: #192534;
-  cursor: grab;
-  font: inherit;
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
   touch-action: none;
-  user-select: none;
+  cursor: grab;
+}
+.placement[aria-pressed='true'],
+.placement:focus-visible,
+.placement[data-sign-drop-target] {
+  outline: 3px solid #1662ba;
+  outline-offset: 2px;
+  z-index: 1;
 }
 .placement:active {
   cursor: grabbing;
 }
-.placement[aria-pressed='true'] {
-  z-index: 2;
-  border-color: #0f5da7;
-  box-shadow: 0 0 0 3px #0f5da766;
-}
-.placement:focus-visible {
-  outline: 3px solid #0f5da7;
-  outline-offset: 3px;
-}
-.placement:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-.post {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-height: 42px;
-  padding: 1px;
-  transform: translateY(-50%);
-  white-space: nowrap;
-}
-.stand-right {
-  transform: translate(-100%, -50%);
-}
-.pin {
-  flex: 0 0 7px;
-  height: 22px;
-  border-left: 4px solid #193247;
-}
-.sign {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 34px;
-  height: 38px;
+.distance-tip:not(.moving) {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  font-size: 12px;
 }
-.sign img {
-  max-width: 80px;
-  height: 38px;
-  object-fit: contain;
-}
-.object-id {
+.distance-tip.moving {
   position: absolute;
-  top: -23px;
+  bottom: 100%;
   left: 0;
-  padding: 1px 3px;
-  border-radius: 3px;
-  background: #dbeaf7;
-  color: #183a57;
-  font-size: 12px;
-  font-weight: 700;
-}
-.post-distance {
-  position: absolute;
-  top: calc(100% + 2px);
-  left: 0;
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: #fff3c4;
-  color: #4a3b00;
-  font-size: 12px;
-  font-weight: 700;
   white-space: nowrap;
+  background: white;
+  color: black;
 }
-.post-distance.moving {
-  background: #183a57;
-  color: #fff;
-}
-.element {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  background: #fcead4;
-  font-size: 12px;
-}
-.text-item {
-  align-items: start;
-  border-style: dashed;
-  background: #fffef8;
-  white-space: pre-wrap;
-}
-[data-sign-drop-target] {
-  outline: 3px dashed var(--color-focus);
-  outline-offset: 3px;
+@media (max-width: 850px) {
+  .sheet-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inspector {
+    max-height: none;
+  }
+  .scroll {
+    max-height: 60vh;
+  }
 }
 </style>

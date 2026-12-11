@@ -946,7 +946,7 @@ test('release sheet drops the draft mark and downloads a PNG', async ({ page, re
   await page.getByLabel('Прямой участок; регулировщик виден с обоих концов рабочей зоны').check()
   await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()
   await page.getByRole('button', { name: 'Добавить регулировщика' }).click()
-  await page.getByRole('button', { name: 'Применить объект' }).click()
+  await page.getByRole('button', { name: 'Создать объект' }).click()
   await page.getByRole('button', { name: /Проверка и лист.*A4 для сверки/ }).click()
   await expect(regulators).toHaveCount(0)
   // Выпуск недоступен, пока не отмечены пункты «Проверить вручную».
@@ -2144,12 +2144,12 @@ test('post distance in metres drives the place on the sheet, the caption and the
   await page.getByRole('button', { name: 'Добавить стойку' }).click()
   await expect(mode).toHaveValue('own')
   await page.getByLabel('Коды знаков через запятую').fill('1.25')
-  await page.getByRole('button', { name: 'Применить объект' }).click()
+  await page.getByRole('button', { name: 'Создать объект' }).click()
   await expect(
     page.locator('.object-editor [role="alert"], form [role="alert"]').first(),
   ).toContainText('Расстояние до начала работ, м')
   await page.locator('[data-field="placement.distanceMetres"]').fill('400')
-  await page.getByRole('button', { name: 'Применить объект' }).click()
+  await page.getByRole('button', { name: 'Создать объект' }).click()
   await expect(captions.filter({ hasText: /^\s*400 м\s*$/ })).toHaveCount(1)
 
   // На листе подписи расстояний те же.

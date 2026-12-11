@@ -271,6 +271,25 @@ function edit(event: Event, complete: boolean): void {
   else edits.preview(event)
 }
 
+function finishPropertyInput(event: FocusEvent): void {
+  if (!dirty.value || props.locked) return
+  if (!compound.value) {
+    if (textControl(event)) edit(event, true)
+    return
+  }
+  // Keep the node, branch and installation together while moving between their controls.
+  const form = event.currentTarget
+  if (
+    draft.value?.id != null &&
+    !recovered.value &&
+    form instanceof HTMLFormElement &&
+    event.relatedTarget instanceof Node &&
+    !form.contains(event.relatedTarget)
+  ) {
+    edits.finish(undefined, false)
+  }
+}
+
 function validateDraft(value: PlacementDraft): Scheme {
   checkPlacementSigns(value, knownCodes.value)
   return savePlacement(props.scheme, value, compound.value ? 'object' : 'field')
@@ -372,7 +391,7 @@ function restoreExcluded(id: number) {
         @submit.prevent="compound && !locked && edits.finish(undefined, false)"
         @focusin="edits.remember"
         @keydown.enter="finishTextField"
-        @focusout="dirty && !compound && textControl($event) && edit($event, true)"
+        @focusout="finishPropertyInput"
         @input="edit($event, false)"
         @change="edit($event, true)"
       >
@@ -576,7 +595,7 @@ function restoreExcluded(id: number) {
         <p v-if="status" class="hint" role="status">{{ status }}</p>
         <div class="actions">
           <button v-if="compound" type="submit" class="primary" :disabled="locked || !dirty">
-            Применить объект
+            {{ draft.id === null ? 'Создать объект' : 'Сохранить привязку' }}
           </button>
           <button
             v-if="recovered && !compound"
@@ -644,7 +663,7 @@ h4 {
 }
 .workspace {
   display: grid;
-  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   margin-top: 1rem;
 }
@@ -652,7 +671,7 @@ h4 {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  max-height: 35rem;
+  max-height: 9rem;
   overflow: auto;
 }
 .object-list button {
@@ -676,7 +695,7 @@ h4 {
   margin: 0.8rem 0;
 }
 .fields.position-fields {
-  grid-template-columns: minmax(13rem, 2fr) repeat(2, minmax(5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
 }
 @media (max-width: 640px) {
   .fields.position-fields {

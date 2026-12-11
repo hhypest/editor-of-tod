@@ -205,7 +205,7 @@ test('both approaches and sides share branch geometry in workspace, A4, print an
   scheme.roadLayout.nextNodeId = 5
   await open(page, scheme)
   await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()
-  const workspace = page.getByLabel('Условный рисунок примыканий')
+  const workspace = page.getByLabel('Редактирование листа A4')
   await expect(workspace.locator('[data-road-node-id]')).toHaveCount(4)
   await page.getByRole('button', { name: /Проверка и лист.*A4 для сверки/ }).click()
   const host = page.locator('.print-host:not(.thumbnail)')

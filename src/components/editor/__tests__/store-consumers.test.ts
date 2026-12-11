@@ -49,9 +49,13 @@ const leaves = vi.hoisted(() => {
           'view',
           'referencedSignIds',
         ],
-        setup(props: Record<string, unknown>, { emit }: Pick<Capture, 'emit'>) {
+        setup(
+          props: Record<string, unknown>,
+          { emit, slots }: Pick<Capture, 'emit'> & { slots: Record<string, () => unknown> },
+        ) {
           ;(captures[name] ??= []).push({ props, emit })
-          return () => null
+          return () =>
+            name === 'SchemeWorkspace' ? Object.values(slots).map((render) => render()) : null
         },
       }
     },

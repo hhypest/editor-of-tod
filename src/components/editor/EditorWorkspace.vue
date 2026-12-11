@@ -245,39 +245,10 @@ function inspectRoadNode(id: number) {
         <p class="eyebrow">Этап 3 из 4</p>
         <h1>Знаки и объекты</h1>
         <p>
-          Выберите знак в палитре над условным полем схемы. Свойства выделенного объекта находятся
-          ниже поля.
+          Выберите объект на листе A4 для перемещения или изменения свойств. Знак из палитры можно
+          перетащить на стойку.
         </p>
       </div>
-      <section class="module" aria-label="Черновая расстановка">
-        <HelpLink section="stage-objects" />
-        <h2>Черновая расстановка по Б.33/Б.34</h2>
-        <p>
-          Укажите местоположение и решение о регулировании на этапе 2. Расстановка по ОДМ
-          218.6.019-2016 (рис. Б.33/Б.34) использует условные координаты; проверьте условия дороги и
-          применимость каждого знака. Повторная сборка заменит только объекты шаблона, ручные правки
-          останутся.
-        </p>
-        <button type="button" :disabled="editorDirty || localBusy" @click="buildDraftTemplate">
-          Собрать черновой шаблон
-        </button>
-        <button type="button" :disabled="editorDirty || localBusy" @click="pinCurrentSigns">
-          Закрепить версии PNG
-        </button>
-        <p v-if="templateMessage" role="status">{{ templateMessage }}</p>
-        <p v-if="templateError" class="error" role="alert">{{ templateError }}</p>
-      </section>
-      <RoadNodeEditor
-        class="module"
-        :scheme="imported.scheme"
-        :locked="detailsDirty || placementDirty || localBusy"
-        :selected-node-id="selectedRoadNodeId"
-        :recovery="recoverySeed"
-        @apply="onProjectApplied"
-        @dirty="roadNodeDirty = $event"
-        @draft="pendingRoadNode = $event"
-        @select="selectedRoadNodeId = $event"
-      />
       <SchemeWorkspace
         :key="`workspace-${signCatalogVersion}`"
         class="module"
@@ -286,38 +257,75 @@ function inspectRoadNode(id: number) {
         :locked="editorDirty || localBusy"
         @apply="onProjectApplied"
         @select="selectedPlacementId = $event"
+        :local-revision="localRevision"
+        :modified-since-local-save="modifiedSinceLocalSave"
         @select-road-node="selectedRoadNodeId = $event"
-      />
-      <RoadAutomation
-        :scheme="imported.scheme"
-        :locked="editorDirty || localBusy"
-        @apply="onProjectApplied"
-      />
-      <JunctionWarningProposals
-        v-if="!imported.scheme.roadLayout.automation"
-        :scheme="imported.scheme"
-        :locked="editorDirty || localBusy"
-        @apply="onProjectApplied"
-      />
-      <TeeProposals
-        v-if="!imported.scheme.roadLayout.automation"
-        class="module"
-        :scheme="imported.scheme"
-        :locked="editorDirty || localBusy"
-        @apply="onProjectApplied"
-      />
-      <PlacementEditor
-        :key="`placements-${signCatalogVersion}`"
-        class="module"
-        :scheme="imported.scheme"
-        :locked="detailsDirty || roadNodeDirty || localBusy"
-        :selected-placement-id="selectedPlacementId"
-        :recovery="recoverySeed"
-        @apply="onProjectApplied"
-        @dirty="(blocked, editing) => documentStore.fieldState('placement', blocked, editing)"
-        @draft="pendingPlacement = $event"
-        @select="selectedPlacementId = $event"
-      />
+      >
+        <template #setup>
+          <section class="module" aria-label="Черновая расстановка">
+            <HelpLink section="stage-objects" />
+            <h2>Черновая расстановка по Б.33/Б.34</h2>
+            <p>
+              Укажите местоположение и решение о регулировании на этапе 2. Расстановка по ОДМ
+              218.6.019-2016 (рис. Б.33/Б.34) использует условные координаты; проверьте условия
+              дороги и применимость каждого знака. Повторная сборка заменит только объекты шаблона,
+              ручные правки останутся.
+            </p>
+            <button type="button" :disabled="editorDirty || localBusy" @click="buildDraftTemplate">
+              Собрать черновой шаблон
+            </button>
+            <button type="button" :disabled="editorDirty || localBusy" @click="pinCurrentSigns">
+              Закрепить версии PNG
+            </button>
+            <p v-if="templateMessage" role="status">{{ templateMessage }}</p>
+            <p v-if="templateError" class="error" role="alert">{{ templateError }}</p>
+          </section>
+        </template>
+        <PlacementEditor
+          :key="`placements-${signCatalogVersion}`"
+          class="module"
+          :scheme="imported.scheme"
+          :locked="detailsDirty || roadNodeDirty || localBusy"
+          :selected-placement-id="selectedPlacementId"
+          :recovery="recoverySeed"
+          @apply="onProjectApplied"
+          @dirty="(blocked, editing) => documentStore.fieldState('placement', blocked, editing)"
+          @draft="pendingPlacement = $event"
+          @select="selectedPlacementId = $event"
+        />
+        <RoadNodeEditor
+          data-road-node-editor
+          class="module"
+          :scheme="imported.scheme"
+          :locked="detailsDirty || placementDirty || localBusy"
+          :selected-node-id="selectedRoadNodeId"
+          :recovery="recoverySeed"
+          @apply="onProjectApplied"
+          @dirty="roadNodeDirty = $event"
+          @draft="pendingRoadNode = $event"
+          @select="selectedRoadNodeId = $event"
+        />
+        <template #proposals>
+          <RoadAutomation
+            :scheme="imported.scheme"
+            :locked="editorDirty || localBusy"
+            @apply="onProjectApplied"
+          />
+          <JunctionWarningProposals
+            v-if="!imported.scheme.roadLayout.automation"
+            :scheme="imported.scheme"
+            :locked="editorDirty || localBusy"
+            @apply="onProjectApplied"
+          />
+          <TeeProposals
+            v-if="!imported.scheme.roadLayout.automation"
+            class="module"
+            :scheme="imported.scheme"
+            :locked="editorDirty || localBusy"
+            @apply="onProjectApplied"
+          />
+        </template>
+      </SchemeWorkspace>
     </section>
 
     <section

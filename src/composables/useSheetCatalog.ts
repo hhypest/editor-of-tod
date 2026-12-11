@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue'
 import type { Scheme } from '../domain/model'
 import type { SignSize } from '../domain/sheet'
 import {
+  type SignSummary,
   getSignMetadata,
   signImageUrl,
   listSigns,
@@ -12,6 +13,7 @@ import { catalogEditionStatus, type DocumentRecord } from '../domain/normative-d
 import { localCalendarDate } from '../domain/pu66-review'
 
 export function useSheetCatalog(getScheme: () => Scheme) {
+  const activeSigns = ref<SignSummary[]>([])
   const signSizes = ref<Map<string, SignSize>>(new Map())
   const brokenImages = ref<Set<string>>(new Set())
   const catalogState = ref<'loading' | 'ready' | 'partial' | 'unavailable'>('loading')
@@ -25,6 +27,7 @@ export function useSheetCatalog(getScheme: () => Scheme) {
   async function loadSigns(): Promise<void> {
     const generation = ++signLoadGeneration
     const selectedScheme = getScheme()
+    activeSigns.value = []
     catalogState.value = 'loading'
     signSizes.value = new Map()
     brokenImages.value = new Set()
@@ -52,6 +55,7 @@ export function useSheetCatalog(getScheme: () => Scheme) {
         }),
       )
       if (generation !== signLoadGeneration) return
+      activeSigns.value = list
       signSizes.value = sizes
       brokenImages.value = broken
       documents.value = library
@@ -80,6 +84,7 @@ export function useSheetCatalog(getScheme: () => Scheme) {
   }
 
   return {
+    activeSigns,
     signSizes,
     brokenImages,
     catalogState,

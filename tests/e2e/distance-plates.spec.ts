@@ -93,7 +93,9 @@ for (const withBase of [false, true]) {
     })
     await page.getByRole('button', { name: /Знаки и объекты.*Поле и свойства/ }).click()
     for (const code of codes) {
-      const preview = page.locator(`[data-drawn-preview="${code}"]`).first()
+      const preview = page
+        .getByLabel('Редактирование листа A4')
+        .locator(`[data-drawn-sign="${code}"]`)
       await expect(preview).toContainText(`${code.split('_')[1]} м`)
       await expect(preview.locator(withBase ? 'image' : 'polygon')).toHaveCount(1)
     }
