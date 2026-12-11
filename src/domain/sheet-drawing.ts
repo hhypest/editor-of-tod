@@ -18,7 +18,7 @@ import type { DraftSheet } from './draft-sheet'
  * Функция только раскладывает применённые данные проекта: она не выбирает знаки и
  * не проверяет нормативную применимость расстановки.
  */
-import { SHEET_WIDTH, SHEET_HEIGHT } from './sheet-space'
+import { SHEET_WIDTH, SHEET_HEIGHT, ROAD_TOP, ROAD_BOTTOM, type SheetGuide } from './sheet-space'
 export { SHEET_WIDTH, SHEET_HEIGHT } from './sheet-space'
 
 /** Верх и низ проезжей части, линия ограждения зоны и кромка полосы (как в рабочей области). */
@@ -465,6 +465,31 @@ export function branchPackingGeometry(sheet: DraftSheet, options: SheetOptions) 
   }
 }
 
+/** Fixed printed areas to keep clear when the editor separates overlapping posts. */
+export function sheetEditorGeometry(sheet: DraftSheet, options: SheetOptions) {
+  const { drawing, annotations, roadBoxes, legendIcons, edges } = sheetGeometry(sheet, options)
+  const fixed: Box[] = [
+    ...annotations,
+    ...roadBoxes.flatMap(({ branch, caption }) => [branch, caption]),
+  ]
+  // Keep the entire road band clear. Reserve the legend pictograms as well as their labels.
+  fixed.push([0, ROAD_TOP, SHEET_WIDTH, ROAD_BOTTOM - ROAD_TOP], ...legendIcons)
+  for (const node of drawing.nodes) {
+    if (node.t !== 'text' || node.rotate) continue
+    const width = textWidth(node.text, node.size) * (node.bold ? 1.12 : 1)
+    const left = node.x - (node.anchor === 'end' ? width : node.anchor === 'middle' ? width / 2 : 0)
+    fixed.push([left, node.y - node.size, width, node.size * 1.3])
+  }
+  const guides: SheetGuide[] = Object.entries(sheet.anchors).map(([label, value]) => ({
+    axis: 'x',
+    value,
+    start: 0,
+    end: SHEET_HEIGHT,
+    label,
+  }))
+  return { drawing, guides: [...guides, ...edges], obstacles: fixed }
+}
+
 function sheetGeometry(sheet: DraftSheet, options: SheetOptions) {
   const available = new Set(options.signSizes.keys())
   const nodes: SheetNode[] = []
@@ -797,9 +822,11 @@ function sheetGeometry(sheet: DraftSheet, options: SheetOptions) {
           : legendTexts[kind],
       ]),
   ]
+  const legendIcons: Box[] = []
   const legendStep = legend.length > 6 ? 44 : 52
   legend.forEach(([kind, text], index) => {
     const y = 822 + index * legendStep
+    legendIcons.push([88, y - 6, 58, 48])
     if (kind === 'sign') {
       const code = signImageCode('1.25', available)
       if (available.has(code)) {
@@ -920,7 +947,13 @@ function sheetGeometry(sheet: DraftSheet, options: SheetOptions) {
     overflow,
     ...(roadProblems.length ? { roadProblems } : {}),
   }
-  return { drawing, annotations, roadBoxes: roadDrawing.boxes }
+  return {
+    drawing,
+    annotations,
+    roadBoxes: roadDrawing.boxes,
+    legendIcons,
+    edges: roadDrawing.edges,
+  }
 }
 
 /** Пары стоек, чьи знаки перекрываются на листе. */
